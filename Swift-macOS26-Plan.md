@@ -16,6 +16,13 @@ until a final RFC replaces it:
   TLS, QUIC, HTTP/3, QPACK, or WebTransport implementation.
 - Build with Xcode and Swift Package Manager.
 - Support both server and client use from macOS apps.
+- Support Apple Silicon only. The Swift implementation targets arm64 Macs,
+  covering M1 through M5 class chips. Intel/x86_64 Mac builds are unsupported and
+  must fail at compile time.
+- Release builds must use SwiftPM release mode for Apple Silicon deployment. The
+  checked-in `Swift/build-release-apple-silicon.sh` script builds with
+  `swift build -c release --arch arm64` and verifies that the resulting binary is
+  arm64-only.
 - Keep the protocol implementation auditable and traceable to the current IETF draft.
 - Never trigger macOS security authentication prompts from library code.
 
