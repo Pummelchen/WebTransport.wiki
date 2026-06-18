@@ -12,6 +12,9 @@ until a final RFC replaces it:
 ## Non-Negotiable Constraints
 
 - Use Swift and Apple SDK frameworks only.
+- Use the latest Apple-provided Swift toolchain for the targeted Xcode release.
+  The package currently declares Swift tools 6.3 and Swift 6 language mode because
+  Xcode 26.5 provides Apple Swift 6.3.2.
 - Use no third-party package, vendored source, generated protocol stack, or external
   TLS, QUIC, HTTP/3, QPACK, or WebTransport implementation.
 - Build with Xcode and Swift Package Manager.
