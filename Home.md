@@ -10,6 +10,26 @@ protocol. The repository will contain three independent implementations:
 Each implementation will provide a reusable library plus client and server test
 environments.
 
+## Project Bible
+
+The authoritative protocol reference for this project is the latest IETF
+`draft-ietf-webtrans-http3` document:
+
+<https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
+
+As of 2026-06-19, the current datatracker draft is
+`draft-ietf-webtrans-http3-15`. Until the document is published as a final RFC,
+all implementation decisions must follow the latest revision available from the
+canonical datatracker page.
+
+Authority rules:
+
+- The latest IETF draft wins over older draft revisions.
+- The final RFC wins once it replaces the draft.
+- Browser behavior, sample code, blog posts, and local notes are secondary evidence.
+- Any temporary divergence from the draft must be explicitly documented in the
+  affected implementation directory.
+
 ## Core Constraint
 
 No external libraries will be used. Protocol code, test harnesses, and integration
@@ -54,4 +74,5 @@ issues caused by `+` characters.
 - Isolate platform-specific networking and cryptographic primitives behind small
   internal interfaces.
 - Favor readable, auditable protocol code over opaque abstraction.
-- Update this wiki when architecture, milestones, or test strategy changes.
+- Update this wiki when the IETF draft, architecture, milestones, or test strategy
+  changes.
