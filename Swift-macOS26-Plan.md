@@ -17,6 +17,34 @@ until a final RFC replaces it:
 - Build with Xcode and Swift Package Manager.
 - Support both server and client use from macOS apps.
 - Keep the protocol implementation auditable and traceable to the current IETF draft.
+- Never trigger macOS security authentication prompts from library code.
+
+## No Security Prompts
+
+The WebTransport library must run silently in host apps. It must not create,
+unlock, import into, search, or mutate keychains. It must not perform private-key
+operations that can cause macOS authentication UI to appear.
+
+Server TLS identity handling must follow these rules:
+
+- The library accepts explicit TLS identity material or an already-authorized
+  Apple identity object from the host app.
+- The library does not discover identities by keychain label, common name, or
+  search list.
+- The library does not generate development certificates.
+- The library does not modify keychain ACLs or the user keychain search list.
+- Any certificate enrollment, keychain access, private-key authorization, or user
+  consent flow belongs to the host app, installer, or deployment tooling, not this
+  library.
+- If an Apple API would require authentication UI, the library must fail with a
+  typed error instead of allowing a prompt.
+
+Client trust handling must also be silent:
+
+- Default client behavior uses system trust without custom UI.
+- Optional custom trust evaluators must be explicit, non-interactive callbacks.
+- The library must never display certificate prompts or attempt to add trust
+  exceptions.
 
 ## Allowed Apple Components
 
@@ -176,16 +204,14 @@ Current implementation status:
 - `AppleQUICSpike` is a macOS 26 executable using only Apple SDK frameworks.
 - `swift run AppleQUICSpike capabilities` verifies compile-time access to
   Network.framework QUIC, listener, client connection, stream, datagram, and
-  Security identity APIs.
-- `swift run AppleQUICSpike loopback --identity-label localhost` starts a localhost
-  listener and client when a matching keychain identity is available.
-- Runtime testing on Xcode 26.5 confirms that `NetworkListener<QUIC>` can become
-  ready and accept `NetworkConnection<QUIC>` connections.
-- Runtime testing on Xcode 26.5 currently blocks before stream/datagram validation:
-  the accepted client connection reports no negotiated ALPN, zero remote
-  bidirectional streams, zero remote unidirectional streams, and zero usable
-  datagram frame size. The next Phase 1 task is to determine whether this is an API
-  usage issue, a certificate/TLS setup issue, or an SDK limitation.
+  datagram APIs.
+- Prompt-prone keychain/private-key loopback code was removed. Runtime loopback
+  testing must be redesigned around explicit, non-interactive TLS identity material
+  before it can be part of this repository.
+- Earlier local runtime testing on Xcode 26.5 showed that `NetworkListener<QUIC>`
+  can become ready and accept `NetworkConnection<QUIC>` connections, but those tests
+  used keychain identities and are not acceptable for the library's prompt-free
+  contract.
 
 ### Phase 2: Core Byte Codecs
 
