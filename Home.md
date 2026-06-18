@@ -45,8 +45,7 @@ spike using Network.framework to prove:
 
 If Network.framework does not expose a QUIC primitive required by the WebTransport
 draft, the Swift implementation is blocked under the strict no-third-party rule.
-The repo plan is in
-[docs/Swift-macOS26-Plan.md](https://github.com/Pummelchen/WebTransport/blob/main/docs/Swift-macOS26-Plan.md).
+The full plan is in the [Swift macOS 26 Plan](Swift-macOS26-Plan) wiki page.
 
 ## Core Constraint
 
