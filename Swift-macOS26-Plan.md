@@ -202,130 +202,171 @@ The actual API can evolve, but the first version should expose:
 
 ## Implementation Phases
 
-### Phase 1: Apple QUIC Spike
+Status legend:
+
+- ✅ Completed
+- 🟡 In progress or partially proven
+- ⬜ Not started
+- ⛔ Blocked
+
+### Phase 1: Apple QUIC Spike — Status: 🟡 In Progress
 
 Deliver a minimal localhost client and server using Network.framework QUIC. Prove
 stream, datagram, ALPN, TLS, and error-code behavior. This phase decides whether the
 strict Apple-only implementation is viable.
 
-Current implementation status:
+- ✅ Create `Swift/Package.swift` as a SwiftPM package.
+- ✅ Require the latest Apple Swift mode currently used by the project: Swift tools
+  6.3 and Swift 6 language mode.
+- ✅ Enforce Apple Silicon-only Swift builds with an arm64 compile-time gate.
+- ✅ Add `Swift/build-release-apple-silicon.sh` for optimized arm64 release builds.
+- ✅ Create `AppleQUICSpike` as a macOS 26 executable using only Apple SDK
+  frameworks.
+- ✅ Verify compile-time access to `Network.QUIC`.
+- ✅ Verify compile-time access to `NetworkListener<QUIC>`.
+- ✅ Verify compile-time access to `NetworkConnection<QUIC>`.
+- ✅ Verify compile-time access to bidirectional stream opening.
+- ✅ Verify compile-time access to unidirectional stream opening.
+- ✅ Verify compile-time access to inbound stream handling.
+- ✅ Verify compile-time access to QUIC datagrams.
+- ✅ Remove prompt-prone keychain/private-key loopback code.
+- ✅ Confirm the committed spike does not import Security, LocalAuthentication, or
+  keychain APIs.
+- 🟡 Redesign runtime loopback testing around explicit, non-interactive TLS identity
+  material supplied by a host app or test harness.
+- 🟡 Prove prompt-free QUIC listener startup at runtime.
+- 🟡 Prove prompt-free QUIC client connection startup at runtime.
+- ⬜ Prove HTTP/3 ALPN negotiation at runtime.
+- ⬜ Prove client-initiated bidirectional streams at runtime.
+- ⬜ Prove client-initiated unidirectional streams at runtime.
+- ⬜ Prove server acceptance of peer-initiated streams at runtime.
+- ⬜ Prove QUIC datagram send and receive at runtime.
+- ⬜ Prove close, reset, and application error-code behavior at runtime.
+- ⬜ Confirm that exposed stream controls can carry HTTP/3 stream types and
+  WebTransport stream prefixes exactly as the draft requires.
 
-- `Swift/Package.swift` defines the SwiftPM package.
-- `AppleQUICSpike` is a macOS 26 executable using only Apple SDK frameworks.
-- `swift run AppleQUICSpike capabilities` verifies compile-time access to
-  Network.framework QUIC, listener, client connection, stream, datagram, and
-  datagram APIs.
-- Prompt-prone keychain/private-key loopback code was removed. Runtime loopback
-  testing must be redesigned around explicit, non-interactive TLS identity material
-  before it can be part of this repository.
-- Earlier local runtime testing on Xcode 26.5 showed that `NetworkListener<QUIC>`
-  can become ready and accept `NetworkConnection<QUIC>` connections, but those tests
-  used keychain identities and are not acceptable for the library's prompt-free
-  contract.
-
-### Phase 2: Core Byte Codecs
+### Phase 2: Core Byte Codecs — Status: ⬜ Not Started
 
 Implement and test:
 
-- QUIC-style variable-length integers used by HTTP/3.
-- Byte cursor and bounded buffer helpers.
-- HTTP/3 frame headers.
-- Stream type parsing.
-- Draft constants as a versioned table tied to the protocol bible.
+- ⬜ QUIC-style variable-length integers used by HTTP/3.
+- ⬜ Byte cursor and bounded buffer helpers.
+- ⬜ HTTP/3 frame headers.
+- ⬜ Stream type parsing.
+- ⬜ Draft constants as a versioned table tied to the protocol bible.
 
-### Phase 3: Minimal QPACK
+### Phase 3: Minimal QPACK — Status: ⬜ Not Started
 
 Implement enough QPACK for WebTransport session establishment:
 
-- Static table lookup.
-- Literal name and value encoding.
-- Required request pseudo-headers.
-- Required response pseudo-headers.
-- Decoder limits and malformed-header errors.
+- ⬜ Static table lookup.
+- ⬜ Literal name and value encoding.
+- ⬜ Required request pseudo-headers.
+- ⬜ Required response pseudo-headers.
+- ⬜ Decoder limits and malformed-header errors.
+- ⬜ Confirm minimal HEADERS frame field sections are QPACK-encoded correctly.
 
 Do not assume QPACK can be skipped. HTTP/3 HEADERS frames require QPACK-encoded
 field sections even for a minimal WebTransport handshake.
 
-### Phase 4: HTTP/3 Base Layer
+### Phase 4: HTTP/3 Base Layer — Status: ⬜ Not Started
 
 Implement:
 
-- Client and server control streams.
-- SETTINGS send, receive, and validation.
-- Request stream lifecycle.
-- HEADERS frame handling.
-- DATA frame rejection or pass-through rules where relevant.
-- GOAWAY handling.
-- HTTP/3 application error mapping.
+- ⬜ Client control stream.
+- ⬜ Server control stream.
+- ⬜ SETTINGS send path.
+- ⬜ SETTINGS receive and validation path.
+- ⬜ Request stream lifecycle.
+- ⬜ HEADERS frame handling.
+- ⬜ DATA frame rejection or pass-through rules where relevant.
+- ⬜ GOAWAY handling.
+- ⬜ HTTP/3 application error mapping.
 
 Keep the feature set narrow. Implement the HTTP/3 features WebTransport requires;
 do not build a general-purpose web server first.
 
-### Phase 5: WebTransport Session Establishment
+### Phase 5: WebTransport Session Establishment — Status: ⬜ Not Started
 
 Implement the draft-defined session setup over HTTP/3:
 
-- Client extended CONNECT request.
-- Required pseudo-headers and protocol header handling.
-- Server acceptance and rejection flow.
-- Session ID allocation and validation.
-- Mapping request streams to WebTransport sessions.
-- Version and settings validation.
+- ⬜ Client extended CONNECT request.
+- ⬜ Required pseudo-headers and protocol header handling.
+- ⬜ Server acceptance flow.
+- ⬜ Server rejection flow.
+- ⬜ Session ID allocation.
+- ⬜ Session ID validation.
+- ⬜ Mapping request streams to WebTransport sessions.
+- ⬜ Version validation.
+- ⬜ Settings validation.
 
-### Phase 6: WebTransport Streams
-
-Implement:
-
-- WebTransport bidirectional stream open and accept.
-- WebTransport unidirectional stream open and accept.
-- Stream prefix parsing and serialization.
-- Reset and stop-sending behavior.
-- Backpressure and receive buffering limits.
-- Session-level ownership of streams.
-
-### Phase 7: Datagrams
+### Phase 6: WebTransport Streams — Status: ⬜ Not Started
 
 Implement:
 
-- QUIC datagram support through Network.framework.
-- HTTP Datagram/WebTransport datagram mapping required by the draft.
-- Maximum datagram size checks.
-- Per-session datagram demultiplexing.
-- Loss-tolerant receive API.
+- ⬜ WebTransport bidirectional stream open.
+- ⬜ WebTransport bidirectional stream accept.
+- ⬜ WebTransport unidirectional stream open.
+- ⬜ WebTransport unidirectional stream accept.
+- ⬜ Stream prefix parsing.
+- ⬜ Stream prefix serialization.
+- ⬜ Reset behavior.
+- ⬜ Stop-sending behavior.
+- ⬜ Backpressure and receive buffering limits.
+- ⬜ Session-level ownership of streams.
 
-### Phase 8: Flow Control and Capsules
+### Phase 7: Datagrams — Status: ⬜ Not Started
 
 Implement:
 
-- WebTransport flow-control settings.
-- Flow-control capsules.
-- Session stream limits.
-- Data limits.
-- Blocked notifications.
+- ⬜ QUIC datagram support through Network.framework.
+- ⬜ HTTP Datagram/WebTransport datagram mapping required by the draft.
+- ⬜ Maximum datagram size checks.
+- ⬜ Per-session datagram demultiplexing.
+- ⬜ Loss-tolerant receive API.
+
+### Phase 8: Flow Control and Capsules — Status: ⬜ Not Started
+
+Implement:
+
+- ⬜ WebTransport flow-control settings.
+- ⬜ Flow-control capsules.
+- ⬜ Session stream limits.
+- ⬜ Data limits.
+- ⬜ Blocked notifications.
 
 This phase should follow the current draft closely because flow control is where
 interoperability bugs become subtle.
 
-### Phase 9: Server and Client Test Environments
+### Phase 9: Server and Client Test Environments — Status: ⬜ Not Started
 
 Create:
 
-- `swift run ServerCLI --port 9443 --cert local-dev`
-- `swift run ClientCLI --url https://localhost:9443/demo`
-- Echo tests for streams and datagrams.
-- Close, reset, oversized datagram, malformed frame, and rejected-session scenarios.
-- Loopback tests that run in CI without external services.
+- ⬜ Prompt-free server CLI.
+- ⬜ Prompt-free client CLI.
+- ⬜ Explicit non-interactive TLS identity injection for test environments.
+- ⬜ Echo tests for streams.
+- ⬜ Echo tests for datagrams.
+- ⬜ Close and reset scenario tests.
+- ⬜ Oversized datagram scenario tests.
+- ⬜ Malformed frame scenario tests.
+- ⬜ Rejected-session scenario tests.
+- ⬜ Loopback tests that run in CI without external services or macOS security
+  prompts.
 
-### Phase 10: Interop and Hardening
+### Phase 10: Interop and Hardening — Status: ⬜ Not Started
 
 Add:
 
-- Draft-version test vectors.
-- Fuzz-style codec tests using deterministic generated inputs.
-- Long-running stream and datagram stress tests.
-- Concurrency cancellation tests.
-- Certificate and trust failure tests.
-- API documentation and examples.
+- ⬜ Draft-version test vectors.
+- ⬜ Fuzz-style codec tests using deterministic generated inputs.
+- ⬜ Long-running stream stress tests.
+- ⬜ Long-running datagram stress tests.
+- ⬜ Concurrency cancellation tests.
+- ⬜ Certificate failure tests that run without macOS security prompts.
+- ⬜ Trust failure tests that run without macOS security prompts.
+- ⬜ API documentation.
+- ⬜ Examples.
 
 ## Risk Register
 
