@@ -30,6 +30,24 @@ Authority rules:
 - Any temporary divergence from the draft must be explicitly documented in the
   affected implementation directory.
 
+## Swift macOS 26 Plan
+
+The Swift implementation will target macOS 26 server and client apps using only
+Apple and Xcode-provided libraries. The first milestone is an Apple QUIC feasibility
+spike using Network.framework to prove:
+
+- QUIC listener and client connection setup.
+- HTTP/3 ALPN negotiation.
+- Bidirectional and unidirectional streams.
+- QUIC datagrams.
+- Server-side stream acceptance.
+- Close, reset, and application error propagation.
+
+If Network.framework does not expose a QUIC primitive required by the WebTransport
+draft, the Swift implementation is blocked under the strict no-third-party rule.
+The repo plan is in
+[docs/Swift-macOS26-Plan.md](https://github.com/Pummelchen/WebTransport/blob/main/docs/Swift-macOS26-Plan.md).
+
 ## Core Constraint
 
 No external libraries will be used. Protocol code, test harnesses, and integration
