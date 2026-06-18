@@ -396,20 +396,38 @@ WebTransport.
 - ⬜ Error mapping for QUIC transport and application errors.
 - ⬜ Deterministic in-memory tests for all state machines.
 
-### Phase 3: TLS-for-QUIC Integration — Status: ⬜ Not Started
+### Phase 3: TLS-for-QUIC Integration — Status: 🟡 In Progress
 
 Implement or bridge the TLS 1.3 pieces QUIC requires, using Apple crypto and
 certificate/trust APIs where they are sufficient and native repo code where Apple
 does not expose a required QUIC hook.
 
-- ⬜ TLS transcript and key schedule design.
-- ⬜ QUIC transport parameter extension handling.
-- ⬜ ALPN negotiation for `h3`.
-- ⬜ Handshake secret export into QUIC packet protection.
-- ⬜ 1-RTT secret export into QUIC packet protection.
+- ✅ Create `WebTransportTLSCore` target.
+- ✅ TLS transcript and key schedule design.
+- ✅ QUIC transport parameter extension handling.
+- ✅ ALPN extension encoding/decoding for `h3`.
+- ✅ Finished verify-data generation.
+- 🟡 Handshake secret export into QUIC packet protection. Key schedule primitives
+  are implemented; full TLS handshake message flow is pending.
+- 🟡 1-RTT secret export into QUIC packet protection. Traffic key derivation is
+  implemented; full TLS handshake message flow is pending.
 - ⬜ Prompt-free server identity input model.
 - ⬜ Prompt-free client trust evaluation model.
 - ⬜ Certificate and trust failure tests without macOS security prompts.
+
+Current proof:
+
+```sh
+cd Swift
+swift test
+swift run NativeQUICCoreSpike
+```
+
+Latest observed TLS scaffold result:
+
+```text
+tls: ALPN h3, QUIC transport parameters, transcript hash, Finished verify data, and traffic keys passed
+```
 
 ### Phase 4: HTTP/3 Byte Codecs — Status: ⬜ Not Started
 
