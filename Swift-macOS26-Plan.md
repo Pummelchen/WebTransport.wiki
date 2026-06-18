@@ -314,42 +314,64 @@ Decision: the Network.framework QUIC adapter path is blocked for WebTransport
 datagrams. This does not block the project. Missing protocol machinery will be
 implemented natively in this repository.
 
-#### Phase 1B: Native Swift QUIC Core Spike — Status: ⬜ Not Started
+#### Phase 1B: Native Swift QUIC Core Spike — Status: 🟡 In Progress
 
 Deliver a localhost client/server proof that uses our own QUIC packet, stream, and
 datagram implementation over Apple-provided UDP and crypto services.
 
-- ⬜ Create `WebTransportQUICCore` target.
-- ⬜ Create `WebTransportUDPApple` target for prompt-free localhost UDP I/O.
-- ⬜ Create `WebTransportCryptoApple` target for Apple-backed crypto primitives.
-- ⬜ Implement QUIC variable-length integer encode/decode.
-- ⬜ Implement byte cursor and bounded buffer helpers.
-- ⬜ Implement QUIC long-header and short-header packet models.
-- ⬜ Implement QUIC packet number encode/decode helpers.
-- ⬜ Implement QUIC frame parser/serializer for `PADDING`, `PING`, `ACK`,
+- ✅ Create `WebTransportQUICCore` target.
+- ✅ Create `WebTransportUDPApple` target for prompt-free localhost UDP I/O.
+- ✅ Create `WebTransportCryptoApple` target for Apple-backed crypto primitives.
+- ✅ Create `NativeQUICCoreSpike` executable.
+- ✅ Implement QUIC variable-length integer encode/decode.
+- ✅ Implement byte cursor and bounded buffer helpers.
+- ✅ Implement QUIC long-header and short-header packet models.
+- ✅ Implement QUIC packet number encode/decode helpers.
+- ✅ Implement QUIC frame parser/serializer for `PADDING`, `PING`, `ACK`,
   `CRYPTO`, `STREAM`, `RESET_STREAM`, `STOP_SENDING`, `MAX_DATA`,
   `MAX_STREAM_DATA`, `MAX_STREAMS`, `DATA_BLOCKED`, `STREAM_DATA_BLOCKED`,
   `STREAMS_BLOCKED`, `NEW_CONNECTION_ID`, `RETIRE_CONNECTION_ID`,
   `CONNECTION_CLOSE`, `HANDSHAKE_DONE`, and `DATAGRAM`.
-- ⬜ Implement transport parameter encode/decode, including max datagram frame size.
-- ⬜ Implement Initial packet protection key derivation.
+- ✅ Implement transport parameter encode/decode, including max datagram frame size.
+- ✅ Implement Initial packet protection key derivation.
 - ⬜ Implement Handshake and 1-RTT packet protection design using Apple crypto
   primitives where available.
-- ⬜ Implement deterministic packet trace tests for QUIC frame and packet round
+- ✅ Implement deterministic packet trace tests for QUIC frame and packet round
   trips.
-- ⬜ Implement localhost UDP loopback packet exchange without security prompts.
-- ⬜ Prove client-to-server and server-to-client DATAGRAM frame encode/decode over
+- ✅ Implement localhost UDP loopback packet exchange without security prompts.
+- ✅ Prove client-to-server and server-to-client DATAGRAM frame encode/decode over
   the native connection.
-- ⬜ Prove client-initiated bidirectional stream frame exchange over the native
+- ✅ Prove client-initiated bidirectional stream frame exchange over the native
   connection.
-- ⬜ Prove client-initiated unidirectional stream frame exchange over the native
+- ✅ Prove client-initiated unidirectional stream frame exchange over the native
   connection.
-- ⬜ Prove reset, stop-sending, connection close, and application error-code frame
+- ✅ Prove reset, stop-sending, connection close, and application error-code frame
   behavior over the native connection.
-- ⬜ Confirm the native stream controls can carry HTTP/3 stream types and
+- ✅ Confirm the native stream controls can carry HTTP/3 stream types and
   WebTransport stream prefixes exactly as the draft requires.
-- ⬜ Confirm the native implementation does not call keychain, LocalAuthentication,
+- ✅ Confirm the native implementation does not call keychain, LocalAuthentication,
   authorization, or certificate import APIs.
+
+Runtime command used for the latest Phase 1B evidence:
+
+```sh
+cd Swift
+swift test
+swift run NativeQUICCoreSpike
+```
+
+Latest observed result:
+
+```text
+udp: client-to-server frame packet received from 127.0.0.1:<ephemeral-port>
+frames: stream, datagram, reset, stop-sending, and close decoded
+udp: server-to-client frame packet received
+phase1b: native QUIC core frame exchange over Apple UDP passed without security prompts
+```
+
+Current Phase 1B remaining work:
+
+- Handshake and 1-RTT packet protection design and proof.
 
 ### Phase 2: Native QUIC Core Completion — Status: ⬜ Not Started
 
