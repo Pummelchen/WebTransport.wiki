@@ -170,6 +170,23 @@ Deliver a minimal localhost client and server using Network.framework QUIC. Prov
 stream, datagram, ALPN, TLS, and error-code behavior. This phase decides whether the
 strict Apple-only implementation is viable.
 
+Current implementation status:
+
+- `Swift/Package.swift` defines the SwiftPM package.
+- `AppleQUICSpike` is a macOS 26 executable using only Apple SDK frameworks.
+- `swift run AppleQUICSpike capabilities` verifies compile-time access to
+  Network.framework QUIC, listener, client connection, stream, datagram, and
+  Security identity APIs.
+- `swift run AppleQUICSpike loopback --identity-label localhost` starts a localhost
+  listener and client when a matching keychain identity is available.
+- Runtime testing on Xcode 26.5 confirms that `NetworkListener<QUIC>` can become
+  ready and accept `NetworkConnection<QUIC>` connections.
+- Runtime testing on Xcode 26.5 currently blocks before stream/datagram validation:
+  the accepted client connection reports no negotiated ALPN, zero remote
+  bidirectional streams, zero remote unidirectional streams, and zero usable
+  datagram frame size. The next Phase 1 task is to determine whether this is an API
+  usage issue, a certificate/TLS setup issue, or an SDK limitation.
+
 ### Phase 2: Core Byte Codecs
 
 Implement and test:
