@@ -60,11 +60,14 @@ Client trust handling must also be silent:
 
 - Swift standard library for core language and collections.
 - Foundation for `Data`, dates, URLs, and basic utilities.
-- Network framework for QUIC connections, listeners, streams, datagrams, endpoints,
-  TLS parameters, and connection state.
-- Security framework for certificate, identity, trust, and keychain integration.
-- CryptoKit only for cryptographic helpers that are not already handled by
-  Network.framework QUIC/TLS.
+- Network framework for OS networking services such as UDP sockets, endpoints,
+  path monitoring, listeners where appropriate, and scheduling integration.
+- Network.framework QUIC may be used for capability audits and comparison spikes,
+  but it is not the implementation boundary for WebTransport.
+- Security framework for certificate, identity, and trust parsing/evaluation where
+  this can be done without keychain prompts.
+- CryptoKit and Apple crypto primitives for cryptographic helpers where the public
+  Apple APIs provide the required algorithms.
 - Dispatch, OSLog, and XCTest for scheduling, diagnostics, and tests.
 
 ## Explicitly Avoided Components
@@ -77,10 +80,18 @@ Client trust handling must also be silent:
 - Third-party QPACK implementations.
 - Third-party TLS libraries.
 
-## Feasibility Gate
+## Transport Strategy Decision
 
-Before writing the library proper, build a small spike in `Swift/Spikes/AppleQUIC`
-that proves these capabilities using only Network.framework:
+This is a full native WebTransport implementation, not a wrapper around Apple's
+high-level QUIC API.
+
+Use Apple APIs for OS and cryptographic services. If Apple does not expose a
+required WebTransport, HTTP/3, QPACK, QUIC, or TLS-for-QUIC primitive, implement
+that primitive in this repository with auditable Swift source. The no-third-party
+rule remains absolute.
+
+The first Apple QUIC adapter spike tested whether Network.framework QUIC could
+carry the complete WebTransport substrate:
 
 1. Start a QUIC `NWListener` on localhost with a test certificate.
 2. Connect with a QUIC `NWConnection` client.
@@ -93,10 +104,10 @@ that proves these capabilities using only Network.framework:
 9. Confirm that the APIs expose enough stream control to carry HTTP/3 stream types
    and WebTransport stream prefixes exactly as the draft requires.
 
-If any item fails because Apple does not expose the needed QUIC primitive, the Swift
-implementation is blocked under the no-third-party rule. The only acceptable fallback
-would be to document the missing Apple API and wait for SDK support, not to import an
-external stack.
+Result: Network.framework QUIC proves listener/client startup, ALPN, and streams,
+but it does not currently prove working datagrams on the same connection. That
+blocks the Network.framework QUIC adapter path only. The project proceeds by
+building a native Swift QUIC core that uses Apple-provided UDP and crypto services.
 
 ## Architecture
 
@@ -109,13 +120,14 @@ App
   WebTransport session, stream, datagram, and close semantics
   HTTP/3 request, control stream, frame, SETTINGS, and capsule handling
   QPACK encoder and decoder
-  Apple QUIC adapter over Network.framework
-  Network.framework QUIC/TLS
+  Native Swift QUIC streams, datagrams, flow control, loss recovery, and packet logic
+  Native Swift TLS-for-QUIC integration over Apple crypto primitives
+  Apple UDP/socket, scheduling, certificate, trust, and crypto services
 ```
 
-The public WebTransport API must not expose `NWConnection` directly. Keep
-Network.framework isolated behind an internal adapter so protocol tests can run
-against in-memory transports.
+The public WebTransport API must not expose `NWConnection` or any internal QUIC
+object directly. Keep OS networking isolated behind an internal adapter so protocol
+tests can run against in-memory transports and deterministic packet traces.
 
 ## Swift Package Layout
 
@@ -133,7 +145,16 @@ Swift/
       Settings/
       Capsules/
       QPACK/
-    WebTransportQUICApple/
+    WebTransportQUICCore/
+      Packets/
+      Frames/
+      Recovery/
+      FlowControl/
+      TLS/
+      Datagram/
+    WebTransportCryptoApple/
+    WebTransportUDPApple/
+    WebTransportQUICAppleAudit/
       Client/
       Server/
       TLS/
@@ -144,20 +165,27 @@ Swift/
   Tests/
     WebTransportTests/
     WebTransportHTTP3Tests/
-    WebTransportQUICAppleTests/
+    WebTransportQUICCoreTests/
+    WebTransportQUICAppleAuditTests/
   Examples/
     ClientCLI/
     ServerCLI/
   Spikes/
-    AppleQUIC/
+    AppleQUICAudit/
+    NativeQUICCore/
 ```
 
 Initial targets:
 
 - `WebTransport`: public client/server API and shared session logic.
 - `WebTransportHTTP3`: HTTP/3, QPACK, capsule, frame, and settings codecs.
-- `WebTransportQUICApple`: Network.framework adapter and Apple TLS/certificate
-  integration.
+- `WebTransportQUICCore`: native QUIC packet, frame, stream, datagram, transport
+  parameter, flow-control, close/reset, and recovery logic.
+- `WebTransportCryptoApple`: Apple-backed cryptographic primitives needed by QUIC
+  and TLS-for-QUIC.
+- `WebTransportUDPApple`: Apple-backed UDP transport and timers.
+- `WebTransportQUICAppleAudit`: retained Network.framework QUIC audit/probe code
+  for comparison and Apple API regression checks, not the production transport.
 - `WebTransportTestSupport`: in-memory test drivers and shared draft test vectors.
 - `ClientCLI` and `ServerCLI`: local manual test environments.
 
@@ -209,11 +237,18 @@ Status legend:
 - ⬜ Not started
 - ⛔ Blocked
 
-### Phase 1: Apple QUIC Spike — Status: ⛔ Blocked On Apple QUIC Datagram Runtime
+### Phase 1: Transport Foundation — Status: 🟡 In Progress
+
+Phase 1 establishes the real Swift transport path. The Network.framework QUIC
+adapter audit is complete enough to show that Apple does not currently expose the
+full WebTransport substrate through that API. The project therefore proceeds with a
+native Swift QUIC core using Apple UDP/socket and crypto services.
+
+#### Phase 1A: Apple QUIC Adapter Audit — Status: ✅ Completed With Adapter Blocked
 
 Deliver a minimal localhost client and server using Network.framework QUIC. Prove
-stream, datagram, ALPN, TLS, and error-code behavior. This phase decides whether the
-strict Apple-only implementation is viable.
+what Apple exposes directly, then decide whether this can be the production
+transport adapter.
 
 - ✅ Create `Swift/Package.swift` as a SwiftPM package.
 - ✅ Require the latest Apple Swift mode currently used by the project: Swift tools
@@ -275,22 +310,93 @@ datagrams: usable sizes client=0 server=0
 AppleQUICSpike failed: runtime unsupported: QUIC datagrams negotiated usable size 0
 ```
 
-Decision: Phase 1 cannot be honestly marked complete under the current Apple-only
-constraint until Apple Network.framework exposes working QUIC datagrams on the same
-connection used for streams, or until a correct Apple-only API usage is found that
-negotiates a positive datagram frame size without security prompts.
+Decision: the Network.framework QUIC adapter path is blocked for WebTransport
+datagrams. This does not block the project. Missing protocol machinery will be
+implemented natively in this repository.
 
-### Phase 2: Core Byte Codecs — Status: ⬜ Not Started
+#### Phase 1B: Native Swift QUIC Core Spike — Status: ⬜ Not Started
+
+Deliver a localhost client/server proof that uses our own QUIC packet, stream, and
+datagram implementation over Apple-provided UDP and crypto services.
+
+- ⬜ Create `WebTransportQUICCore` target.
+- ⬜ Create `WebTransportUDPApple` target for prompt-free localhost UDP I/O.
+- ⬜ Create `WebTransportCryptoApple` target for Apple-backed crypto primitives.
+- ⬜ Implement QUIC variable-length integer encode/decode.
+- ⬜ Implement byte cursor and bounded buffer helpers.
+- ⬜ Implement QUIC long-header and short-header packet models.
+- ⬜ Implement QUIC packet number encode/decode helpers.
+- ⬜ Implement QUIC frame parser/serializer for `PADDING`, `PING`, `ACK`,
+  `CRYPTO`, `STREAM`, `RESET_STREAM`, `STOP_SENDING`, `MAX_DATA`,
+  `MAX_STREAM_DATA`, `MAX_STREAMS`, `DATA_BLOCKED`, `STREAM_DATA_BLOCKED`,
+  `STREAMS_BLOCKED`, `NEW_CONNECTION_ID`, `RETIRE_CONNECTION_ID`,
+  `CONNECTION_CLOSE`, `HANDSHAKE_DONE`, and `DATAGRAM`.
+- ⬜ Implement transport parameter encode/decode, including max datagram frame size.
+- ⬜ Implement Initial packet protection key derivation.
+- ⬜ Implement Handshake and 1-RTT packet protection design using Apple crypto
+  primitives where available.
+- ⬜ Implement deterministic packet trace tests for QUIC frame and packet round
+  trips.
+- ⬜ Implement localhost UDP loopback packet exchange without security prompts.
+- ⬜ Prove client-to-server and server-to-client DATAGRAM frame encode/decode over
+  the native connection.
+- ⬜ Prove client-initiated bidirectional stream frame exchange over the native
+  connection.
+- ⬜ Prove client-initiated unidirectional stream frame exchange over the native
+  connection.
+- ⬜ Prove reset, stop-sending, connection close, and application error-code frame
+  behavior over the native connection.
+- ⬜ Confirm the native stream controls can carry HTTP/3 stream types and
+  WebTransport stream prefixes exactly as the draft requires.
+- ⬜ Confirm the native implementation does not call keychain, LocalAuthentication,
+  authorization, or certificate import APIs.
+
+### Phase 2: Native QUIC Core Completion — Status: ⬜ Not Started
+
+Turn the Phase 1B spike into the reusable Swift QUIC core required by HTTP/3 and
+WebTransport.
+
+- ⬜ Connection ID lifecycle and retirement.
+- ⬜ Version negotiation policy for the supported QUIC version.
+- ⬜ Packet number spaces.
+- ⬜ ACK generation and ACK delay handling.
+- ⬜ Loss detection.
+- ⬜ Retransmission.
+- ⬜ Congestion control baseline.
+- ⬜ Stream state machines.
+- ⬜ Bidirectional stream flow control.
+- ⬜ Unidirectional stream flow control.
+- ⬜ Connection-level flow control.
+- ⬜ DATAGRAM send/receive API and maximum size enforcement.
+- ⬜ Connection close and idle timeout behavior.
+- ⬜ Error mapping for QUIC transport and application errors.
+- ⬜ Deterministic in-memory tests for all state machines.
+
+### Phase 3: TLS-for-QUIC Integration — Status: ⬜ Not Started
+
+Implement or bridge the TLS 1.3 pieces QUIC requires, using Apple crypto and
+certificate/trust APIs where they are sufficient and native repo code where Apple
+does not expose a required QUIC hook.
+
+- ⬜ TLS transcript and key schedule design.
+- ⬜ QUIC transport parameter extension handling.
+- ⬜ ALPN negotiation for `h3`.
+- ⬜ Handshake secret export into QUIC packet protection.
+- ⬜ 1-RTT secret export into QUIC packet protection.
+- ⬜ Prompt-free server identity input model.
+- ⬜ Prompt-free client trust evaluation model.
+- ⬜ Certificate and trust failure tests without macOS security prompts.
+
+### Phase 4: HTTP/3 Byte Codecs — Status: ⬜ Not Started
 
 Implement and test:
 
-- ⬜ QUIC-style variable-length integers used by HTTP/3.
-- ⬜ Byte cursor and bounded buffer helpers.
+- ⬜ HTTP/3 variable-length integer use over the shared QUIC varint codec.
 - ⬜ HTTP/3 frame headers.
 - ⬜ Stream type parsing.
 - ⬜ Draft constants as a versioned table tied to the protocol bible.
 
-### Phase 3: Minimal QPACK — Status: ⬜ Not Started
+### Phase 5: Minimal QPACK — Status: ⬜ Not Started
 
 Implement enough QPACK for WebTransport session establishment:
 
@@ -304,7 +410,7 @@ Implement enough QPACK for WebTransport session establishment:
 Do not assume QPACK can be skipped. HTTP/3 HEADERS frames require QPACK-encoded
 field sections even for a minimal WebTransport handshake.
 
-### Phase 4: HTTP/3 Base Layer — Status: ⬜ Not Started
+### Phase 6: HTTP/3 Base Layer — Status: ⬜ Not Started
 
 Implement:
 
@@ -321,7 +427,7 @@ Implement:
 Keep the feature set narrow. Implement the HTTP/3 features WebTransport requires;
 do not build a general-purpose web server first.
 
-### Phase 5: WebTransport Session Establishment — Status: ⬜ Not Started
+### Phase 7: WebTransport Session Establishment — Status: ⬜ Not Started
 
 Implement the draft-defined session setup over HTTP/3:
 
@@ -335,7 +441,7 @@ Implement the draft-defined session setup over HTTP/3:
 - ⬜ Version validation.
 - ⬜ Settings validation.
 
-### Phase 6: WebTransport Streams — Status: ⬜ Not Started
+### Phase 8: WebTransport Streams — Status: ⬜ Not Started
 
 Implement:
 
@@ -350,17 +456,17 @@ Implement:
 - ⬜ Backpressure and receive buffering limits.
 - ⬜ Session-level ownership of streams.
 
-### Phase 7: Datagrams — Status: ⬜ Not Started
+### Phase 9: Datagrams — Status: ⬜ Not Started
 
 Implement:
 
-- ⬜ QUIC datagram support through Network.framework.
+- ⬜ QUIC datagram support through the native Swift QUIC core.
 - ⬜ HTTP Datagram/WebTransport datagram mapping required by the draft.
 - ⬜ Maximum datagram size checks.
 - ⬜ Per-session datagram demultiplexing.
 - ⬜ Loss-tolerant receive API.
 
-### Phase 8: Flow Control and Capsules — Status: ⬜ Not Started
+### Phase 10: Flow Control and Capsules — Status: ⬜ Not Started
 
 Implement:
 
@@ -373,7 +479,7 @@ Implement:
 This phase should follow the current draft closely because flow control is where
 interoperability bugs become subtle.
 
-### Phase 9: Server and Client Test Environments — Status: ⬜ Not Started
+### Phase 11: Server and Client Test Environments — Status: ⬜ Not Started
 
 Create:
 
@@ -389,7 +495,7 @@ Create:
 - ⬜ Loopback tests that run in CI without external services or macOS security
   prompts.
 
-### Phase 10: Interop and Hardening — Status: ⬜ Not Started
+### Phase 12: Interop and Hardening — Status: ⬜ Not Started
 
 Add:
 
@@ -407,22 +513,33 @@ Add:
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Network.framework QUIC does not expose a required primitive | Blocks strict Apple-only implementation | Run Phase 1 first and document exact missing API |
+| Network.framework QUIC does not expose a required primitive | Blocks the Apple QUIC adapter path, not the project | Implement the missing primitive natively in repo source using Apple OS/crypto services |
+| Apple crypto APIs do not expose a TLS-for-QUIC hook we need | Delays native QUIC handshake | Implement the missing TLS-for-QUIC primitive in auditable Swift source, still with no third-party code |
 | HTTP/3 requires more QPACK behavior than expected | Delays handshake milestone | Build QPACK as a real internal module with strong tests |
-| Server-side QUIC behavior differs from client-side APIs | Blocks local server support | Include `NWListener` in the first spike |
+| Native QUIC server/client behavior diverges | Breaks loopback and interop | Drive implementation from shared packet traces and in-memory transport tests |
 | Draft changes before RFC publication | Rework protocol constants and tests | Track draft number in the `Protocol-Bible` wiki page and tests |
 | Swift concurrency hides backpressure bugs | Memory growth and latency issues | Use bounded buffers and explicit flow-control tests |
-| TLS certificate setup is cumbersome for local testing | Poor developer experience | Provide Apple Security-based local certificate tooling |
+| TLS certificate setup is cumbersome for local testing | Poor developer experience | Require explicit prompt-free identity injection and keep test identities in memory |
 
 ## First Milestone Definition of Done
 
 The first milestone is complete only when:
 
 - `Swift/Package.swift` exists.
-- The Apple QUIC spike proves client and server stream plus datagram support.
-- A local server and client can negotiate QUIC with HTTP/3 ALPN.
+- Phase 1A records the Network.framework QUIC adapter audit result.
+- Phase 1B native Swift QUIC core target exists.
+- A prompt-free local native Swift QUIC server and client can exchange packets over
+  Apple-provided UDP I/O.
+- The native Swift QUIC core proves stream frame exchange and DATAGRAM frame
+  exchange on the same connection.
+- The native Swift QUIC core proves reset, stop-sending, connection close, and
+  application error-code frame behavior.
+- The transport path can carry HTTP/3 stream types and WebTransport stream prefixes
+  exactly as the current draft requires.
 - The result uses only Apple and Xcode-provided libraries.
-- The spike documents any Apple API limitations found.
+- No code path creates, imports, searches, or mutates keychains, and no macOS
+  security prompt is triggered.
+- The wiki documents any Apple API limitations found.
 
 ## References
 
