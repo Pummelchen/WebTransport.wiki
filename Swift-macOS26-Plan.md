@@ -209,7 +209,7 @@ Status legend:
 - ⬜ Not started
 - ⛔ Blocked
 
-### Phase 1: Apple QUIC Spike — Status: 🟡 In Progress
+### Phase 1: Apple QUIC Spike — Status: ⛔ Blocked On Apple QUIC Datagram Runtime
 
 Deliver a minimal localhost client and server using Network.framework QUIC. Prove
 stream, datagram, ALPN, TLS, and error-code behavior. This phase decides whether the
@@ -230,20 +230,55 @@ strict Apple-only implementation is viable.
 - ✅ Verify compile-time access to inbound stream handling.
 - ✅ Verify compile-time access to QUIC datagrams.
 - ✅ Remove prompt-prone keychain/private-key loopback code.
-- ✅ Confirm the committed spike does not import Security, LocalAuthentication, or
-  keychain APIs.
-- 🟡 Redesign runtime loopback testing around explicit, non-interactive TLS identity
-  material supplied by a host app or test harness.
-- 🟡 Prove prompt-free QUIC listener startup at runtime.
-- 🟡 Prove prompt-free QUIC client connection startup at runtime.
-- ⬜ Prove HTTP/3 ALPN negotiation at runtime.
-- ⬜ Prove client-initiated bidirectional streams at runtime.
-- ⬜ Prove client-initiated unidirectional streams at runtime.
-- ⬜ Prove server acceptance of peer-initiated streams at runtime.
-- ⬜ Prove QUIC datagram send and receive at runtime.
-- ⬜ Prove close, reset, and application error-code behavior at runtime.
-- ⬜ Confirm that exposed stream controls can carry HTTP/3 stream types and
+- ✅ Confirm the committed spike does not import LocalAuthentication or keychain
+  APIs. It imports Security only for explicit in-memory certificate and identity
+  construction.
+- ✅ Redesign runtime loopback testing around explicit, non-interactive TLS identity
+  material supplied by a test harness.
+- ✅ Prove prompt-free QUIC listener startup at runtime.
+- ✅ Prove prompt-free QUIC client connection startup at runtime.
+- ✅ Prove HTTP/3 ALPN negotiation at runtime.
+- ✅ Prove client-initiated bidirectional streams at runtime.
+- ✅ Prove client-initiated unidirectional streams at runtime.
+- ✅ Prove server acceptance of peer-initiated streams at runtime.
+- ⛔ Prove QUIC datagram send and receive at runtime. Current macOS 26
+  Network.framework result: both peers negotiate `usableDatagramFrameSize == 0`
+  despite both sides configuring QUIC datagrams. Calling the datagram channel after
+  this state is unsafe and can crash the process, so the spike now fails
+  defensively.
+- 🟡 Prove close, reset, and application error-code behavior at runtime. Stream FIN
+  is exercised and the relevant Network.framework properties are exposed, but
+  runtime application-error mutation is not yet safe enough to mark complete.
+- ✅ Confirm that exposed stream controls can carry HTTP/3 stream types and
   WebTransport stream prefixes exactly as the draft requires.
+
+Runtime command used for the latest Phase 1 evidence:
+
+```sh
+cd Swift
+swift build
+swift run AppleQUICSpike --loopback
+```
+
+Latest observed result:
+
+```text
+listener: ready on 127.0.0.1:<ephemeral-port>
+client: state ready
+streams: client bidirectional stream opened and echoed
+server: accepted QUIC connection
+alpn: h3 negotiated
+streams: client unidirectional stream opened and accepted
+reset: stream FIN path exercised; stream application error code setter is exposed
+draft: stream controls can carry HTTP/3 stream type 0x54 and WebTransport session prefix
+datagrams: usable sizes client=0 server=0
+AppleQUICSpike failed: runtime unsupported: QUIC datagrams negotiated usable size 0
+```
+
+Decision: Phase 1 cannot be honestly marked complete under the current Apple-only
+constraint until Apple Network.framework exposes working QUIC datagrams on the same
+connection used for streams, or until a correct Apple-only API usage is found that
+negotiates a positive datagram frame size without security prompts.
 
 ### Phase 2: Core Byte Codecs — Status: ⬜ Not Started
 
