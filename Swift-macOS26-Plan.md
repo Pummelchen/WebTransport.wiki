@@ -237,7 +237,7 @@ Status legend:
 - ⬜ Not started
 - ⛔ Blocked
 
-### Phase 1: Transport Foundation — Status: 🟡 In Progress
+### Phase 1: Transport Foundation — Status: ✅ Completed
 
 Phase 1 establishes the real Swift transport path. The Network.framework QUIC
 adapter audit is complete enough to show that Apple does not currently expose the
@@ -314,7 +314,7 @@ Decision: the Network.framework QUIC adapter path is blocked for WebTransport
 datagrams. This does not block the project. Missing protocol machinery will be
 implemented natively in this repository.
 
-#### Phase 1B: Native Swift QUIC Core Spike — Status: 🟡 In Progress
+#### Phase 1B: Native Swift QUIC Core Spike — Status: ✅ Completed
 
 Deliver a localhost client/server proof that uses our own QUIC packet, stream, and
 datagram implementation over Apple-provided UDP and crypto services.
@@ -334,7 +334,7 @@ datagram implementation over Apple-provided UDP and crypto services.
   `CONNECTION_CLOSE`, `HANDSHAKE_DONE`, and `DATAGRAM`.
 - ✅ Implement transport parameter encode/decode, including max datagram frame size.
 - ✅ Implement Initial packet protection key derivation.
-- ⬜ Implement Handshake and 1-RTT packet protection design using Apple crypto
+- ✅ Implement Handshake and 1-RTT packet protection design using Apple crypto
   primitives where available.
 - ✅ Implement deterministic packet trace tests for QUIC frame and packet round
   trips.
@@ -366,12 +366,14 @@ Latest observed result:
 udp: client-to-server frame packet received from 127.0.0.1:<ephemeral-port>
 frames: stream, datagram, reset, stop-sending, and close decoded
 udp: server-to-client frame packet received
+protection: Handshake/1-RTT style AEAD seal/open and header mask passed
 phase1b: native QUIC core frame exchange over Apple UDP passed without security prompts
 ```
 
-Current Phase 1B remaining work:
-
-- Handshake and 1-RTT packet protection design and proof.
+Phase 1 closure note: Phase 1 proves the native Swift transport foundation,
+frame/packet codecs, Apple UDP loopback exchange, QUIC Initial key derivation,
+Handshake/1-RTT style packet protection mechanics, and prompt-free behavior. Full
+TLS 1.3 handshake integration remains Phase 3.
 
 ### Phase 2: Native QUIC Core Completion — Status: ⬜ Not Started
 
