@@ -438,14 +438,29 @@ Latest observed TLS scaffold result:
 tls: CRYPTO flights, X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
 ```
 
-### Phase 4: HTTP/3 Byte Codecs — Status: ⬜ Not Started
+### Phase 4: HTTP/3 Byte Codecs — Status: ✅ Completed
 
 Implement and test:
 
-- ⬜ HTTP/3 variable-length integer use over the shared QUIC varint codec.
-- ⬜ HTTP/3 frame headers.
-- ⬜ Stream type parsing.
-- ⬜ Draft constants as a versioned table tied to the protocol bible.
+- ✅ HTTP/3 variable-length integer use over the shared QUIC varint codec.
+- ✅ HTTP/3 frame headers.
+- ✅ SETTINGS payload encoding/decoding and duplicate/reserved setting rejection.
+- ✅ Stream type parsing.
+- ✅ Draft constants as a versioned table tied to the protocol bible.
+
+Current proof:
+
+```sh
+cd Swift
+swift test --filter HTTP3
+swift run NativeQUICCoreSpike
+```
+
+Latest observed HTTP/3 codec result:
+
+```text
+http3: frame headers, SETTINGS, stream types, and draft-15 constants passed
+```
 
 ### Phase 5: Minimal QPACK — Status: ⬜ Not Started
 
