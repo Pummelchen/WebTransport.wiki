@@ -828,13 +828,15 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
       (`WT_REQUIREMENTS_NOT_MET`), invalid WebTransport SETTINGS (`H3_SETTINGS_ERROR`),
       and valid-certificate wrong-pin trust failure without Keychain prompts.
 
-#### Phase 13I: Test Environment Expansion and Spec Matrix — Status: 🔄 In progress
+#### Phase 13I: Test Environment Expansion and Spec Matrix — Status: ✅ Completed
 
-- [ ] Expand `LibrarySmokeClient/LibrarySmokeServer` with close/drain, rejection,
+- [x] Expand `LibrarySmokeClient/LibrarySmokeServer` with close/drain, rejection,
   backpressure, ordering, and multi-session matrix scenarios.
 - [x] Add protocol matrix checklist in `Protocol-Bible`/tracker linking every draft
   requirement to tests.
-- [ ] Add a strict pass/fail compliance matrix before declaring 100% complete.
+- [x] Add a strict pass/fail compliance matrix before declaring 100% complete.
+- [x] Run the matrix from `NativeQUICCoreSpike` and cover it in
+      `WebTransportPhase13Tests`.
 
 #### Phase 13J: Compliance Definition of Done — Status: ⛔ Not started
 

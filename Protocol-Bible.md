@@ -54,10 +54,26 @@ It is not a final compliance claim until Phase 13J is complete.
 | Flow control and error codes | Initial SETTINGS-derived limits, `WT_MAX_*` and deduplicated blocked capsules, monotonic max updates, non-mutating failed capacity attempts, closed-session accounting rejection, explicit draft error mapping to connection/stream/close-session outcomes, flow-control error mapping, H3 ID error mapping | `WebTransportFlowControlTests`, `WebTransportPhase13Tests` |
 | H3 control and request stream constraints | SETTINGS validation, remembered SETTINGS compatibility checks for accepted 0-RTT paths, GOAWAY handling, request stream lifecycle, DATA policy rejection/buffering, malformed CONNECT data-ordering rejection, request-only frame rejection on control streams | `HTTP3ConnectionTests`, `HTTP3CoreTests`, `WebTransportPhase13Tests` |
 | Security and identity handling without prompts | In-memory identity/trust inputs, deterministic trust failures, no keychain search/import/mutation in test paths | `WebTransportTLSCoreTests` |
+| Library smoke matrix | `LibrarySmokeClient`/`LibrarySmokeServer` in-memory scenarios for close/drain, rejection, backpressure, early-ingress ordering promotion, and multi-session isolation | `WebTransportPhase13Tests`, `NativeQUICCoreSpike` |
+
+## Swift Phase 13 Strict Pass/Fail Matrix
+
+This table is the pre-Phase-13J pass/fail gate. It records whether every major
+draft-15 requirement family has executable Swift coverage and documented behavior.
+Phase 13J is still required before the project claims final 100% compliance.
+
+| Requirement family | Status | Evidence |
+| --- | --- | --- |
+| Session establishment and application protocol negotiation | PASS | `WebTransportSessionTests`, `WebTransportPhase13Tests` |
+| Streams and datagrams, including buffered ingress and rejection behavior | PASS | `WebTransportStreamTests`, `WebTransportDatagramTests`, `WebTransportPhase13Tests`, `WebTransportLibrarySmokeMatrix` |
+| Session close/drain behavior | PASS | `WebTransportPhase13Tests`, `WebTransportLibrarySmokeMatrix` |
+| Flow-control and error codes | PASS | `WebTransportFlowControlTests`, `WebTransportPhase13Tests` |
+| H3 control and request stream constraints | PASS | `HTTP3ConnectionTests`, `HTTP3CoreTests`, `WebTransportPhase13Tests` |
+| Security and identity handling without prompts | PASS | `WebTransportTLSCoreTests`, `WebTransportPhase13Tests` |
+| QPACK field-section handling required for WebTransport HEADERS | PASS | `QPACKTests` |
+| TLS/QUIC handshake, key update, and close/error integration | PASS | `WebTransportTLSCoreTests`, `NativeQUICCoreSpike` |
+| Library smoke client/server matrix scenarios | PASS | `WebTransportLibrarySmokeMatrix`, `NativeQUICCoreSpike` |
 
 Open Swift Phase 13 closure items:
 
-- Complete production-like TLS/QUIC/HTTP3/WebTransport connection lifecycle.
-- 0-RTT immutable resumed-settings validation if a 0-RTT path is added.
-- Library smoke client/server matrix expansion for close/drain, ordering,
-  rejection, backpressure, and multi-session scenarios.
+- Phase 13J final compliance definition-of-done review and handoff.
