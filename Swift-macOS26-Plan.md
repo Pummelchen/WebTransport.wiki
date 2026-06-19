@@ -206,7 +206,7 @@ Current checked-in SwiftPM targets:
   WebTransport draft constants including the `webtransport-h3` upgrade token and
   WebTransport-required SETTINGS, minimal QPACK for WebTransport HEADERS, and the
   Phase 6 HTTP/3 base connection layer plus Phase 7 WebTransport session
-  establishment.
+  establishment, with deterministic ALPN/settings/session-policy rejection paths.
 - ✅ `AppleQUICSpike`: Network.framework QUIC capability audit executable.
 - ✅ `NativeQUICCoreSpike`: native Swift QUIC/TLS/HTTP3/QPACK runtime proof
   executable, including TLS/QUIC handshake, key update, WebTransport close, and
@@ -818,12 +818,15 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
       preservation, and final-size close mapping in Swift tests and
       `NativeQUICCoreSpike`.
 
-#### Phase 13H: Security Prompt-Proof Hardening Validation — Status: 🔄 In progress
+#### Phase 13H: Security Prompt-Proof Hardening Validation — Status: ✅ Completed
 
 - [x] Verify no authentication prompts across all session establishment and
   termination scenarios.
-- [ ] Add negative tests for wrong ALPN, bad origin, wrong settings, and trust
+- [x] Add negative tests for wrong ALPN, bad origin, wrong settings, and trust
   failures with deterministic non-interactive outcomes.
+- [x] Cover wrong negotiated/offered ALPN (`WT_ALPN_ERROR`), rejected origins
+      (`WT_REQUIREMENTS_NOT_MET`), invalid WebTransport SETTINGS (`H3_SETTINGS_ERROR`),
+      and valid-certificate wrong-pin trust failure without Keychain prompts.
 
 #### Phase 13I: Test Environment Expansion and Spec Matrix — Status: 🔄 In progress
 
