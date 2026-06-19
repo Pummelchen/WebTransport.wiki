@@ -8,7 +8,7 @@ Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
 
 | Implementation | Current Status | Draft-15 Score |
 | --- | --- | ---: |
-| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, conformance scenarios, and release packaging are present. | 82% |
+| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, real UDP network probe mode, conformance scenarios, and release packaging are present. | 84% |
 | C99 | Not implemented. The directory contains documentation only. | 0% |
 | C++ (`CPP`) | Not implemented. The directory contains documentation only. | 0% |
 
@@ -19,6 +19,7 @@ Swift is the active implementation.
 Implemented:
 
 - Public package product: `WebTransport`.
+- Network runtime package product: `WebTransportNetworkRuntime`.
 - CLI products: `WebTransportClient` and `WebTransportServer`.
 - Shared CLI conformance harness with 35 scenarios.
 - HTTP/3 frame, SETTINGS, control stream, request stream, GOAWAY, and error mapping logic.
@@ -27,11 +28,12 @@ Implemented:
 - QPACK static, literal, Huffman, dynamic table, Base, and post-Base handling covered by tests.
 - WebTransport streams, datagrams, buffering, rejection, close, drain, reset, stop-sending, and flow-control behavior.
 - TLS/QUIC primitive state, QUIC packet protection helpers, transport-parameter codecs, UDP loopback support, and prompt-free identity/trust test paths.
+- Real UDP probe mode for separate-process `WebTransportClient` / `WebTransportServer` networking.
 - Apple Silicon release packaging for the CLI products.
 
 Known limitation:
 
-- The Swift client/server CLI is a deterministic in-process facade over the native protocol core. It is not yet an external network daemon/client for arbitrary remote WebTransport endpoints.
+- WebTransport sessions still do not run over a complete external QUIC/TLS/HTTP/3 network connection.
 
 Useful commands:
 
@@ -39,6 +41,8 @@ Useful commands:
 swift test --package-path Swift
 swift run --package-path Swift WebTransportClient --scenario all
 swift run --package-path Swift WebTransportServer --scenario all
+swift run --package-path Swift WebTransportServer --listen 127.0.0.1:4433
+swift run --package-path Swift WebTransportClient --connect 127.0.0.1:4433
 swift run --package-path Swift WebTransportClient
 swift run --package-path Swift WebTransportServer
 cd Swift && ./build-release-apple-silicon.sh
