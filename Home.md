@@ -8,7 +8,7 @@ Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
 
 | Implementation | Current Status | Draft-15 Score |
 | --- | --- | ---: |
-| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial CRYPTO flight with Certificate/CertificateVerify/Finished validation, transcript-derived 1-RTT packet keys, protected HTTP/3 WebTransport CONNECT/DATAGRAM session probe over UDP, explicit TLS/QUIC application-key readiness gating, expanded positive/negative interop conformance scenarios, parser/resource hardening tests, and release packaging are present. | 96% |
+| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial CRYPTO flight with Certificate/CertificateVerify/Finished validation, transcript-derived 1-RTT packet keys, protected HTTP/3 WebTransport CONNECT/DATAGRAM session probe over UDP, explicit TLS/QUIC application-key readiness gating, expanded positive/negative interop conformance scenarios, parser/resource hardening tests, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 96% |
 | C99 | Not implemented. The directory contains documentation only. | 0% |
 | C++ (`CPP`) | Not implemented. The directory contains documentation only. | 0% |
 
@@ -23,6 +23,9 @@ Implemented:
 - CLI products: `WebTransportClient` and `WebTransportServer`.
 - Shared CLI conformance harness with 40 scenarios, including positive/negative interop matrices for CONNECT, streams, datagrams, GOAWAY, close/drain, malformed input, and flow-control errors.
 - Deterministic parser/property hardening tests for QPACK, HTTP/3 frames, capsules, QUIC varints, QUIC transport parameters, WebTransport stream prefixes, resource limits, malformed peers, ordering, replay, exhaustion, and close/reset races.
+- macOS 26 arm64 CI matrix over explicit Xcode 26 toolchains.
+- Sanitized opt-in production logging and public error descriptions that avoid TLS secrets, packet bytes, datagram payloads, raw session IDs, and close reason text.
+- Reproducibility-checked Apple Silicon release artifacts with `SHA256SUMS`.
 - HTTP/3 frame, SETTINGS, control stream, request stream, GOAWAY, and error mapping logic.
 - WebTransport extended CONNECT session establishment and rejection policy.
 - Structured Fields handling for `WT-Protocol` and `WT-Available-Protocols`.
@@ -31,6 +34,13 @@ Implemented:
 - TLS/QUIC state with application-key readiness gated on certificate trust, CertificateVerify, Finished, ALPN h3, and QUIC transport parameters; QUIC packet protection helpers, transport-parameter codecs, packet-protected QUIC Initial CRYPTO flight validation including Certificate, CertificateVerify, and Finished, transcript-derived 1-RTT packet keys for protected HTTP/3 WebTransport CONNECT/DATAGRAM session probing over UDP, UDP loopback support, and prompt-free identity/trust test paths.
 - Packet-protected QUIC Initial CRYPTO flight mode with ALPN h3, QUIC transport-parameter validation, deterministic Certificate/CertificateVerify/Finished validation, validated-handshake 1-RTT key derivation, and protected HTTP/3 WebTransport CONNECT/DATAGRAM session probing for separate-process `WebTransportClient` / `WebTransportServer` networking, with raw-frame probe compatibility mode.
 - Apple Silicon release packaging for the CLI products.
+
+Public API surface:
+
+- `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, and subprotocol policy.
+- `WebTransportClient` and `WebTransportServer` actors for in-process Swift concurrency session establishment.
+- `WebTransportSession` / `WebTransportClientSession` for datagram send/receive and close.
+- `WebTransportLogger`, `WebTransportLogEvent`, and `WebTransportErrorSurface` for redacted production observability.
 
 Known limitation:
 
