@@ -32,9 +32,9 @@ Authority rules:
 
 ## Swift macOS 26 Plan
 
-The Swift implementation will target macOS 26 server and client apps using only
-Apple and Xcode-provided libraries. The first milestone is an Apple QUIC feasibility
-spike using Network.framework to prove:
+The Swift implementation targets macOS 26 server and client apps using only Apple
+and Xcode-provided libraries. The first milestone audited Network.framework QUIC
+capabilities:
 
 - QUIC listener and client connection setup.
 - HTTP/3 ALPN negotiation.
@@ -43,9 +43,12 @@ spike using Network.framework to prove:
 - Server-side stream acceptance.
 - Close, reset, and application error propagation.
 
-If Network.framework does not expose a QUIC primitive required by the WebTransport
-draft, the Swift implementation is blocked under the strict no-third-party rule.
-The full plan is in the [Swift macOS 26 Plan](Swift-macOS26-Plan) wiki page.
+The audit found Network.framework QUIC datagrams blocked for WebTransport use, so
+the Swift production path is now a native QUIC/TLS/HTTP3/WebTransport stack over
+Apple UDP and Apple crypto primitives. What Apple does not expose directly is
+implemented in this repository with auditable Swift source, still with no
+third-party libraries. The full plan is in the [Swift macOS 26 Plan](Swift-macOS26-Plan)
+wiki page.
 
 ## Core Constraint
 
