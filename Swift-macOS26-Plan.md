@@ -407,10 +407,15 @@ does not expose a required QUIC hook.
 - ✅ QUIC transport parameter extension handling.
 - ✅ ALPN extension encoding/decoding for `h3`.
 - ✅ Finished verify-data generation.
+- ✅ Typed TLS 1.3 `ClientHello`, `ServerHello`, `EncryptedExtensions`, and
+  `Finished` handshake body encoding/decoding.
+- ✅ TLS 1.3 `supported_versions`, `key_share`, and `signature_algorithms`
+  extension encoding/decoding.
 - 🟡 Handshake secret export into QUIC packet protection. Key schedule primitives
-  are implemented; full TLS handshake message flow is pending.
+  and typed handshake transcript inputs are implemented; full ECDHE handshake
+  secret derivation and QUIC CRYPTO frame integration are pending.
 - 🟡 1-RTT secret export into QUIC packet protection. Traffic key derivation is
-  implemented; full TLS handshake message flow is pending.
+  implemented; full application traffic secret progression is pending.
 - ⬜ Prompt-free server identity input model.
 - ⬜ Prompt-free client trust evaluation model.
 - ⬜ Certificate and trust failure tests without macOS security prompts.
