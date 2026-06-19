@@ -747,11 +747,11 @@ Add:
 - ✅ API documentation.
 - ✅ Examples.
 
-### Phase 13: Draft-15 Compliance Closure (Full Spec Alignment) — Status: 🔄 In progress
+### Phase 13: Draft-15 Compliance Closure (Full Spec Alignment) — Status: ✅ Completed
 
-Phase 1-12 established the native foundation. Remaining work is now focused on
-closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-http3-15`
-(as mirrored in the Protocol Bible).
+Phase 1-12 established the native foundation. Phase 13 closed the strict
+draft-compliance gap for `draft-ietf-webtrans-http3-15` as mirrored in the
+Protocol Bible.
 
 #### Phase 13A: QPACK Full Alignment — Status: ✅ Completed
 
@@ -838,9 +838,9 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
 - [x] Run the matrix from `NativeQUICCoreSpike` and cover it in
       `WebTransportPhase13Tests`.
 
-#### Phase 13J: Compliance Definition of Done — Status: ⛔ Not started
+#### Phase 13J: Compliance Definition of Done — Status: ✅ Completed
 
-- [ ] All draft sections below are represented by passing tests and explicit
+- [x] All draft sections below are represented by passing tests and explicit
   documented behavior:
   - Session establishment and application protocol negotiation
   - Streams and datagrams (including buffered ingress and rejection behavior)
@@ -848,10 +848,12 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
   - Flow-control and error codes
   - H3 control and request stream constraints
   - Security and identity handling without prompts
-- [ ] Update this tracker so every required phase/step in this section is marked
+- [x] Update this tracker so every required phase/step in this section is marked
   ✅ before external milestone handoff.
+- [x] Add executable `WebTransportDraft15ComplianceMatrix` coverage and run it
+      from `NativeQUICCoreSpike`.
 
-Execution rule for this phase: Phase 13 completes only when every unchecked item
+Execution rule for this phase: Phase 13 is complete because every unchecked item
 is resolved and the plan is synchronized as the current source of truth.
 
 ## Risk Register

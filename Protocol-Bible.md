@@ -43,7 +43,8 @@ When a new draft revision appears:
 ## Swift Draft-15 Compliance Matrix
 
 This matrix tracks the current Swift implementation against Phase 13 closure work.
-It is not a final compliance claim until Phase 13J is complete.
+Phase 13J completed the Swift draft-15 compliance closure; future RFC/draft
+changes still require a fresh review.
 
 | Area | Current Swift coverage | Primary tests |
 | --- | --- | --- |
@@ -58,22 +59,24 @@ It is not a final compliance claim until Phase 13J is complete.
 
 ## Swift Phase 13 Strict Pass/Fail Matrix
 
-This table is the pre-Phase-13J pass/fail gate. It records whether every major
-draft-15 requirement family has executable Swift coverage and documented behavior.
-Phase 13J is still required before the project claims final 100% compliance.
+This table is the Phase 13J pass/fail gate. It records every major draft-15
+requirement family with executable Swift coverage and documented behavior.
+The same six required families are represented by the executable
+`WebTransportDraft15ComplianceMatrix` and
+`webTransportDraft15ComplianceDefinitionOfDoneIsExplicitAndPassing`.
 
 | Requirement family | Status | Evidence |
 | --- | --- | --- |
-| Session establishment and application protocol negotiation | PASS | `WebTransportSessionTests`, `WebTransportPhase13Tests` |
-| Streams and datagrams, including buffered ingress and rejection behavior | PASS | `WebTransportStreamTests`, `WebTransportDatagramTests`, `WebTransportPhase13Tests`, `WebTransportLibrarySmokeMatrix` |
-| Session close/drain behavior | PASS | `WebTransportPhase13Tests`, `WebTransportLibrarySmokeMatrix` |
-| Flow-control and error codes | PASS | `WebTransportFlowControlTests`, `WebTransportPhase13Tests` |
-| H3 control and request stream constraints | PASS | `HTTP3ConnectionTests`, `HTTP3CoreTests`, `WebTransportPhase13Tests` |
-| Security and identity handling without prompts | PASS | `WebTransportTLSCoreTests`, `WebTransportPhase13Tests` |
+| Session establishment and application protocol negotiation | PASS | `WebTransportSessionTests`, `WebTransportPhase13Tests`, `WebTransportDraft15ComplianceMatrix` |
+| Streams and datagrams, including buffered ingress and rejection behavior | PASS | `WebTransportStreamTests`, `WebTransportDatagramTests`, `WebTransportPhase13Tests`, `WebTransportLibrarySmokeMatrix`, `WebTransportDraft15ComplianceMatrix` |
+| Session close/drain behavior | PASS | `WebTransportPhase13Tests`, `WebTransportLibrarySmokeMatrix`, `WebTransportDraft15ComplianceMatrix` |
+| Flow-control and error codes | PASS | `WebTransportFlowControlTests`, `WebTransportPhase13Tests`, `WebTransportDraft15ComplianceMatrix` |
+| H3 control and request stream constraints | PASS | `HTTP3ConnectionTests`, `HTTP3CoreTests`, `WebTransportPhase13Tests`, `WebTransportDraft15ComplianceMatrix` |
+| Security and identity handling without prompts | PASS | `WebTransportTLSCoreTests`, `WebTransportPhase13Tests`, `WebTransportDraft15ComplianceMatrix` |
 | QPACK field-section handling required for WebTransport HEADERS | PASS | `QPACKTests` |
 | TLS/QUIC handshake, key update, and close/error integration | PASS | `WebTransportTLSCoreTests`, `NativeQUICCoreSpike` |
 | Library smoke client/server matrix scenarios | PASS | `WebTransportLibrarySmokeMatrix`, `NativeQUICCoreSpike` |
 
 Open Swift Phase 13 closure items:
 
-- Phase 13J final compliance definition-of-done review and handoff.
+- None. Phase 13J completed the final compliance definition-of-done review.
