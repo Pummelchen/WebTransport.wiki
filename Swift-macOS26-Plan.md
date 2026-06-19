@@ -771,12 +771,15 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
 - [x] Enforce draft-15 close-message bounds and reset additional CONNECT stream
       data after received close with `H3_MESSAGE_ERROR`.
 
-#### Phase 13C: Buffered Stream/Datagram and ID/Error Path Hardening — Status: 🔄 In progress
+#### Phase 13C: Buffered Stream/Datagram and ID/Error Path Hardening — Status: ✅ Completed
 
 - [x] Buffer inbound stream/datagram frames until session establishment completes.
 - [x] Enforce buffered stream/datagram exhaustion using `WT_BUFFERED_STREAM_REJECTED`.
 - [x] Enforce session-id validation (`H3_ID_ERROR`) on invalid/unknown session-id
   references.
+- [x] Cover server-side out-of-order ingress before CONNECT arrival, rejected-session
+      buffer cleanup, per-session buffer count/byte exhaustion, and connection-level
+      pending-buffered-session exhaustion.
 
 #### Phase 13D: Error Mapping and 0-RTT Controls — Status: 🔄 In progress
 
