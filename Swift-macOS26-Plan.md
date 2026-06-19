@@ -462,19 +462,33 @@ Latest observed HTTP/3 codec result:
 http3: frame headers, SETTINGS, stream types, and draft-15 constants passed
 ```
 
-### Phase 5: Minimal QPACK — Status: ⬜ Not Started
+### Phase 5: Minimal QPACK — Status: ✅ Completed
 
 Implement enough QPACK for WebTransport session establishment:
 
-- ⬜ Static table lookup.
-- ⬜ Literal name and value encoding.
-- ⬜ Required request pseudo-headers.
-- ⬜ Required response pseudo-headers.
-- ⬜ Decoder limits and malformed-header errors.
-- ⬜ Confirm minimal HEADERS frame field sections are QPACK-encoded correctly.
+- ✅ Static table lookup.
+- ✅ Literal name and value encoding.
+- ✅ Required request pseudo-headers.
+- ✅ Required response pseudo-headers.
+- ✅ Decoder limits and malformed-header errors.
+- ✅ Confirm minimal HEADERS frame field sections are QPACK-encoded correctly.
 
 Do not assume QPACK can be skipped. HTTP/3 HEADERS frames require QPACK-encoded
 field sections even for a minimal WebTransport handshake.
+
+Current proof:
+
+```sh
+cd Swift
+swift test --filter QPACK
+swift run NativeQUICCoreSpike
+```
+
+Latest observed QPACK result:
+
+```text
+http3: frame headers, SETTINGS, stream types, draft-15 constants, and QPACK HEADERS passed
+```
 
 ### Phase 6: HTTP/3 Base Layer — Status: ⬜ Not Started
 
