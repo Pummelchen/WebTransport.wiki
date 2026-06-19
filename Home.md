@@ -8,7 +8,7 @@ Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
 
 | Implementation | Current Status | Draft-15 Score |
 | --- | --- | ---: |
-| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial probe over UDP, conformance scenarios, and release packaging are present. | 88% |
+| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial CRYPTO flight probe over UDP, conformance scenarios, and release packaging are present. | 90% |
 | C99 | Not implemented. The directory contains documentation only. | 0% |
 | C++ (`CPP`) | Not implemented. The directory contains documentation only. | 0% |
 
@@ -27,8 +27,8 @@ Implemented:
 - Structured Fields handling for `WT-Protocol` and `WT-Available-Protocols`.
 - QPACK static, literal, Huffman, dynamic table, Base, and post-Base handling covered by tests.
 - WebTransport streams, datagrams, buffering, rejection, close, drain, reset, stop-sending, and flow-control behavior.
-- TLS/QUIC primitive state, QUIC packet protection helpers, transport-parameter codecs, packet-protected QUIC Initial probe over UDP, UDP loopback support, and prompt-free identity/trust test paths.
-- Packet-protected QUIC Initial probe mode for separate-process `WebTransportClient` / `WebTransportServer` networking, with raw-frame probe compatibility mode.
+- TLS/QUIC primitive state, QUIC packet protection helpers, transport-parameter codecs, packet-protected QUIC Initial CRYPTO flight probe over UDP, UDP loopback support, and prompt-free identity/trust test paths.
+- Packet-protected QUIC Initial CRYPTO flight probe mode for separate-process `WebTransportClient` / `WebTransportServer` networking, with raw-frame probe compatibility mode.
 - Apple Silicon release packaging for the CLI products.
 
 Known limitation:
