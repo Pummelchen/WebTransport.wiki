@@ -189,6 +189,21 @@ Initial targets:
 - `WebTransportTestSupport`: in-memory test drivers and shared draft test vectors.
 - `ClientCLI` and `ServerCLI`: local manual test environments.
 
+Current checked-in SwiftPM targets:
+
+- ✅ `WebTransportQUICCore`: QUIC byte, varint, packet, frame, transport
+  parameter, and packet-number codecs.
+- ✅ `WebTransportUDPApple`: prompt-free Apple UDP loopback transport.
+- ✅ `WebTransportCryptoApple`: QUIC Initial, Handshake-style, and 1-RTT-style
+  packet protection primitives using Apple crypto APIs.
+- ✅ `WebTransportTLSCore`: TLS 1.3 for QUIC primitives, CRYPTO flight driver,
+  prompt-free identity/trust inputs, and CertificateVerify verification.
+- ✅ `WebTransportHTTP3Core`: HTTP/3 byte codecs, SETTINGS, stream type parsing,
+  WebTransport draft constants, and minimal QPACK for WebTransport HEADERS.
+- ✅ `AppleQUICSpike`: Network.framework QUIC capability audit executable.
+- ✅ `NativeQUICCoreSpike`: native Swift QUIC/TLS/HTTP3/QPACK runtime proof
+  executable.
+
 ## Public API Shape
 
 Keep the first API small and explicit:
@@ -367,6 +382,8 @@ udp: client-to-server frame packet received from 127.0.0.1:<ephemeral-port>
 frames: stream, datagram, reset, stop-sending, and close decoded
 udp: server-to-client frame packet received
 protection: Handshake/1-RTT style AEAD seal/open and header mask passed
+tls: CRYPTO flights, X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
+http3: frame headers, SETTINGS, stream types, draft-15 constants, and QPACK HEADERS passed
 phase1b: native QUIC core frame exchange over Apple UDP passed without security prompts
 ```
 
