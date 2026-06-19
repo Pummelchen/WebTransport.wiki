@@ -761,13 +761,15 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
 - [x] Complete production encoder-stream/decoder-stream integration for dynamic
       table instructions before declaring full QPACK closure.
 
-#### Phase 13B: Session Termination and Close Semantics — Status: 🔄 In progress
+#### Phase 13B: Session Termination and Close Semantics — Status: ✅ Completed
 
 - [x] Implement `WT_DRAIN_SESSION` send/receive and session draining behavior.
 - [x] Implement `WT_CLOSE_SESSION` send/receive with 32-bit application error
   code + UTF-8 message, FIN semantics, and follow-on stream cleanup.
 - [x] Enforce CONNECT stream close semantics as session close equivalent.
 - [x] Add stream/datagram stop behavior after termination (`WT_SESSION_GONE`).
+- [x] Enforce draft-15 close-message bounds and reset additional CONNECT stream
+      data after received close with `H3_MESSAGE_ERROR`.
 
 #### Phase 13C: Buffered Stream/Datagram and ID/Error Path Hardening — Status: 🔄 In progress
 
