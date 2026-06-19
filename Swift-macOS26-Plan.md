@@ -797,11 +797,13 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
 - [x] Ensure late/new session creation behavior and stream gating after GOAWAY.
 - [x] Validate mixed drain-close sequences and late datagram/stream behavior.
 
-#### Phase 13F: Flow-Control Edge Cases — Status: 🔄 In progress
+#### Phase 13F: Flow-Control Edge Cases — Status: ✅ Completed
 
 - [x] Enforce monotonic `WT_MAX_DATA` updates and `WT_MAX_STREAMS` state behavior.
 - [x] Validate closed-session stream/data accounting (post-close behavior).
 - [x] Expand flow-control tests for blocked/capacity and malicious-order updates.
+- [x] Verify repeated blocked data/stream attempts do not advance accounting or
+      duplicate queued blocked-flow capsules.
 
 #### Phase 13G: TLS/QUIC Handshake Integration Completion — Status: 🔄 In progress
 
