@@ -751,14 +751,14 @@ Phase 1-12 established the native foundation. Remaining work is now focused on
 closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-http3-15`
 (as mirrored in the Protocol Bible).
 
-#### Phase 13A: QPACK Full Alignment — Status: 🔄 In progress
+#### Phase 13A: QPACK Full Alignment — Status: ✅ Completed
 
 - [x] Implement dynamic table lifetime and updates needed for realistic header flow.
 - [x] Implement Huffman encoding/decoding.
 - [x] Implement indexed/dynamic field-line decoding/encoding and robust error paths.
 - [x] Expand QPACK tests to cover malformed dynamic references, malformed lengths,
       invalid tables, and header round-trips from draft vectors.
-- [ ] Complete production encoder-stream/decoder-stream integration for dynamic
+- [x] Complete production encoder-stream/decoder-stream integration for dynamic
       table instructions before declaring full QPACK closure.
 
 #### Phase 13B: Session Termination and Close Semantics — Status: 🔄 In progress

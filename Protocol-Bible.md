@@ -48,7 +48,7 @@ It is not a final compliance claim until Phase 13J is complete.
 | Area | Current Swift coverage | Primary tests |
 | --- | --- | --- |
 | Session establishment and application protocol negotiation | Extended CONNECT request/response validation, protocol selection, rejection paths, duplicate negotiation field rejection | `WebTransportSessionTests` |
-| QPACK field sections | Static references, literal fields, RFC 7541 Huffman strings, dynamic table context references, capacity eviction, malformed dynamic references and decoder limits | `QPACKTests` |
+| QPACK field sections and streams | Static references, literal fields, RFC 7541 Huffman strings, dynamic table context references, encoder-stream instructions, decoder-stream instructions, capacity eviction, malformed dynamic references and decoder limits | `QPACKTests` |
 | Streams and datagrams | WebTransport stream prefixes, bidirectional/unidirectional ownership, per-session datagram routing, bounded receive buffers, early ingress buffering before session acceptance | `WebTransportStreamTests`, `WebTransportDatagramTests`, `WebTransportPhase13Tests` |
 | Session close/drain behavior | `WT_DRAIN_SESSION`, `WT_CLOSE_SESSION`, CONNECT stream finish-as-close, post-close `WT_SESSION_GONE` gating, stream/datagram cleanup | `WebTransportPhase13Tests`, `WebTransportFlowControlTests` |
 | Flow control and error codes | Initial SETTINGS-derived limits, `WT_MAX_*` and blocked capsules, monotonic max updates, flow-control error mapping, H3 ID error mapping | `WebTransportFlowControlTests`, `WebTransportPhase13Tests` |
@@ -57,8 +57,6 @@ It is not a final compliance claim until Phase 13J is complete.
 
 Open Swift Phase 13 closure items:
 
-- Production QPACK encoder-stream/decoder-stream integration for dynamic table
-  instructions.
 - Complete production-like TLS/QUIC/HTTP3/WebTransport connection lifecycle.
 - 0-RTT immutable resumed-settings validation if a 0-RTT path is added.
 - Library smoke client/server matrix expansion for close/drain, ordering,
