@@ -8,7 +8,7 @@ Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
 
 | Implementation | Current Status | Draft-15 Score |
 | --- | --- | ---: |
-| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial CRYPTO flight with Certificate/CertificateVerify/Finished validation, transcript-derived 1-RTT packet keys, protected HTTP/3 WebTransport CONNECT/DATAGRAM session probe over UDP, explicit TLS/QUIC application-key readiness gating, expanded positive/negative interop conformance scenarios, parser/resource hardening tests, process/stress/artifact/API compatibility tests, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 96% |
+| Swift | Active implementation. Protocol core, public network-backed package facade, separate-process CLI, Network.framework QUIC/TLS/HTTP/3 session path, packet-protected QUIC Initial CRYPTO validation, transcript-derived 1-RTT packet keys, explicit TLS/QUIC application-key readiness gating, positive/negative interop conformance scenarios, parser/resource hardening tests, process/stress/artifact/API compatibility tests, three-endpoint external interop proof, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 98% |
 | C99 | Not implemented. The directory contains documentation only. | 0% |
 | C++ (`CPP`) | Not implemented. The directory contains documentation only. | 0% |
 
@@ -18,7 +18,7 @@ Swift is the active implementation.
 
 Implemented:
 
-- Public package product: `WebTransport`.
+- Public package product: `WebTransport`, backed by the Network.framework QUIC/TLS/HTTP/3 runtime. The former public in-process client/server and placeholder stream/session types are no longer production API.
 - Network runtime package product: `WebTransportNetworkRuntime`.
 - CLI products: `WebTransportClient` and `WebTransportServer`.
 - Shared CLI conformance harness with 40 scenarios, including positive/negative interop matrices for CONNECT, streams, datagrams, GOAWAY, close/drain, malformed input, and flow-control errors.
@@ -26,7 +26,7 @@ Implemented:
 - Process-level CLI tests for help/list/error/scenario exit codes and frame/packet loopback.
 - Concurrent multi-session stress, deterministic soak, datagram load, backpressure, network impairment, and runtime security-negative tests.
 - Release artifact smoke tests and a standalone public API compatibility sample build.
-- Environment-gated external interop hook via `WEBTRANSPORT_EXTERNAL_INTEROP_ENDPOINT`.
+- External interoperability proof runners via `Swift/run-third-party-interop.sh` and `Swift/run-pywebtransport-interop.sh`. The three-endpoint runner launches independent `pywebtransport`/`aioquic`, `web-transport-quinn`, and `web-transport-quiche` echo endpoints and records QUIC/TLS/HTTP/3 CONNECT plus reliable WebTransport stream echo proofs in `Swift/.build/external-interop/third-party-latest.json`. Configured public endpoint probing remains available through `Swift/run-external-interop.sh`.
 - macOS 26 arm64 CI matrix over explicit Xcode 26 toolchains.
 - Sanitized opt-in production logging and public error descriptions that avoid TLS secrets, packet bytes, datagram payloads, raw session IDs, and close reason text.
 - Reproducibility-checked Apple Silicon release artifacts with `SHA256SUMS`.
@@ -36,19 +36,20 @@ Implemented:
 - QPACK static, literal, Huffman, dynamic table, Base, and post-Base handling covered by tests.
 - WebTransport streams, datagrams, buffering, rejection, close, drain, reset, stop-sending, and flow-control behavior.
 - TLS/QUIC state with application-key readiness gated on certificate trust, CertificateVerify, Finished, ALPN h3, and QUIC transport parameters; QUIC packet protection helpers, transport-parameter codecs, packet-protected QUIC Initial CRYPTO flight validation including Certificate, CertificateVerify, and Finished, transcript-derived 1-RTT packet keys for protected HTTP/3 WebTransport CONNECT/DATAGRAM session probing over UDP, UDP loopback support, and prompt-free identity/trust test paths.
-- Packet-protected QUIC Initial CRYPTO flight mode with ALPN h3, QUIC transport-parameter validation, deterministic Certificate/CertificateVerify/Finished validation, validated-handshake 1-RTT key derivation, and protected HTTP/3 WebTransport CONNECT/DATAGRAM session probing for separate-process `WebTransportClient` / `WebTransportServer` networking, with raw-frame probe compatibility mode.
+- Network.framework QUIC/TLS/HTTP/3 runtime path with ALPN h3, QUIC transport-parameter validation, prompt-free certificate handling, and protected HTTP/3 WebTransport CONNECT session probing for separate-process `WebTransportClient` / `WebTransportServer` networking, with raw-frame probe compatibility mode for lower-level conformance checks.
 - Apple Silicon release packaging for the CLI products.
+- Test-only `local-self-signed` trust mode restricted to localhost, 127.0.0.1, and ::1. The runtime default is platform system trust.
 
 Public API surface:
 
-- `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, and subprotocol policy.
-- `WebTransportClient` and `WebTransportServer` actors for in-process Swift concurrency session establishment.
-- `WebTransportSession` / `WebTransportClientSession` for datagram send/receive and close.
+- `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, subprotocol policy, trust policy, settings validation, and timeouts.
+- `WebTransportEndpoint` and `WebTransportConnectionResult` for network endpoint and session-result values.
+- `WebTransportClient`, `WebTransportServer`, and `WebTransportListeningServer` for Swift concurrency network session establishment over the production runtime.
 - `WebTransportLogger`, `WebTransportLogEvent`, and `WebTransportErrorSurface` for redacted production observability.
 
 Known limitation:
 
-- The separate-process network mode is still a deterministic runtime probe rather than a complete external QUIC/TLS/HTTP/3 network stack.
+- The Swift implementation is not marked 100% until the high-level public API exposes full production stream/datagram lifecycle operations beyond the current reliable-stream session proof path and the external interop matrix is broadened beyond local echo endpoints.
 
 Useful commands:
 
@@ -62,6 +63,7 @@ swift run --package-path Swift WebTransportClient
 swift run --package-path Swift WebTransportServer
 cd Swift && ./build-release-apple-silicon.sh
 cd Swift && ./check-api-compatibility.sh
+cd Swift && ./run-third-party-interop.sh
 ```
 
 ## C99
