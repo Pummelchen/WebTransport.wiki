@@ -681,15 +681,36 @@ webtransport-datagrams: unknown session rejection and per-session limits passed
 webtransport-datagrams: datagram frame-size and queue backpressure checks passed
 ```
 
-### Phase 10: Flow Control and Capsules — Status: ⬜ Not Started
+### Phase 10: Flow Control and Capsules — Status: ✅ Completed
 
-Implement:
+Implemented:
 
-- ⬜ WebTransport flow-control settings.
-- ⬜ Flow-control capsules.
-- ⬜ Session stream limits.
-- ⬜ Data limits.
-- ⬜ Blocked notifications.
+- ✅ WebTransport flow-control settings initialization.
+- ✅ Flow-control capsule codec and payload parser.
+- ✅ Session stream limits.
+- ✅ Data limits.
+- ✅ Blocked notifications.
+- ✅ `flowState(for:)` state visibility API.
+- ✅ `receiveFlowControlCapsule(...)` and `popFlowControlCapsule(...)` APIs.
+- ✅ Capsule-driven limit updates in tests.
+
+Current proof:
+
+```sh
+cd Swift
+swift test
+swift build
+```
+
+Latest observed phase 10 result:
+
+```text
+webTransportFlowControlCapsulesSerializeAndParseRoundTrip: round-trip and unknown capsule cases passed
+webTransportFlowControlRejectsMalformedCapsulePayload: malformed wire payload rejection passed
+webTransportFlowControlStreamLimitsEmitStreamsBlockedCapsules: stream limits and blocked capsule emission passed
+webTransportFlowControlDataLimitsEmitDataBlockedCapsules: datagram flow-control and dynamic maxData update passed
+webTransportFlowControlTracksReceivePayloadAgainstSessionDataLimit: receive-path data flow-control enforcement passed
+```
 
 This phase should follow the current draft closely because flow control is where
 interoperability bugs become subtle.
@@ -750,6 +771,8 @@ The first milestone is complete only when:
 - The native Swift QUIC core proves WebTransport stream framing, ownership, and reset/stop-sending behavior as part of Phase 8.
 - The native Swift QUIC core proves per-session WebTransport datagram routing and
   bounded datagram receive queue behavior as part of Phase 9.
+- The native Swift QUIC core proves WebTransport per-session flow-control limits and
+  blocked-notification behavior as part of Phase 10.
 - The native Swift QUIC core proves reset, stop-sending, connection close, and
   application error-code frame behavior.
 - The transport path can carry HTTP/3 stream types and WebTransport stream prefixes
