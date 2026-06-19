@@ -21,6 +21,7 @@ Implemented:
 - Public package product: `WebTransport`, backed by the Network.framework QUIC/TLS/HTTP/3 runtime. Deprecated demo-only client/server and stream/session types are no longer production API.
 - Network runtime package product: `WebTransportNetworkRuntime`.
 - CLI products: `WebTransportClient` and `WebTransportServer`.
+- Repository-root SwiftPM package manifest exposing the production libraries and CLI products for normal package consumption. The nested `Swift/` package remains available for existing release and interop helper scripts.
 - Shared CLI conformance harness with 40 scenarios, including positive/negative interop matrices for CONNECT, streams, datagrams, GOAWAY, close/drain, malformed input, and flow-control errors.
 - Deterministic parser/property hardening tests for QPACK, HTTP/3 frames, capsules, QUIC varints, QUIC transport parameters, WebTransport stream prefixes, resource limits, malformed peers, ordering, replay, exhaustion, and close/reset races.
 - Process-level CLI tests for help/list/error/scenario exit codes, IPv4/IPv6 packet loopback, and explicit rejection of unsupported network modes.
@@ -54,13 +55,14 @@ Compliance status:
 Useful commands:
 
 ```sh
-swift test --package-path Swift
-swift run --package-path Swift WebTransportClient --scenario all
-swift run --package-path Swift WebTransportServer --scenario all
-swift run --package-path Swift WebTransportServer --listen 127.0.0.1:4433 --transport packet
-swift run --package-path Swift WebTransportClient --connect 127.0.0.1:4433 --transport packet
-swift run --package-path Swift WebTransportClient
-swift run --package-path Swift WebTransportServer
+swift build
+swift test
+swift run WebTransportClient --scenario all
+swift run WebTransportServer --scenario all
+swift run WebTransportServer --listen 127.0.0.1:4433 --transport packet
+swift run WebTransportClient --connect 127.0.0.1:4433 --transport packet
+swift run WebTransportClient
+swift run WebTransportServer
 cd Swift && ./build-release-apple-silicon.sh
 cd Swift && ./check-api-compatibility.sh
 cd Swift && ./run-third-party-interop.sh
