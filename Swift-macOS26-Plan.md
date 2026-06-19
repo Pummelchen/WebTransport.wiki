@@ -203,7 +203,8 @@ Current checked-in SwiftPM targets:
   prompt-free identity/trust inputs, and CertificateVerify verification.
 - ✅ `WebTransportHTTP3Core`: HTTP/3 byte codecs, SETTINGS, stream type parsing,
   WebTransport draft constants including the `webtransport-h3` upgrade token and
-  WebTransport-required SETTINGS, and minimal QPACK for WebTransport HEADERS.
+  WebTransport-required SETTINGS, minimal QPACK for WebTransport HEADERS, and the
+  Phase 6 HTTP/3 base connection layer.
 - ✅ `AppleQUICSpike`: Network.framework QUIC capability audit executable.
 - ✅ `NativeQUICCoreSpike`: native Swift QUIC/TLS/HTTP3/QPACK runtime proof
   executable.
@@ -392,6 +393,7 @@ udp: server-to-client frame packet received
 protection: Handshake/1-RTT style AEAD seal/open and header mask passed
 tls: CRYPTO flights, X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
 http3: frame headers, SETTINGS, stream types, draft-15 constants, and QPACK HEADERS passed
+http3-layer: control streams, SETTINGS, request HEADERS, DATA policy, GOAWAY, and error mapping passed
 phase1b: native QUIC core frame exchange over Apple UDP passed without security prompts
 ```
 
@@ -542,22 +544,43 @@ Latest observed QPACK result:
 http3: frame headers, SETTINGS, stream types, draft-15 constants, and QPACK HEADERS passed
 ```
 
-### Phase 6: HTTP/3 Base Layer — Status: ⬜ Not Started
+### Phase 6: HTTP/3 Base Layer — Status: ✅ Completed
 
 Implement:
 
-- ⬜ Client control stream.
-- ⬜ Server control stream.
-- ⬜ SETTINGS send path.
-- ⬜ SETTINGS receive and validation path.
-- ⬜ Request stream lifecycle.
-- ⬜ HEADERS frame handling.
-- ⬜ DATA frame rejection or pass-through rules where relevant.
-- ⬜ GOAWAY handling.
-- ⬜ HTTP/3 application error mapping.
+- ✅ Client control stream.
+- ✅ Server control stream.
+- ✅ SETTINGS send path.
+- ✅ SETTINGS receive and validation path.
+- ✅ Request stream lifecycle.
+- ✅ HEADERS frame handling.
+- ✅ DATA frame rejection or pass-through rules where relevant.
+- ✅ GOAWAY handling.
+- ✅ HTTP/3 application error mapping.
 
 Keep the feature set narrow. Implement the HTTP/3 features WebTransport requires;
 do not build a general-purpose web server first.
+
+Phase 6 implementation note: the base layer is deterministic and intentionally
+narrow. It provides the HTTP/3 connection and request-stream state that
+WebTransport session establishment needs next: control stream setup, draft-15
+WebTransport SETTINGS validation, QPACK HEADERS handling, explicit DATA policy,
+GOAWAY state, and HTTP/3 application close mapping.
+
+Current proof:
+
+```sh
+cd Swift
+swift test
+swift run NativeQUICCoreSpike
+```
+
+Latest observed HTTP/3 base-layer result:
+
+```text
+Test run with 64 tests in 0 suites passed
+http3-layer: control streams, SETTINGS, request HEADERS, DATA policy, GOAWAY, and error mapping passed
+```
 
 ### Phase 7: WebTransport Session Establishment — Status: ⬜ Not Started
 
