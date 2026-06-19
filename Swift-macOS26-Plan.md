@@ -654,15 +654,32 @@ webtransport-streams: receive buffering backpressure validated
 webtransport-streams: unknown session rejection and ownership checks passed
 ```
 
-### Phase 9: Datagrams — Status: ⬜ Not Started
+### Phase 9: Datagrams — Status: ✅ Completed
 
 Implement:
 
-- ⬜ QUIC datagram support through the native Swift QUIC core.
-- ⬜ HTTP Datagram/WebTransport datagram mapping required by the draft.
-- ⬜ Maximum datagram size checks.
-- ⬜ Per-session datagram demultiplexing.
-- ⬜ Loss-tolerant receive API.
+- ✅ QUIC datagram support through the native Swift QUIC core.
+- ✅ HTTP Datagram/WebTransport datagram mapping required by the draft.
+- ✅ Maximum datagram size checks.
+- ✅ Per-session datagram demultiplexing.
+- ✅ Loss-tolerant receive API.
+
+Current proof:
+
+```sh
+cd Swift
+swift test
+swift build
+```
+
+Latest observed datagram result:
+
+```text
+webtransport-datagrams: prefix round-trip for sessionID payload framing passed
+webtransport-datagrams: send/receive by session works on DATAGRAM frames
+webtransport-datagrams: unknown session rejection and per-session limits passed
+webtransport-datagrams: datagram frame-size and queue backpressure checks passed
+```
 
 ### Phase 10: Flow Control and Capsules — Status: ⬜ Not Started
 
@@ -731,6 +748,8 @@ The first milestone is complete only when:
 - The native Swift QUIC core proves stream frame exchange and DATAGRAM frame
   exchange on the same connection.
 - The native Swift QUIC core proves WebTransport stream framing, ownership, and reset/stop-sending behavior as part of Phase 8.
+- The native Swift QUIC core proves per-session WebTransport datagram routing and
+  bounded datagram receive queue behavior as part of Phase 9.
 - The native Swift QUIC core proves reset, stop-sending, connection close, and
   application error-code frame behavior.
 - The transport path can carry HTTP/3 stream types and WebTransport stream prefixes
