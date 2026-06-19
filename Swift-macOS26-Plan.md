@@ -621,20 +621,38 @@ Test run with 73 tests in 0 suites passed
 webtransport-session: extended CONNECT, pseudo-headers, accept/reject, session IDs, settings, version, and mapping passed
 ```
 
-### Phase 8: WebTransport Streams — Status: ⬜ Not Started
+### Phase 8: WebTransport Streams — Status: ✅ Completed
 
 Implement:
 
-- ⬜ WebTransport bidirectional stream open.
-- ⬜ WebTransport bidirectional stream accept.
-- ⬜ WebTransport unidirectional stream open.
-- ⬜ WebTransport unidirectional stream accept.
-- ⬜ Stream prefix parsing.
-- ⬜ Stream prefix serialization.
-- ⬜ Reset behavior.
-- ⬜ Stop-sending behavior.
-- ⬜ Backpressure and receive buffering limits.
-- ⬜ Session-level ownership of streams.
+- ✅ WebTransport bidirectional stream open.
+- ✅ WebTransport bidirectional stream accept.
+- ✅ WebTransport unidirectional stream open.
+- ✅ WebTransport unidirectional stream accept.
+- ✅ Stream prefix parsing.
+- ✅ Stream prefix serialization.
+- ✅ Reset behavior.
+- ✅ Stop-sending behavior.
+- ✅ Backpressure and receive buffering limits.
+- ✅ Session-level ownership of streams.
+
+Current proof:
+
+```sh
+cd Swift
+swift test
+swift build
+```
+
+Latest observed Phase 8 result:
+
+```text
+webtransport-streams: prefix round-trip for bidirectional/unidirectional markers passed
+webtransport-streams: accept/open stream ownership and payload path passed for bidi and uni
+webtransport-streams: reset-stream and stop-sending emission validated
+webtransport-streams: receive buffering backpressure validated
+webtransport-streams: unknown session rejection and ownership checks passed
+```
 
 ### Phase 9: Datagrams — Status: ⬜ Not Started
 
@@ -712,6 +730,7 @@ The first milestone is complete only when:
   Apple-provided UDP I/O.
 - The native Swift QUIC core proves stream frame exchange and DATAGRAM frame
   exchange on the same connection.
+- The native Swift QUIC core proves WebTransport stream framing, ownership, and reset/stop-sending behavior as part of Phase 8.
 - The native Swift QUIC core proves reset, stop-sending, connection close, and
   application error-code frame behavior.
 - The transport path can carry HTTP/3 stream types and WebTransport stream prefixes
