@@ -745,6 +745,96 @@ Add:
 - ✅ API documentation.
 - ✅ Examples.
 
+### Phase 13: Draft-15 Compliance Closure (Full Spec Alignment) — Status: 🔄 In progress
+
+Phase 1-12 established the native foundation. Remaining work is now focused on
+closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-http3-15`
+(as mirrored in the Protocol Bible).
+
+#### Phase 13A: QPACK Full Alignment — Status: ⛔ Not started
+
+- [ ] Implement dynamic table lifetime and updates needed for realistic header flow.
+- [ ] Implement Huffman encoding/decoding.
+- [ ] Implement indexed/dynamic field-line decoding/encoding and robust error paths.
+- [ ] Expand QPACK tests to cover malformed dynamic references, malformed lengths,
+      invalid tables, and header round-trips from draft vectors.
+
+#### Phase 13B: Session Termination and Close Semantics — Status: 🔄 In progress
+
+- [ ] Implement `WT_DRAIN_SESSION` send/receive and session draining behavior.
+- [ ] Implement `WT_CLOSE_SESSION` send/receive with 32-bit application error
+  code + UTF-8 message, FIN semantics, and follow-on stream cleanup.
+- [ ] Enforce CONNECT stream close semantics as session close equivalent.
+- [ ] Add stream/datagram stop behavior after termination (`WT_SESSION_GONE`).
+
+#### Phase 13C: Buffered Stream/Datagram and ID/Error Path Hardening — Status: 🔄 In progress
+
+- [ ] Buffer inbound stream/datagram frames until session establishment completes.
+- [ ] Enforce buffered stream/datagram exhaustion using `WT_BUFFERED_STREAM_REJECTED`.
+- [ ] Enforce session-id validation (`H3_ID_ERROR`) on invalid/unknown session-id
+  references.
+
+#### Phase 13D: Error Mapping and 0-RTT Controls — Status: ⛔ Not started
+
+- [ ] Add explicit mapping for all required application/transport/session error
+  outcomes (including `WT_SESSION_GONE`, `WT_FLOW_CONTROL_ERROR`,
+  `WT_REQUIREMENTS_NOT_MET`, `WT_ALPN_ERROR`).
+- [ ] Enforce 0-RTT restrictions for WebTransport CONNECT and immutable settings
+  requirements.
+- [ ] Add explicit reject paths for malformed CONNECT stream data ordering and
+  protocol-policy violations.
+
+#### Phase 13E: GOAWAY / Drain Interaction and Shutdown Policy — Status: ⛔ Not started
+
+- [ ] Treat receipt of GOAWAY as session-shutdown signal where required.
+- [ ] Ensure late/new session creation behavior and stream gating after GOAWAY.
+- [ ] Validate mixed drain-close sequences and late datagram/stream behavior.
+
+#### Phase 13F: Flow-Control Edge Cases — Status: 🔄 In progress
+
+- [ ] Enforce monotonic `WT_MAX_DATA` updates and `WT_MAX_STREAMS` state behavior.
+- [ ] Validate closed-session stream/data accounting (post-close behavior).
+- [ ] Expand flow-control tests for blocked/capacity and malicious-order updates.
+
+#### Phase 13G: TLS/QUIC Handshake Integration Completion — Status: 🔄 In progress
+
+- [ ] Integrate complete handshake lifecycle into one production-like connection
+  state machine.
+- [ ] Tie `WT_CLOSE_SESSION` and `CONNECTION_CLOSE` behavior into consistent error
+  propagation.
+- [ ] Expand key update and final-size accounting into close/error pathways.
+
+#### Phase 13H: Security Prompt-Proof Hardening Validation — Status: 🔄 In progress
+
+- [ ] Verify no authentication prompts across all session establishment and
+  termination scenarios.
+- [ ] Add negative tests for wrong ALPN, bad origin, wrong settings, and trust
+  failures with deterministic non-interactive outcomes.
+
+#### Phase 13I: Test Environment Expansion and Spec Matrix — Status: 🔄 In progress
+
+- [ ] Expand `LibrarySmokeClient/LibrarySmokeServer` with close/drain, rejection,
+  backpressure, ordering, and multi-session matrix scenarios.
+- [ ] Add protocol matrix checklist in `Protocol-Bible`/tracker linking every draft
+  requirement to tests.
+- [ ] Add a strict pass/fail compliance matrix before declaring 100% complete.
+
+#### Phase 13J: Compliance Definition of Done — Status: ⛔ Not started
+
+- [ ] All draft sections below are represented by passing tests and explicit
+  documented behavior:
+  - Session establishment and application protocol negotiation
+  - Streams and datagrams (including buffered ingress and rejection behavior)
+  - Session close/drain behavior
+  - Flow-control and error codes
+  - H3 control and request stream constraints
+  - Security and identity handling without prompts
+- [ ] Update this tracker so every required phase/step in this section is marked
+  ✅ before external milestone handoff.
+
+Execution rule for this phase: Phase 13 completes only when every unchecked item
+is resolved and the plan is synchronized as the current source of truth.
+
 ## Risk Register
 
 | Risk | Impact | Mitigation |
