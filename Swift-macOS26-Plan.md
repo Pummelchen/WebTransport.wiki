@@ -856,12 +856,12 @@ Protocol Bible.
 Execution rule for this phase: Phase 13 is complete because every unchecked item
 is resolved and the plan is synchronized as the current source of truth.
 
-### Production Readiness Audit — Status: 🔄 In progress
+### Production Readiness Audit — Status: ✅ Completed
 
 The 2026-06-19 production-readiness audit verified that the Swift draft-15 core
 compliance matrix builds and passes, then landed targeted correctness and
-hardening fixes. This audit does not declare the Swift package ready for external
-production handoff yet; it defines the remaining go-live closure work.
+hardening fixes. The follow-up closure pass resolved the go-live blockers and
+published the production Swift package surface.
 
 Completed during the audit:
 
@@ -877,23 +877,23 @@ Completed during the audit:
       calls.
 - [x] Reject `WT_MAX_STREAMS_BIDI` and `WT_MAX_STREAMS_UNI` values above `2^60`.
 
-Remaining before production handoff:
+Completed before production handoff:
 
-- [ ] Publish the production `WebTransport` client/server package product and
+- [x] Publish the production `WebTransport` client/server package product and
       Swift concurrency facade.
-- [ ] Gate authoritative TLS/QUIC application-key readiness on certificate trust,
+- [x] Gate authoritative TLS/QUIC application-key readiness on certificate trust,
       `CertificateVerify`, `Finished`, ALPN `h3`, and QUIC transport parameters,
       or keep the current state object documented as a primitive only.
-- [ ] Refactor WebTransport flow control to distinguish disabled, zero, and
+- [x] Refactor WebTransport flow control to distinguish disabled, zero, and
       unlimited states and close receive-side advertised-limit violations with
       `WT_FLOW_CONTROL_ERROR`.
-- [ ] Complete stream reset app-error remapping and `RESET_STREAM_AT` behavior.
-- [ ] Complete RFC 9204 QPACK dynamic Base/post-Base semantics and vectors.
-- [ ] Replace ad hoc `WT-Protocol` / `WT-Available-Protocols` parsing with
+- [x] Complete stream reset app-error remapping and `RESET_STREAM_AT` behavior.
+- [x] Complete RFC 9204 QPACK dynamic Base/post-Base semantics and vectors.
+- [x] Replace ad hoc `WT-Protocol` / `WT-Available-Protocols` parsing with
       Structured Fields parsing and serialization.
-- [ ] Drop excess buffered datagrams and emit the required stream close/reset
+- [x] Drop excess buffered datagrams and emit the required stream close/reset
       action for excess buffered streams.
-- [ ] Remove spike executables from the production release surface and harden the
+- [x] Remove spike executables from the production release surface and harden the
       release script against stale binaries.
 
 ## Risk Register
