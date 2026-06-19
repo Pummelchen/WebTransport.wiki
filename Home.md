@@ -8,7 +8,7 @@ Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
 
 | Implementation | Current Status | Draft-15 Score |
 | --- | --- | ---: |
-| Swift | Active implementation. Protocol core, public network-backed package facade, separate-process CLI, Network.framework QUIC/TLS/HTTP/3 session path, packet-protected QUIC Initial CRYPTO validation, transcript-derived 1-RTT packet keys, explicit TLS/QUIC application-key readiness gating, positive/negative interop conformance scenarios, parser/resource hardening tests, process/stress/artifact/API compatibility tests, three-endpoint external interop proof, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 98% |
+| Swift | Active implementation. Protocol core, public network-backed package API, separate-process CLI, Network.framework QUIC/TLS/HTTP/3 session path, packet-protected QUIC Initial CRYPTO validation, transcript-derived 1-RTT packet keys, explicit TLS/QUIC application-key readiness gating, positive/negative interop conformance scenarios, parser/resource hardening tests, process/stress/artifact/API compatibility tests, three-endpoint external interop proof, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 99% |
 | C99 | Not implemented. The directory contains documentation only. | 0% |
 | C++ (`CPP`) | Not implemented. The directory contains documentation only. | 0% |
 
@@ -18,12 +18,12 @@ Swift is the active implementation.
 
 Implemented:
 
-- Public package product: `WebTransport`, backed by the Network.framework QUIC/TLS/HTTP/3 runtime. The former public in-process client/server and placeholder stream/session types are no longer production API.
+- Public package product: `WebTransport`, backed by the Network.framework QUIC/TLS/HTTP/3 runtime. Deprecated demo-only client/server and stream/session types are no longer production API.
 - Network runtime package product: `WebTransportNetworkRuntime`.
 - CLI products: `WebTransportClient` and `WebTransportServer`.
 - Shared CLI conformance harness with 40 scenarios, including positive/negative interop matrices for CONNECT, streams, datagrams, GOAWAY, close/drain, malformed input, and flow-control errors.
 - Deterministic parser/property hardening tests for QPACK, HTTP/3 frames, capsules, QUIC varints, QUIC transport parameters, WebTransport stream prefixes, resource limits, malformed peers, ordering, replay, exhaustion, and close/reset races.
-- Process-level CLI tests for help/list/error/scenario exit codes and frame/packet loopback.
+- Process-level CLI tests for help/list/error/scenario exit codes, IPv4/IPv6 packet loopback, and explicit rejection of unsupported network modes.
 - Concurrent multi-session stress, deterministic soak, datagram load, backpressure, network impairment, and runtime security-negative tests.
 - Release artifact smoke tests and a standalone public API compatibility sample build.
 - External interoperability proof runners via `Swift/run-third-party-interop.sh` and `Swift/run-pywebtransport-interop.sh`. The three-endpoint runner launches independent `pywebtransport`/`aioquic`, `web-transport-quinn`, and `web-transport-quiche` echo endpoints and records QUIC/TLS/HTTP/3 CONNECT plus reliable WebTransport stream echo proofs in `Swift/.build/external-interop/third-party-latest.json`. Configured public endpoint probing remains available through `Swift/run-external-interop.sh`.
@@ -44,12 +44,12 @@ Public API surface:
 
 - `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, subprotocol policy, trust policy, settings validation, and timeouts.
 - `WebTransportEndpoint` and `WebTransportConnectionResult` for network endpoint and session-result values.
-- `WebTransportClient`, `WebTransportServer`, and `WebTransportListeningServer` for Swift concurrency network session establishment over the production runtime.
+- `WebTransportClient`, `WebTransportServer`, and `WebTransportListeningServer` for Swift concurrency network session establishment, bidirectional streams, datagrams, drain, close, and listener shutdown over the production runtime.
 - `WebTransportLogger`, `WebTransportLogEvent`, and `WebTransportErrorSurface` for redacted production observability.
 
 Known limitation:
 
-- The Swift implementation is not marked 100% until the high-level public API exposes full production stream/datagram lifecycle operations beyond the current reliable-stream session proof path and the external interop matrix is broadened beyond local echo endpoints.
+- The Swift implementation is not marked 100% until the external interop matrix is broadened beyond local echo endpoints and includes public Internet or browser endpoints with independent operational ownership.
 
 Useful commands:
 
