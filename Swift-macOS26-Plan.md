@@ -396,7 +396,7 @@ WebTransport.
 - ⬜ Error mapping for QUIC transport and application errors.
 - ⬜ Deterministic in-memory tests for all state machines.
 
-### Phase 3: TLS-for-QUIC Integration — Status: 🟡 In Progress
+### Phase 3: TLS-for-QUIC Integration — Status: ✅ Completed
 
 Implement or bridge the TLS 1.3 pieces QUIC requires, using Apple crypto and
 certificate/trust APIs where they are sufficient and native repo code where Apple
@@ -422,7 +422,7 @@ does not expose a required QUIC hook.
 - ✅ Certificate and trust failure tests without macOS security prompts.
 - ✅ `CertificateVerify` signed-content construction and Security.framework
   verification primitive for in-memory keys.
-- ⬜ Full TLS handshake flight driver over QUIC CRYPTO frames.
+- ✅ Full TLS handshake flight driver over QUIC CRYPTO frames.
 
 Current proof:
 
@@ -435,7 +435,7 @@ swift run NativeQUICCoreSpike
 Latest observed TLS scaffold result:
 
 ```text
-tls: X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
+tls: CRYPTO flights, X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
 ```
 
 ### Phase 4: HTTP/3 Byte Codecs — Status: ⬜ Not Started
