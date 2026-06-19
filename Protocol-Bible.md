@@ -58,6 +58,7 @@ review.
 | H3 control and request stream constraints | SETTINGS validation, remembered SETTINGS compatibility checks for accepted 0-RTT paths, GOAWAY handling, request stream lifecycle, DATA policy rejection/buffering, malformed CONNECT data-ordering rejection, request-only frame rejection on control streams | `HTTP3ConnectionTests`, `HTTP3CoreTests`, `WebTransportPhase13Tests` |
 | Security and identity handling without prompts | In-memory identity/trust inputs, deterministic trust failures, no keychain search/import/mutation in test paths | `WebTransportTLSCoreTests` |
 | Library smoke matrix | `LibrarySmokeClient`/`LibrarySmokeServer` in-memory scenarios for close/drain, rejection, backpressure, early-ingress ordering promotion, and multi-session isolation | `WebTransportPhase13Tests`, `NativeQUICCoreSpike` |
+| CLI conformance harness | `WebTransportClient --scenario all` and `WebTransportServer --scenario all` run 35 executable scenarios across setup, settings, QPACK, datagrams, streams, close/drain, flow control, errors, GOAWAY, security negatives, multi-session behavior, and release-surface checks with failure logs | `WebTransportCLIConformance`, `WebTransportClient`, `WebTransportServer` |
 
 ## Swift Production Readiness Audit
 
@@ -66,6 +67,9 @@ The 2026-06-19 audit landed these protocol and hardening fixes:
 - The public Swift `WebTransport` package product now exposes async
   client/server/session APIs, with `WebTransportClient` and
   `WebTransportServer` CLI products for deterministic app-style validation.
+- The CLI products now share a conformance harness: `--scenario all` runs the
+  full protocol matrix and writes failure summaries under `.webtransport-cli-logs/`
+  or a caller-supplied `--log-dir`.
 - WebTransport DATAGRAM prefixes now use the HTTP Datagram Quarter Stream ID.
 - `WT_CLOSE_SESSION` message bounds now allow the draft-15 8192-byte maximum.
 - TLS extension-list decoding rejects duplicate extension types.
@@ -110,6 +114,7 @@ The same six required families are represented by the executable
 | QPACK field-section handling required for WebTransport HEADERS | PASS | `QPACKTests` |
 | TLS/QUIC handshake, key update, and close/error integration | PASS | `WebTransportTLSCoreTests`, `NativeQUICCoreSpike` |
 | Library smoke client/server matrix scenarios | PASS | `WebTransportLibrarySmokeMatrix`, `NativeQUICCoreSpike` |
+| CLI client/server conformance scenarios | PASS | `WebTransportClient --scenario all`, `WebTransportServer --scenario all` |
 
 Swift production-readiness closure status: all audit closure items are complete
 for the draft-15 Swift package surface.

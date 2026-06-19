@@ -881,6 +881,8 @@ Completed before production handoff:
 
 - [x] Publish the production `WebTransport` client/server package product and
       Swift concurrency facade.
+- [x] Add shared `WebTransportClient` / `WebTransportServer` CLI conformance
+      scenarios with JSON/human output and failure logs.
 - [x] Gate authoritative TLS/QUIC application-key readiness on certificate trust,
       `CertificateVerify`, `Finished`, ALPN `h3`, and QUIC transport parameters,
       or keep the current state object documented as a primitive only.
