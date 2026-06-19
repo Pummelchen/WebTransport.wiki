@@ -192,7 +192,10 @@ Initial targets:
 Current checked-in SwiftPM targets:
 
 - ✅ `WebTransportQUICCore`: QUIC byte, varint, packet, frame, transport
-  parameter, and packet-number codecs.
+  parameter, packet-number codecs, connection ID lifecycle, version policy,
+  packet number spaces, ACK/loss/retransmission state, baseline congestion
+  accounting, stream state machines, flow control, datagram bounds, and close/idle
+  state.
 - ✅ `WebTransportUDPApple`: prompt-free Apple UDP loopback transport.
 - ✅ `WebTransportCryptoApple`: QUIC Initial, Handshake-style, and 1-RTT-style
   packet protection primitives using Apple crypto APIs.
@@ -392,26 +395,48 @@ frame/packet codecs, Apple UDP loopback exchange, QUIC Initial key derivation,
 Handshake/1-RTT style packet protection mechanics, and prompt-free behavior. Full
 TLS 1.3 handshake integration remains Phase 3.
 
-### Phase 2: Native QUIC Core Completion — Status: ⬜ Not Started
+### Phase 2: Native QUIC Core Completion — Status: ✅ Completed
 
 Turn the Phase 1B spike into the reusable Swift QUIC core required by HTTP/3 and
 WebTransport.
 
-- ⬜ Connection ID lifecycle and retirement.
-- ⬜ Version negotiation policy for the supported QUIC version.
-- ⬜ Packet number spaces.
-- ⬜ ACK generation and ACK delay handling.
-- ⬜ Loss detection.
-- ⬜ Retransmission.
-- ⬜ Congestion control baseline.
-- ⬜ Stream state machines.
-- ⬜ Bidirectional stream flow control.
-- ⬜ Unidirectional stream flow control.
-- ⬜ Connection-level flow control.
-- ⬜ DATAGRAM send/receive API and maximum size enforcement.
-- ⬜ Connection close and idle timeout behavior.
-- ⬜ Error mapping for QUIC transport and application errors.
-- ⬜ Deterministic in-memory tests for all state machines.
+- ✅ Connection ID lifecycle and retirement.
+- ✅ Version negotiation policy for the supported QUIC version.
+- ✅ Packet number spaces.
+- ✅ ACK generation and ACK delay handling.
+- ✅ Loss detection.
+- ✅ Retransmission.
+- ✅ Congestion control baseline.
+- ✅ Stream state machines.
+- ✅ Bidirectional stream flow control.
+- ✅ Unidirectional stream flow control.
+- ✅ Connection-level flow control.
+- ✅ DATAGRAM send/receive API and maximum size enforcement.
+- ✅ Connection close and idle timeout behavior.
+- ✅ Error mapping for QUIC transport and application errors.
+- ✅ Deterministic in-memory tests for all state machines.
+
+Phase 2 implementation note: this phase delivers reusable deterministic QUIC core
+state-machine primitives in `WebTransportQUICCore`. The recovery and congestion
+logic is the baseline required for the native client/server path to progress into
+HTTP/3 and WebTransport integration. Interop hardening, stress behavior, and draft
+test-vector expansion remain in later phases.
+
+Runtime command used for the latest Phase 2 evidence:
+
+```sh
+cd Swift
+swift test
+swift run NativeQUICCoreSpike
+./build-release-apple-silicon.sh
+```
+
+Latest observed Phase 2 result:
+
+```text
+Test run with 56 tests in 0 suites passed
+quic-core: connection IDs, versions, ACK/loss, congestion, streams, flow control, datagrams, close, and idle state passed
+```
 
 ### Phase 3: TLS-for-QUIC Integration — Status: ✅ Completed
 
