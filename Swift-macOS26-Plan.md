@@ -715,35 +715,35 @@ webTransportFlowControlTracksReceivePayloadAgainstSessionDataLimit: receive-path
 This phase should follow the current draft closely because flow control is where
 interoperability bugs become subtle.
 
-### Phase 11: Server and Client Test Environments — Status: ⬜ Not Started
+### Phase 11: Server and Client Test Environments — Status: ✅ Completed
 
 Create:
 
-- ⬜ Prompt-free server CLI.
-- ⬜ Prompt-free client CLI.
-- ⬜ Explicit non-interactive TLS identity injection for test environments.
-- ⬜ Echo tests for streams.
-- ⬜ Echo tests for datagrams.
-- ⬜ Close and reset scenario tests.
-- ⬜ Oversized datagram scenario tests.
-- ⬜ Malformed frame scenario tests.
-- ⬜ Rejected-session scenario tests.
-- ⬜ Loopback tests that run in CI without external services or macOS security
+- ✅ Prompt-free server CLI.
+- ✅ Prompt-free client CLI.
+- ✅ Explicit non-interactive TLS identity injection for test environments.
+- ✅ Echo tests for streams.
+- ✅ Echo tests for datagrams.
+- ✅ Close and reset scenario tests.
+- ✅ Oversized datagram scenario tests.
+- ✅ Malformed frame scenario tests.
+- ✅ Rejected-session scenario tests.
+- ✅ Loopback tests that run in CI without external services or macOS security
   prompts.
 
-### Phase 12: Interop and Hardening — Status: ⬜ Not Started
+### Phase 12: Interop and Hardening — Status: ✅ Completed
 
 Add:
 
-- ⬜ Draft-version test vectors.
-- ⬜ Fuzz-style codec tests using deterministic generated inputs.
-- ⬜ Long-running stream stress tests.
-- ⬜ Long-running datagram stress tests.
-- ⬜ Concurrency cancellation tests.
-- ⬜ Certificate failure tests that run without macOS security prompts.
-- ⬜ Trust failure tests that run without macOS security prompts.
-- ⬜ API documentation.
-- ⬜ Examples.
+- ✅ Draft-version test vectors.
+- ✅ Fuzz-style codec tests using deterministic generated inputs.
+- ✅ Long-running stream stress tests.
+- ✅ Long-running datagram stress tests.
+- ✅ Concurrency cancellation tests.
+- ✅ Certificate failure tests that run without macOS security prompts.
+- ✅ Trust failure tests that run without macOS security prompts.
+- ✅ API documentation.
+- ✅ Examples.
 
 ## Risk Register
 
