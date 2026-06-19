@@ -200,7 +200,8 @@ Current checked-in SwiftPM targets:
 - ✅ `WebTransportCryptoApple`: QUIC Initial, Handshake-style, and 1-RTT-style
   packet protection primitives using Apple crypto APIs.
 - ✅ `WebTransportTLSCore`: TLS 1.3 for QUIC primitives, CRYPTO flight driver,
-  prompt-free identity/trust inputs, and CertificateVerify verification.
+  TLS/QUIC connection state, prompt-free identity/trust inputs, and
+  CertificateVerify verification.
 - ✅ `WebTransportHTTP3Core`: HTTP/3 byte codecs, SETTINGS, stream type parsing,
   WebTransport draft constants including the `webtransport-h3` upgrade token and
   WebTransport-required SETTINGS, minimal QPACK for WebTransport HEADERS, and the
@@ -208,7 +209,8 @@ Current checked-in SwiftPM targets:
   establishment.
 - ✅ `AppleQUICSpike`: Network.framework QUIC capability audit executable.
 - ✅ `NativeQUICCoreSpike`: native Swift QUIC/TLS/HTTP3/QPACK runtime proof
-  executable.
+  executable, including TLS/QUIC handshake, key update, WebTransport close, and
+  final-size close paths.
 
 ## Public API Shape
 
@@ -805,13 +807,16 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
 - [x] Verify repeated blocked data/stream attempts do not advance accounting or
       duplicate queued blocked-flow capsules.
 
-#### Phase 13G: TLS/QUIC Handshake Integration Completion — Status: 🔄 In progress
+#### Phase 13G: TLS/QUIC Handshake Integration Completion — Status: ✅ Completed
 
-- [ ] Integrate complete handshake lifecycle into one production-like connection
+- [x] Integrate complete handshake lifecycle into one production-like connection
   state machine.
 - [x] Tie `WT_CLOSE_SESSION` and `CONNECTION_CLOSE` behavior into consistent error
   propagation.
-- [ ] Expand key update and final-size accounting into close/error pathways.
+- [x] Expand key update and final-size accounting into close/error pathways.
+- [x] Cover lifecycle, premature key update, application close, first-close
+      preservation, and final-size close mapping in Swift tests and
+      `NativeQUICCoreSpike`.
 
 #### Phase 13H: Security Prompt-Proof Hardening Validation — Status: 🔄 In progress
 
