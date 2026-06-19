@@ -781,13 +781,13 @@ closing the strict draft-compliance gap to reach 100% of `draft-ietf-webtrans-ht
       buffer cleanup, per-session buffer count/byte exhaustion, and connection-level
       pending-buffered-session exhaustion.
 
-#### Phase 13D: Error Mapping and 0-RTT Controls — Status: 🔄 In progress
+#### Phase 13D: Error Mapping and 0-RTT Controls — Status: ✅ Completed
 
 - [x] Add explicit mapping for all required application/transport/session error
   outcomes (including `WT_SESSION_GONE`, `WT_FLOW_CONTROL_ERROR`,
   `WT_REQUIREMENTS_NOT_MET`, `WT_ALPN_ERROR`).
 - [x] Enforce 0-RTT rejection for WebTransport CONNECT.
-- [ ] Enforce immutable resumed-settings requirements for any future 0-RTT path.
+- [x] Enforce immutable resumed-settings requirements for any future 0-RTT path.
 - [x] Add explicit reject paths for malformed CONNECT stream data ordering and
   protocol-policy violations.
 
