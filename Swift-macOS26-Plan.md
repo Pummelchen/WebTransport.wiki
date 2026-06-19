@@ -204,7 +204,8 @@ Current checked-in SwiftPM targets:
 - ✅ `WebTransportHTTP3Core`: HTTP/3 byte codecs, SETTINGS, stream type parsing,
   WebTransport draft constants including the `webtransport-h3` upgrade token and
   WebTransport-required SETTINGS, minimal QPACK for WebTransport HEADERS, and the
-  Phase 6 HTTP/3 base connection layer.
+  Phase 6 HTTP/3 base connection layer plus Phase 7 WebTransport session
+  establishment.
 - ✅ `AppleQUICSpike`: Network.framework QUIC capability audit executable.
 - ✅ `NativeQUICCoreSpike`: native Swift QUIC/TLS/HTTP3/QPACK runtime proof
   executable.
@@ -394,6 +395,7 @@ protection: Handshake/1-RTT style AEAD seal/open and header mask passed
 tls: CRYPTO flights, X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
 http3: frame headers, SETTINGS, stream types, draft-15 constants, and QPACK HEADERS passed
 http3-layer: control streams, SETTINGS, request HEADERS, DATA policy, GOAWAY, and error mapping passed
+webtransport-session: extended CONNECT, pseudo-headers, accept/reject, session IDs, settings, version, and mapping passed
 phase1b: native QUIC core frame exchange over Apple UDP passed without security prompts
 ```
 
@@ -582,19 +584,42 @@ Test run with 64 tests in 0 suites passed
 http3-layer: control streams, SETTINGS, request HEADERS, DATA policy, GOAWAY, and error mapping passed
 ```
 
-### Phase 7: WebTransport Session Establishment — Status: ⬜ Not Started
+### Phase 7: WebTransport Session Establishment — Status: ✅ Completed
 
 Implement the draft-defined session setup over HTTP/3:
 
-- ⬜ Client extended CONNECT request.
-- ⬜ Required pseudo-headers and protocol header handling.
-- ⬜ Server acceptance flow.
-- ⬜ Server rejection flow.
-- ⬜ Session ID allocation.
-- ⬜ Session ID validation.
-- ⬜ Mapping request streams to WebTransport sessions.
-- ⬜ Version validation.
-- ⬜ Settings validation.
+- ✅ Client extended CONNECT request.
+- ✅ Required pseudo-headers and protocol header handling.
+- ✅ Server acceptance flow.
+- ✅ Server rejection flow.
+- ✅ Session ID allocation.
+- ✅ Session ID validation.
+- ✅ Mapping request streams to WebTransport sessions.
+- ✅ Version validation.
+- ✅ Settings validation.
+
+Phase 7 implementation note: WebTransport session establishment is implemented as
+a deterministic layer over the Phase 6 HTTP/3 request stream model. The session ID
+is derived from the client-initiated bidirectional CONNECT request stream ID. The
+server validates draft-15 WebTransport SETTINGS, required pseudo-headers,
+`webtransport-h3`, optional protocol negotiation headers, policy acceptance, and
+rejection status. Both client and server map request stream IDs back to session
+state.
+
+Current proof:
+
+```sh
+cd Swift
+swift test
+swift run NativeQUICCoreSpike
+```
+
+Latest observed WebTransport session result:
+
+```text
+Test run with 73 tests in 0 suites passed
+webtransport-session: extended CONNECT, pseudo-headers, accept/reject, session IDs, settings, version, and mapping passed
+```
 
 ### Phase 8: WebTransport Streams — Status: ⬜ Not Started
 
