@@ -39,3 +39,27 @@ When a new draft revision appears:
   wire behavior must remain aligned with the same protocol reference.
 - Tests should name the draft revision they were written against when they validate
   draft-specific behavior.
+
+## Swift Draft-15 Compliance Matrix
+
+This matrix tracks the current Swift implementation against Phase 13 closure work.
+It is not a final compliance claim until Phase 13J is complete.
+
+| Area | Current Swift coverage | Primary tests |
+| --- | --- | --- |
+| Session establishment and application protocol negotiation | Extended CONNECT request/response validation, protocol selection, rejection paths, duplicate negotiation field rejection | `WebTransportSessionTests` |
+| QPACK field sections | Static references, literal fields, RFC 7541 Huffman strings, dynamic table context references, capacity eviction, malformed dynamic references and decoder limits | `QPACKTests` |
+| Streams and datagrams | WebTransport stream prefixes, bidirectional/unidirectional ownership, per-session datagram routing, bounded receive buffers, early ingress buffering before session acceptance | `WebTransportStreamTests`, `WebTransportDatagramTests`, `WebTransportPhase13Tests` |
+| Session close/drain behavior | `WT_DRAIN_SESSION`, `WT_CLOSE_SESSION`, CONNECT stream finish-as-close, post-close `WT_SESSION_GONE` gating, stream/datagram cleanup | `WebTransportPhase13Tests`, `WebTransportFlowControlTests` |
+| Flow control and error codes | Initial SETTINGS-derived limits, `WT_MAX_*` and blocked capsules, monotonic max updates, flow-control error mapping, H3 ID error mapping | `WebTransportFlowControlTests`, `WebTransportPhase13Tests` |
+| H3 control and request stream constraints | SETTINGS validation, GOAWAY handling, request stream lifecycle, DATA policy rejection/buffering, request-only frame rejection on control streams | `HTTP3ConnectionTests`, `HTTP3CoreTests` |
+| Security and identity handling without prompts | In-memory identity/trust inputs, deterministic trust failures, no keychain search/import/mutation in test paths | `WebTransportTLSCoreTests` |
+
+Open Swift Phase 13 closure items:
+
+- Production QPACK encoder-stream/decoder-stream integration for dynamic table
+  instructions.
+- Complete production-like TLS/QUIC/HTTP3/WebTransport connection lifecycle.
+- 0-RTT immutable resumed-settings validation if a 0-RTT path is added.
+- Library smoke client/server matrix expansion for close/drain, ordering,
+  rejection, backpressure, and multi-session scenarios.
