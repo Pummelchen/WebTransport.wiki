@@ -8,7 +8,7 @@ Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/>
 
 | Implementation | Current Status | Draft-15 Score |
 | --- | --- | ---: |
-| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial CRYPTO flight with Certificate/CertificateVerify/Finished validation, transcript-derived 1-RTT packet keys, protected HTTP/3 WebTransport CONNECT/DATAGRAM session probe over UDP, explicit TLS/QUIC application-key readiness gating, expanded positive/negative interop conformance scenarios, parser/resource hardening tests, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 96% |
+| Swift | Active implementation. Protocol core, package product, deterministic client/server CLI facade, packet-protected QUIC Initial CRYPTO flight with Certificate/CertificateVerify/Finished validation, transcript-derived 1-RTT packet keys, protected HTTP/3 WebTransport CONNECT/DATAGRAM session probe over UDP, explicit TLS/QUIC application-key readiness gating, expanded positive/negative interop conformance scenarios, parser/resource hardening tests, process/stress/artifact/API compatibility tests, macOS Swift CI matrix, sanitized production logging/error surfaces, and reproducibility-checked release packaging are present. | 96% |
 | C99 | Not implemented. The directory contains documentation only. | 0% |
 | C++ (`CPP`) | Not implemented. The directory contains documentation only. | 0% |
 
@@ -23,6 +23,10 @@ Implemented:
 - CLI products: `WebTransportClient` and `WebTransportServer`.
 - Shared CLI conformance harness with 40 scenarios, including positive/negative interop matrices for CONNECT, streams, datagrams, GOAWAY, close/drain, malformed input, and flow-control errors.
 - Deterministic parser/property hardening tests for QPACK, HTTP/3 frames, capsules, QUIC varints, QUIC transport parameters, WebTransport stream prefixes, resource limits, malformed peers, ordering, replay, exhaustion, and close/reset races.
+- Process-level CLI tests for help/list/error/scenario exit codes and frame/packet loopback.
+- Concurrent multi-session stress, deterministic soak, datagram load, backpressure, network impairment, and runtime security-negative tests.
+- Release artifact smoke tests and a standalone public API compatibility sample build.
+- Environment-gated external interop hook via `WEBTRANSPORT_EXTERNAL_INTEROP_ENDPOINT`.
 - macOS 26 arm64 CI matrix over explicit Xcode 26 toolchains.
 - Sanitized opt-in production logging and public error descriptions that avoid TLS secrets, packet bytes, datagram payloads, raw session IDs, and close reason text.
 - Reproducibility-checked Apple Silicon release artifacts with `SHA256SUMS`.
@@ -57,6 +61,7 @@ swift run --package-path Swift WebTransportClient --connect 127.0.0.1:4433 --tra
 swift run --package-path Swift WebTransportClient
 swift run --package-path Swift WebTransportServer
 cd Swift && ./build-release-apple-silicon.sh
+cd Swift && ./check-api-compatibility.sh
 ```
 
 ## C99
