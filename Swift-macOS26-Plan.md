@@ -409,16 +409,20 @@ does not expose a required QUIC hook.
 - ✅ Finished verify-data generation.
 - ✅ Typed TLS 1.3 `ClientHello`, `ServerHello`, `EncryptedExtensions`, and
   `Finished` handshake body encoding/decoding.
+- ✅ Typed TLS 1.3 `Certificate` and `CertificateVerify` handshake body
+  encoding/decoding.
 - ✅ TLS 1.3 `supported_versions`, `key_share`, and `signature_algorithms`
   extension encoding/decoding.
-- 🟡 Handshake secret export into QUIC packet protection. Key schedule primitives
-  and typed handshake transcript inputs are implemented; full ECDHE handshake
-  secret derivation and QUIC CRYPTO frame integration are pending.
-- 🟡 1-RTT secret export into QUIC packet protection. Traffic key derivation is
-  implemented; full application traffic secret progression is pending.
-- ⬜ Prompt-free server identity input model.
-- ⬜ Prompt-free client trust evaluation model.
-- ⬜ Certificate and trust failure tests without macOS security prompts.
+- ✅ X25519 ECDHE key-share generation and shared-secret derivation.
+- ✅ Handshake secret export into QUIC packet protection.
+- ✅ 1-RTT application traffic secret export into QUIC packet protection.
+- ✅ Application traffic secret update progression.
+- ✅ Prompt-free server identity input model.
+- ✅ Prompt-free pinned client trust evaluation model.
+- ✅ Certificate and trust failure tests without macOS security prompts.
+- ✅ `CertificateVerify` signed-content construction and Security.framework
+  verification primitive for in-memory keys.
+- ⬜ Full TLS handshake flight driver over QUIC CRYPTO frames.
 
 Current proof:
 
@@ -431,7 +435,7 @@ swift run NativeQUICCoreSpike
 Latest observed TLS scaffold result:
 
 ```text
-tls: ALPN h3, QUIC transport parameters, transcript hash, Finished verify data, and traffic keys passed
+tls: X25519, ALPN h3, QUIC transport parameters, Finished verify data, and QUIC handshake/1-RTT keys passed
 ```
 
 ### Phase 4: HTTP/3 Byte Codecs — Status: ⬜ Not Started
