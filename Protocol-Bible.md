@@ -43,8 +43,9 @@ When a new draft revision appears:
 ## Swift Draft-15 Compliance Matrix
 
 This matrix tracks the current Swift implementation against Phase 13 closure work.
-Phase 13J completed the Swift draft-15 compliance closure; future RFC/draft
-changes still require a fresh review.
+Phase 13J completed the Swift draft-15 core compliance closure. A production
+readiness audit on 2026-06-19 found additional go-live blockers listed below;
+future RFC/draft changes still require a fresh review.
 
 | Area | Current Swift coverage | Primary tests |
 | --- | --- | --- |
@@ -56,6 +57,20 @@ changes still require a fresh review.
 | H3 control and request stream constraints | SETTINGS validation, remembered SETTINGS compatibility checks for accepted 0-RTT paths, GOAWAY handling, request stream lifecycle, DATA policy rejection/buffering, malformed CONNECT data-ordering rejection, request-only frame rejection on control streams | `HTTP3ConnectionTests`, `HTTP3CoreTests`, `WebTransportPhase13Tests` |
 | Security and identity handling without prompts | In-memory identity/trust inputs, deterministic trust failures, no keychain search/import/mutation in test paths | `WebTransportTLSCoreTests` |
 | Library smoke matrix | `LibrarySmokeClient`/`LibrarySmokeServer` in-memory scenarios for close/drain, rejection, backpressure, early-ingress ordering promotion, and multi-session isolation | `WebTransportPhase13Tests`, `NativeQUICCoreSpike` |
+
+## Swift Production Readiness Audit
+
+The 2026-06-19 audit landed these protocol and hardening fixes:
+
+- WebTransport DATAGRAM prefixes now use the HTTP Datagram Quarter Stream ID.
+- `WT_CLOSE_SESSION` message bounds now allow the draft-15 8192-byte maximum.
+- TLS extension-list decoding rejects duplicate extension types.
+- HTTP/3 WebTransport SETTINGS validation is role-sensitive for client versus
+  server peers.
+- QUIC ACK loss recovery avoids expanding attacker-controlled ranges, and public
+  ACK set expansion is bounded.
+- UDP receive validates buffer/timeout inputs and serializes blocking receives.
+- `WT_MAX_STREAMS_BIDI` and `WT_MAX_STREAMS_UNI` values above `2^60` are rejected.
 
 ## Swift Phase 13 Strict Pass/Fail Matrix
 
@@ -77,6 +92,21 @@ The same six required families are represented by the executable
 | TLS/QUIC handshake, key update, and close/error integration | PASS | `WebTransportTLSCoreTests`, `NativeQUICCoreSpike` |
 | Library smoke client/server matrix scenarios | PASS | `WebTransportLibrarySmokeMatrix`, `NativeQUICCoreSpike` |
 
-Open Swift Phase 13 closure items:
+Open Swift production-readiness closure items:
 
-- None. Phase 13J completed the final compliance definition-of-done review.
+- Publish the production `WebTransport` client/server package product and Swift
+  concurrency facade.
+- Gate authoritative TLS/QUIC application-key readiness on certificate trust,
+  `CertificateVerify`, `Finished`, ALPN `h3`, and QUIC transport parameters, or
+  keep the current state object documented as a primitive only.
+- Refactor WebTransport flow control to distinguish disabled, zero, and unlimited
+  states and close receive-side advertised-limit violations with
+  `WT_FLOW_CONTROL_ERROR`.
+- Complete stream reset app-error remapping and `RESET_STREAM_AT` behavior.
+- Complete RFC 9204 QPACK dynamic Base/post-Base semantics and vectors.
+- Replace ad hoc `WT-Protocol` / `WT-Available-Protocols` parsing with Structured
+  Fields parsing and serialization.
+- Drop excess buffered datagrams and emit the required stream close/reset action
+  for excess buffered streams.
+- Remove spike executables from the production release surface and harden the
+  release script against stale binaries.
