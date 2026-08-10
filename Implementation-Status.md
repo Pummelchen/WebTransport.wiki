@@ -1,6 +1,6 @@
 # Implementation Status
 
-The project targets IETF `draft-ietf-webtrans-http3-15`. Swift is the active implementation and is currently marked 100% against the project's draft-15 compliance matrix. C99 and C++ remain planned work.
+The implementation targets IETF `draft-ietf-webtrans-http3-15`. As of 10 August 2026, the latest IETF revision is `draft-ietf-webtrans-http3-16`, published on 6 July 2026. Swift is currently marked 100% against the project's draft-15 compliance matrix; that score does not claim draft-16 compatibility. C99 and C++ remain planned work.
 
 ## Swift products
 
@@ -24,8 +24,9 @@ The high-level `WebTransport` product provides:
 
 - `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, subprotocol policy, trust policy, settings validation, and timeouts.
 - `WebTransportEndpoint` and `WebTransportConnectionResult` for network endpoint and connection result values.
-- `WebTransportClient`, `WebTransportServer`, and `WebTransportListeningServer` for Swift concurrency connection and listener lifecycle.
-- `WebTransportSession` and `WebTransportBidirectionalStream` for streams, datagrams, drain, close, and listener shutdown over the production runtime.
+- `WebTransportClient` and `WebTransportServer` for Swift concurrency connection and listener creation.
+- `WebTransportListeningServer` for accepting sessions, reporting the local endpoint, and shutting down the listener.
+- `WebTransportSession` and `WebTransportBidirectionalStream` for stream, datagram, drain, and close operations over the production runtime.
 - `WebTransportLogger`, `WebTransportLogEvent`, and `WebTransportErrorSurface` for opt-in redacted observability.
 
 Deprecated demo-only client, server, stream, and session types are not part of the production API.

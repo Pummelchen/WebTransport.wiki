@@ -13,4 +13,7 @@
 ---
 
 - [Source repository](https://github.com/Pummelchen/WebTransport)
+- [Releases](https://github.com/Pummelchen/WebTransport/releases)
+- [Changelog](https://github.com/Pummelchen/WebTransport/blob/main/CHANGELOG.md)
+- [Security policy](https://github.com/Pummelchen/WebTransport/blob/main/SECURITY.md)
 - [Report a vulnerability](https://github.com/Pummelchen/WebTransport/security/advisories/new)

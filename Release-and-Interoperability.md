@@ -57,15 +57,15 @@ cd Swift
 ./run-vps-third-party-interop.sh
 ```
 
-The current documented proof was recorded on 20 June 2026 against Debian 13 endpoints:
+The current documented proof was recorded on 20 June 2026 against Debian GNU/Linux 13 (trixie) x86_64 endpoints:
 
-| Implementation | Version | Required proof |
-| --- | --- | --- |
-| pywebtransport / aioquic | pywebtransport 0.1.2, aioquic 1.3.0 | HTTP/3 CONNECT and stream echo |
-| web-transport-quinn | 0.11.9 | HTTP/3 CONNECT, stream echo, and DATAGRAM echo |
-| web-transport-quiche | 0.4.1 | HTTP/3 CONNECT and stream echo |
-| hyperium/h3-webtransport | 0.1.2 / h3 main example | HTTP/3 CONNECT and DATAGRAM echo |
-| erlang-webtransport | main `f2d4d8dfe60c` | HTTP/3 CONNECT, stream echo, and DATAGRAM echo |
+| Implementation | Version | Project | Required proof |
+| --- | --- | --- | --- |
+| pywebtransport / aioquic | pywebtransport 0.1.2, aioquic 1.3.0 | [PyPI](https://pypi.org/project/pywebtransport/) | HTTP/3 CONNECT and stream echo |
+| web-transport-quinn | 0.11.9 | [crates.io](https://crates.io/crates/web-transport-quinn/0.11.9) | HTTP/3 CONNECT, stream echo, and DATAGRAM echo |
+| web-transport-quiche | 0.4.1 | [crates.io](https://crates.io/crates/web-transport-quiche/0.4.1) | HTTP/3 CONNECT and stream echo |
+| hyperium/h3-webtransport | 0.1.2 / h3 main example | [GitHub](https://github.com/hyperium/h3/tree/master/h3-webtransport) | HTTP/3 CONNECT and DATAGRAM echo |
+| erlang-webtransport | main `f2d4d8dfe60c` | [GitHub](https://github.com/benoitc/erlang-webtransport) | HTTP/3 CONNECT, stream echo, and DATAGRAM echo |
 
 Interop results are point-in-time evidence. Rerun the appropriate proof before making a current compatibility or release claim.
 

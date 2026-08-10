@@ -13,7 +13,6 @@ This page records current repository constraints that affect setup, maintenance,
 
 - No dedicated lint command is defined.
 - No dedicated formatter command is defined.
-- No database, migration, Docker, background worker, scheduler, or production deployment workflow is present.
 - `swift build` is the available build and type-checking command.
 
 ## Package differences
@@ -33,4 +32,3 @@ Obtain explicit project-owner review before:
 - changing release artifact or reproducibility requirements
 - changing the CI platform or supported Swift/macOS baseline
 - treating C99 or C++ work as implemented rather than planned
-- introducing a production deployment model
