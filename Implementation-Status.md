@@ -1,6 +1,6 @@
 # Implementation Status
 
-The implementation targets IETF `draft-ietf-webtrans-http3-15`. As of 10 August 2026, the latest IETF revision is `draft-ietf-webtrans-http3-16`, published on 6 July 2026. Swift is currently marked 100% against the project's draft-15 compliance matrix; that score does not claim draft-16 compatibility. C99 and C++ remain planned work.
+The Swift implementation targets IETF `draft-ietf-webtrans-http3-16`, published on 6 July 2026, and is marked 100% against the project's draft-16 compliance matrix. C99 and C++ remain planned work.
 
 ## Swift products
 
@@ -22,11 +22,11 @@ The nested `Swift/Package.swift` also provides `LibrarySmokeClient`, `LibrarySmo
 
 The high-level `WebTransport` product provides:
 
-- `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, subprotocol policy, trust policy, settings validation, and timeouts.
+- `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, subprotocol policy, trust policy, settings validation, optimistic CONNECT capsules, and timeouts.
 - `WebTransportEndpoint` and `WebTransportConnectionResult` for network endpoint and connection result values.
 - `WebTransportClient` and `WebTransportServer` for Swift concurrency connection and listener creation.
 - `WebTransportListeningServer` for accepting sessions, reporting the local endpoint, and shutting down the listener.
-- `WebTransportSession` and `WebTransportBidirectionalStream` for stream, datagram, drain, and close operations over the production runtime.
+- `WebTransportSession` and `WebTransportBidirectionalStream` for stream, datagram, drain, close, and session-bound TLS exporter operations over the production runtime.
 - `WebTransportLogger`, `WebTransportLogEvent`, and `WebTransportErrorSurface` for opt-in redacted observability.
 
 Deprecated demo-only client, server, stream, and session types are not part of the production API.
@@ -37,11 +37,13 @@ The Swift implementation includes:
 
 - HTTP/3 frames, SETTINGS, control streams, request streams, GOAWAY, and error mapping.
 - Extended CONNECT establishment and rejection policy for WebTransport sessions.
+- Draft-16 optimistic CONNECT capsules, processed after acceptance and discarded after rejection.
 - Structured Fields parsing and serialization for `WT-Protocol` and `WT-Available-Protocols`.
 - QPACK static, literal, Huffman, dynamic table, Base, and post-Base behavior.
-- WebTransport streams, datagrams, buffering, rejection, close, drain, reset, stop-sending, and flow control.
+- WebTransport streams, datagrams, buffering, rejection, close, drain, reset, stop-sending, and directional draft-16 flow control. Session data credit counts stream body bytes, not datagrams.
+- Draft-16 close-message validation, strictly increasing flow limits, the `2^60` stream-limit ceiling, and rejection of HTTP/2-only per-stream capsules over HTTP/3.
 - QUIC variable-length integers, packets, frames, transport parameters, packet protection, and core state.
-- TLS/QUIC application-key readiness gated by certificate trust, CertificateVerify, Finished, ALPN `h3`, and QUIC transport parameters.
+- TLS/QUIC application-key readiness gated by certificate trust, CertificateVerify, Finished, ALPN `h3`, and QUIC transport parameters, with the draft-16 `EXPORTER-WebTransport` binding.
 - Packet-protected QUIC Initial CRYPTO validation, including Certificate, CertificateVerify, and Finished.
 - Transcript-derived 1-RTT packet keys for protected HTTP/3 WebTransport CONNECT and DATAGRAM signaling.
 - A Network.framework QUIC/TLS/HTTP/3 runtime for the package API and separate-process command-line tools.

@@ -2,7 +2,7 @@
 
 WebTransport is a native implementation of WebTransport over HTTP/3. The active implementation is a Swift package for macOS, with library APIs, command-line clients and servers, protocol conformance scenarios, and interoperability tooling.
 
-The implementation targets IETF `draft-ietf-webtrans-http3-15`. As of 10 August 2026, the latest IETF revision is `draft-ietf-webtrans-http3-16`, published on 6 July 2026. The project's compatibility score applies only to draft 15.
+The Swift implementation targets IETF `draft-ietf-webtrans-http3-16`, published on 6 July 2026. The project's compatibility score is measured against draft 16.
 
 - [Protocol draft](https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/)
 - [Source repository](https://github.com/Pummelchen/WebTransport)
@@ -21,7 +21,7 @@ The implementation targets IETF `draft-ietf-webtrans-http3-15`. As of 10 August 
 
 ## Implementation status
 
-| Implementation | Draft-15 compatibility | Current state |
+| Implementation | Draft-16 compatibility | Current state |
 | --- | ---: | --- |
 | Swift | 100% | Active SwiftPM package and CLI implementation. |
 | C99 | 0% | Planned directory structure and implementation plan only. |

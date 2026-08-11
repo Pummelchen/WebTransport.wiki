@@ -26,7 +26,7 @@ More precisely:
 2. A real network session validates that packet transport is selected.
 3. `WebTransportQUICClient` applies the selected trust policy and opens a Network.framework QUIC connection.
 4. The client exchanges HTTP/3 control streams.
-5. It sends a WebTransport extended CONNECT request on a bidirectional request stream.
+5. It sends a WebTransport extended CONNECT request and any configured optimistic capsules on a bidirectional request stream.
 6. The response headers and negotiated settings are validated.
 7. A `WebTransportNetworkSession` carries application streams, datagrams, drain, and close operations.
 
@@ -36,9 +36,9 @@ More precisely:
 2. A real network session validates that packet transport is selected.
 3. `WebTransportQUICServer` creates a TLS identity and a Network.framework listener.
 4. The server accepts a QUIC connection and exchanges HTTP/3 control streams.
-5. It decodes the extended CONNECT request.
+5. It decodes the extended CONNECT request while retaining any optimistic capsule bytes.
 6. `WebTransportServerSessionPolicy` checks authority, path, optional origin, supported protocols, and required settings.
-7. The server returns response headers and creates a `WebTransportNetworkSession`.
+7. The server returns response headers, creates a `WebTransportNetworkSession`, and only then processes optimistic capsules for accepted sessions. Rejected-session capsule bytes are discarded.
 
 ## Component responsibilities
 
