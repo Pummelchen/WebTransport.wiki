@@ -1,58 +1,61 @@
 # Security and Trust
 
-This project implements network protocols, TLS and QUIC behavior, HTTP/3 and QPACK parsing, WebTransport sessions, streams, datagrams, and command-line/runtime surfaces. Treat network peer input and command-line or environment input as untrusted.
+WebTransport processes untrusted command-line, environment, TLS, QUIC, HTTP/3, QPACK, capsule, stream, and datagram input. Security-sensitive changes require negative tests and explicit review of limits, state transitions, logs, and error surfaces.
 
-Report vulnerabilities privately through the repository's [security advisory form](https://github.com/Pummelchen/WebTransport/security/advisories/new). Do not publish vulnerability details in a GitHub issue.
+Report vulnerabilities privately through the [GitHub security advisory form](https://github.com/Pummelchen/WebTransport/security/advisories/new). Do not disclose vulnerability details in a public issue.
 
 ## Session admission
 
-The library does not provide an application user-authentication system. Server admission is based on protocol and session checks, including CONNECT authority, path, optional origin, subprotocol selection, and required HTTP/3 WebTransport settings.
+The package does not implement application user authentication. Server admission can enforce:
 
-The primary policy implementation is `Swift/Sources/WebTransportHTTP3Core/WebTransportSession.swift`.
+- CONNECT authority and path;
+- optional origin;
+- supported WebTransport subprotocols;
+- required HTTP/3 and WebTransport settings;
+- listener binding policy.
+
+Applications remain responsible for their own identity, authorization, abuse prevention, and rate limiting.
 
 ## Certificate trust
 
 - Platform system trust is the default client policy.
-- Local self-signed trust is intended for tests and local development.
-- Local self-signed trust must be selected explicitly.
-- It is rejected before connection for non-loopback hosts.
-- Accepted loopback hosts are `localhost`, `127.0.0.1`, and `::1`.
+- Local self-signed trust is intended only for tests and local development.
+- It must be selected explicitly and is rejected before connection for non-loopback hosts.
+- Accepted loopback names are `localhost`, `127.0.0.1`, and `::1`.
 
-Do not broaden the local self-signed policy without explicit security review.
+Do not broaden local self-signed behavior or make it implicit without a dedicated security review.
 
 ## Sensitive material
 
-Do not commit, expose, or add to public logs:
+Never commit or emit through public logs and errors:
 
-- private access data or credentials
-- private keys or production certificates
-- TLS secrets or QUIC packet-protection material
-- packet captures containing secrets
-- packet bytes or peer datagram payloads
-- QUIC connection identifiers or raw WebTransport session identifiers
-- peer-controlled close reason text
+- credentials, private keys, or production certificates;
+- TLS secrets or QUIC packet-protection material;
+- packet captures containing sensitive data;
+- packet bytes or application datagram payloads;
+- QUIC connection identifiers or raw WebTransport session identifiers;
+- peer-controlled close reason text.
 
-The public API provides opt-in sanitized logging and redacted error descriptions. Preserve those guarantees when adding events or errors.
+The high-level API provides opt-in sanitized events and redacted public error descriptions. Preserve those guarantees when adding observability.
 
-## Review-sensitive areas
+## Review-sensitive source
 
-| Path | Security concern |
+| Area | Primary concern |
 | --- | --- |
-| `Swift/Sources/WebTransportNetworkRuntime/` | Trust policy, endpoint parsing, sessions, timeouts, and concurrency. |
-| `Swift/Sources/WebTransportTLSCore/` | Certificate verification, handshake state, and key schedule. |
-| `Swift/Sources/WebTransportCryptoApple/` | QUIC key derivation and packet protection. |
-| `Swift/Sources/WebTransportHTTP3Core/` | Peer-controlled parsing, resource limits, session policy, and flow control. |
-| `Swift/Sources/WebTransportQUICCore/` | Wire parsing, transport parameters, packet and frame state. |
-| `Swift/Sources/WebTransportUDPApple/QUICUDPPort.swift` | Low-level UDP binding and loopback-only invariant. |
-| Client and server entrypoints | Endpoint, transport, trust, and session policy arguments. |
-| `Swift/*.sh` | External endpoints, downloaded dependencies, proof artifacts, and release behavior. |
+| `WebTransportNetworkRuntime` | Trust policy, endpoints, timeouts, concurrency, and lifecycle. |
+| `WebTransportHTTP3Core` | Peer-controlled parsing, limits, session policy, and flow control. |
+| `WebTransportQUICCore` | Wire parsing, transport parameters, packet/frame state, and bounds. |
+| `WebTransportTLSCore` | Certificate verification, handshake readiness, keys, and exporter state. |
+| `WebTransportCryptoApple` | QUIC key derivation and packet protection. |
+| `WebTransportUDPApple` | Low-level binding and the loopback-only invariant. |
+| CLI entry points and `Swift/*.sh` | Endpoint/trust arguments, external tools, artifacts, and environment input. |
 
 ## Required invariants
 
-- Keep parser and buffer limits explicit.
-- Fail deterministically on malformed input.
+- Keep parser, buffer, stream, datagram, and flow-control limits explicit.
+- Fail deterministically on malformed input and invalid state transitions.
 - Keep real network sessions packet-only unless the architecture deliberately changes.
-- Do not add interactive certificate or trust prompts.
-- Do not make test-only trust modes implicit for real endpoints.
-- Keep public errors and logs free of peer payload details and sensitive identifiers.
-- Add negative tests for rejected trust, malformed input, limit exhaustion, and invalid state transitions when those paths change.
+- Never introduce interactive certificate or keychain prompts.
+- Keep development trust modes explicit and loopback-only.
+- Keep public errors and logs free of peer payloads, secrets, and sensitive identifiers.
+- Add negative tests for rejected trust, malformed input, exhaustion, replay, and lifecycle races when those paths change.

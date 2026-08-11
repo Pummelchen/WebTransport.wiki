@@ -2,17 +2,13 @@
 
 ## Requirements
 
-The active package requires:
-
 - macOS 26 or later
 - Swift 6.3
 - Swift language mode 6
 
-These requirements are declared by both `Package.swift` and `Swift/Package.swift`.
+The public integration point is the repository-root `Package.swift`.
 
 ## Add the package
-
-Use the repository-root package for application and library integration:
 
 ```swift
 .package(
@@ -21,9 +17,9 @@ Use the repository-root package for application and library integration:
 )
 ```
 
-The primary library product is `WebTransport`. Lower-level products are also available for applications that need direct access to the network runtime, HTTP/3, QUIC, TLS, Apple crypto, or loopback UDP modules.
+Add the `WebTransport` product to your application target. Lower-level products are available for protocol research and specialized integrations; most applications should start with the high-level product.
 
-## Minimal client
+## Connect a client
 
 ```swift
 import Foundation
@@ -36,23 +32,44 @@ let client = WebTransportClient(configuration: WebTransportClientConfiguration(
     availableProtocols: ["demo.v1"]
 ))
 
-let endpoint = WebTransportEndpoint(host: "example.com", port: 443)
-let session = try await client.connect(to: endpoint)
+let session = try await client.connect(
+    to: WebTransportEndpoint(host: "example.com", port: 443)
+)
+
 let stream = try await session.openBidirectionalStream()
 try await stream.send(Data("hello".utf8), endOfStream: true)
 let response = try await stream.receive()
+try await session.close()
 ```
 
-The runtime uses platform trust by default.
+Platform certificate trust is used by default.
 
-## Run the command-line tools
+## Accept a session
 
-Show the available commands and scenarios:
+```swift
+import WebTransport
 
-```sh
-swift run WebTransportClient --help
-swift run WebTransportServer --list
+let server = WebTransportServer(configuration: WebTransportServerConfiguration(
+    authority: "localhost",
+    path: "/wt",
+    supportedProtocols: ["demo.v1"],
+    localOnly: true
+))
+
+let listener = try await server.listen(
+    on: WebTransportEndpoint(host: "127.0.0.1", port: 4433)
+)
+defer { listener.shutdown() }
+
+let session = try await listener.acceptSession()
+let stream = try await session.acceptBidirectionalStream()
+let request = try await stream.receive()
+try await stream.send(request, endOfStream: true)
 ```
+
+Server admission can enforce authority, path, origin, supported subprotocols, and HTTP/3 settings. The package does not provide application user authentication.
+
+## Run the command-line peers
 
 Start a local IPv4 server:
 
@@ -69,12 +86,23 @@ swift run WebTransportClient \
   --trust local-self-signed
 ```
 
-For IPv6 loopback, use `[::1]:4433` for both endpoints.
+Use `[::1]:4433` for IPv6 loopback. Inspect all options and conformance scenarios with:
 
-Real `--listen` and `--connect` sessions require packet transport. Frame transport is available only to lower-level conformance scenarios. The `local-self-signed` trust mode must be selected explicitly and is restricted to `localhost`, `127.0.0.1`, and `::1`.
+```sh
+swift run WebTransportClient --help
+swift run WebTransportServer --list
+```
 
-## Next steps
+Real `--listen` and `--connect` sessions require packet transport. `local-self-signed` is explicit, development-only, and restricted to `localhost`, `127.0.0.1`, and `::1`.
 
-- Read [[Architecture]] before changing protocol or runtime behavior.
-- Use [[Development and Testing|Development-and-Testing]] to select the right validation commands.
-- Review [[Security and Trust|Security-and-Trust]] before changing trust, parser, crypto, logging, or network input handling.
+## Session operations
+
+An established `WebTransportSession` provides:
+
+- bidirectional stream open and accept operations;
+- datagram send and receive operations when negotiated;
+- graceful drain and close;
+- selected subprotocol and endpoint metadata;
+- session-bound TLS exporter material.
+
+Continue with [[Architecture]], [[Development and Testing|Development-and-Testing]], and [[Security and Trust|Security-and-Trust]].

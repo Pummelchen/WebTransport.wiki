@@ -1,33 +1,49 @@
 # WebTransport
 
-WebTransport is a native implementation of WebTransport over HTTP/3. The active implementation is a Swift package for macOS, with library APIs, command-line clients and servers, protocol conformance scenarios, and interoperability tooling.
+WebTransport is an actively developed Swift reference implementation of WebTransport over HTTP/3. It combines a high-level Swift concurrency API with layered protocol modules, command-line peers, conformance tests, and independent interoperability tooling.
 
-The Swift implementation targets IETF `draft-ietf-webtrans-http3-16`, published on 6 July 2026. The project's compatibility score is measured against draft 16.
+## Current baseline
 
-- [Protocol draft](https://datatracker.ietf.org/doc/draft-ietf-webtrans-http3/)
-- [Source repository](https://github.com/Pummelchen/WebTransport)
-- [Security reporting](https://github.com/Pummelchen/WebTransport/security/advisories/new)
+| | |
+| --- | --- |
+| Release | [1.1.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.1.0) |
+| Protocol | IETF `draft-ietf-webtrans-http3-16`, published 6 July 2026 |
+| Platform | macOS 26 or later |
+| Toolchain | Swift 6.3, Swift language mode 6 |
+| Runtime | Network.framework QUIC with Apple Security and CryptoKit |
 
-## Documentation
+The Swift compliance matrix passes in full. The `C99/` and `CPP/` trees are forward-looking plans, not working protocol ports.
 
-- [[Getting Started|Getting-Started]]: requirements, package integration, and local client/server use.
-- [[Implementation Status|Implementation-Status]]: implemented Swift capabilities and planned language ports.
-- [[Architecture]]: runtime flows, package graph, and component responsibilities.
-- [[Repository Guide|Repository-Guide]]: source layout and ownership boundaries.
-- [[Development and Testing|Development-and-Testing]]: build, test, conformance, and contributor workflow.
-- [[Security and Trust|Security-and-Trust]]: trust policy, sensitive data, and review-sensitive areas.
-- [[Release and Interoperability|Release-and-Interoperability]]: CI, release artifacts, and third-party proof runners.
-- [[Known Limitations|Known-Limitations]]: current platform, tooling, and implementation constraints.
+## Project intent
 
-## Implementation status
+The repository is designed to make WebTransport behavior inspectable and testable in Swift:
 
-| Implementation | Draft-16 compatibility | Current state |
-| --- | ---: | --- |
-| Swift | 100% | Active SwiftPM package and CLI implementation. |
-| C99 | 0% | Planned directory structure and implementation plan only. |
-| C++ (`CPP`) | 0% | Planned directory structure and implementation plan only. |
+- a small application-facing API for clients, listeners, sessions, streams, and datagrams;
+- separate HTTP/3, QUIC, TLS, crypto, and network-runtime layers;
+- explicit malformed-input, flow-control, trust, and lifecycle behavior;
+- reproducible command-line releases and external interoperability evidence.
 
-The Swift implementation includes the public network-backed API, HTTP/3 and WebTransport protocol handling, QUIC/TLS support, stream and datagram operations, conformance scenarios, process and hardening tests, release packaging, and external interoperability runners.
+This is a reference implementation under active development. Review [[Known Limitations|Known-Limitations]] before production adoption.
+
+## Start here
+
+### Use the package
+
+- [[Getting Started|Getting-Started]] — install the package, connect a client, run a server, and use the CLI tools.
+- [[Implementation Status|Implementation-Status]] — understand the supported API and protocol coverage.
+- [[Known Limitations|Known-Limitations]] — review platform, runtime, and evidence boundaries.
+
+### Understand the implementation
+
+- [[Architecture]] — package layers, connection flows, ownership, and trust boundaries.
+- [[Repository Guide|Repository-Guide]] — find the source, tests, scripts, and owning modules.
+- [DocC API reference](https://github.com/Pummelchen/WebTransport/tree/main/Swift/Sources/WebTransport/WebTransport.docc) — public Swift API documentation source.
+
+### Develop and release
+
+- [[Development and Testing|Development-and-Testing]] — build, test, and choose validation by change type.
+- [[Security and Trust|Security-and-Trust]] — preserve trust, parsing, logging, and secret-handling invariants.
+- [[Release and Interoperability|Release-and-Interoperability]] — CI, release artifacts, and third-party proofs.
 
 ## Quick verification
 
@@ -40,4 +56,4 @@ swift run WebTransportClient --scenario all
 swift run WebTransportServer --scenario all
 ```
 
-See [[Development and Testing|Development-and-Testing]] for focused tests and environment-sensitive checks.
+Use the [security advisory form](https://github.com/Pummelchen/WebTransport/security/advisories/new) for private vulnerability reports.

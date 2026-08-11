@@ -1,85 +1,58 @@
 # Architecture
 
-Swift is the active implementation. The `C99/` and `CPP/` trees define planned layouts and implementation plans; they do not contain protocol implementations.
+The Swift implementation is split into application, runtime, protocol, and platform layers so WebTransport behavior can be tested independently from Network.framework integration.
 
-## Package graph
+## Layered design
 
-```text
-Public API and command-line tools
-  -> WebTransport
-  -> WebTransportNetworkRuntime
-  -> WebTransportHTTP3Core
-  -> WebTransportQUICCore + WebTransportTLSCore
-  -> WebTransportCryptoApple + WebTransportUDPApple
-```
+| Layer | Modules | Responsibility |
+| --- | --- | --- |
+| Application | `WebTransport`, `WebTransportClient`, `WebTransportServer` | Public Swift concurrency API and command-line entry points. |
+| Runtime | `WebTransportNetworkRuntime` | Network.framework QUIC connections, listeners, sessions, trust, endpoints, and lifecycle. |
+| HTTP/3 | `WebTransportHTTP3Core` | HTTP/3, QPACK, extended CONNECT, sessions, streams, datagrams, capsules, and WebTransport flow control. |
+| QUIC and TLS | `WebTransportQUICCore`, `WebTransportTLSCore` | QUIC codecs/state and TLS 1.3 handshake/key state. |
+| Apple platform | `WebTransportCryptoApple`, `WebTransportUDPApple` | CryptoKit/Security-backed packet helpers and loopback UDP support. |
+| Conformance | `WebTransportCLIConformance` | Shared positive and negative scenarios used by both CLI products. |
 
-More precisely:
-
-- `WebTransport` depends on `WebTransportHTTP3Core`, `WebTransportNetworkRuntime`, and `WebTransportQUICCore`.
-- `WebTransportNetworkRuntime` depends on the crypto, HTTP/3, QUIC, TLS, and UDP modules.
-- `WebTransportHTTP3Core`, `WebTransportTLSCore`, and `WebTransportCryptoApple` depend on `WebTransportQUICCore`.
-- `WebTransportCLIConformance` supplies shared scenarios to both command-line tools.
+The root package is the public integration surface. The nested package adds smoke executables and shared test support while reusing the same implementation sources.
 
 ## Client connection flow
 
-1. `WebTransportClient` receives a public API configuration or command-line arguments.
-2. A real network session validates that packet transport is selected.
-3. `WebTransportQUICClient` applies the selected trust policy and opens a Network.framework QUIC connection.
-4. The client exchanges HTTP/3 control streams.
-5. It sends a WebTransport extended CONNECT request and any configured optimistic capsules on a bidirectional request stream.
-6. The response headers and negotiated settings are validated.
-7. A `WebTransportNetworkSession` carries application streams, datagrams, drain, and close operations.
+1. `WebTransportClient` validates the public configuration and packet transport.
+2. `WebTransportQUICClient` applies the selected trust policy and opens a Network.framework QUIC connection.
+3. Client and peer exchange HTTP/3 control streams and settings.
+4. The client sends an extended CONNECT request and any configured optimistic capsules.
+5. Response headers, settings, subprotocol selection, and session policy are validated.
+6. `WebTransportNetworkSession` exposes application streams, datagrams, drain, close, and exporter material through `WebTransportSession`.
 
 ## Server connection flow
 
-1. `WebTransportServer` receives listener configuration or `--listen` arguments.
-2. A real network session validates that packet transport is selected.
-3. `WebTransportQUICServer` creates a TLS identity and a Network.framework listener.
-4. The server accepts a QUIC connection and exchanges HTTP/3 control streams.
-5. It decodes the extended CONNECT request while retaining any optimistic capsule bytes.
-6. `WebTransportServerSessionPolicy` checks authority, path, optional origin, supported protocols, and required settings.
-7. The server returns response headers, creates a `WebTransportNetworkSession`, and only then processes optimistic capsules for accepted sessions. Rejected-session capsule bytes are discarded.
+1. `WebTransportServer` creates a configured Network.framework listener.
+2. The runtime accepts a QUIC connection and exchanges HTTP/3 control streams.
+3. The server decodes the extended CONNECT request while retaining optimistic capsule bytes.
+4. `WebTransportServerSessionPolicy` evaluates authority, path, optional origin, subprotocols, and required settings.
+5. Accepted requests receive a successful response before optimistic capsules are processed; rejected-request capsule bytes are discarded.
+6. The listener returns a `WebTransportSession` or serves a single echo-style exchange for CLI compatibility.
 
-## Component responsibilities
+## State and ownership
 
-### `WebTransport`
+- `WebTransportListeningServer` owns listener acceptance, its bound endpoint, certificate fingerprint, and shutdown.
+- `WebTransportSession` owns the application view of one accepted CONNECT session.
+- Runtime actors and queues serialize mutable session and stream state.
+- `WebTransportBidirectionalStream` wraps one runtime QUIC stream; prefix parsing and mutable transport state remain runtime-owned.
+- Protocol-core types are value-oriented where practical so parsers and state transitions can be tested deterministically.
 
-The public Swift concurrency API. It defines client and server configuration, endpoints, actors, listeners, sessions, bidirectional streams, opt-in logging, and public error descriptions. Public API compatibility and redacted output are its main compatibility constraints.
+## Protocol boundaries
 
-### `WebTransportNetworkRuntime`
+`WebTransportHTTP3Core` validates peer-controlled HTTP/3, QPACK, capsule, session, stream, and datagram input. It owns draft-specific settings, error mapping, flow-control invariants, buffering limits, and CONNECT lifecycle rules.
 
-The Network.framework QUIC/TLS/HTTP/3 runtime. It owns endpoint parsing, trust selection, network sessions, datagrams, timeouts, and connection lifecycle behavior.
-
-### `WebTransportHTTP3Core`
-
-HTTP/3 frames and settings, QPACK, extended CONNECT, WebTransport sessions, streams, datagrams, buffering, and flow control. This module parses peer-controlled data and requires strict bounds and deterministic malformed-input behavior.
-
-### `WebTransportQUICCore`
-
-QUIC byte cursors, variable-length integers, packets, frames, transport parameters, stream identifiers, and connection state primitives.
-
-### `WebTransportTLSCore`
-
-TLS 1.3 handshake messages, certificate verification, key schedule, and QUIC TLS state. Application-key readiness is gated by trust, CertificateVerify, Finished, ALPN `h3`, and QUIC transport parameters.
-
-### `WebTransportCryptoApple`
-
-Apple-backed QUIC initial-key derivation and packet-protection helpers.
-
-### `WebTransportUDPApple`
-
-A Darwin UDP helper for tests and local packet probes. Its public binding path is restricted to loopback hosts.
-
-### `WebTransportCLIConformance`
-
-The shared positive and negative scenario harness used by `WebTransportClient` and `WebTransportServer`.
+`WebTransportQUICCore` provides wire formats and state primitives used by both the deterministic test path and the production runtime. `WebTransportTLSCore` models TLS/QUIC handshake readiness and exporter state; Network.framework supplies the production network transport.
 
 ## Trust boundaries
 
-- Command-line and configuration input enters through argument and endpoint parsing.
-- Network peers control HTTP/3, QPACK, QUIC, TLS, stream, datagram, and session input.
-- Platform trust is the default; local self-signed trust is explicit and loopback-only.
-- Public logging and errors must not reveal secrets, payloads, connection identifiers, raw session identifiers, or peer close text.
-- External interoperability scripts accept environment configuration and write proof artifacts under `.build/`.
+- Command-line, configuration, environment, and network input are untrusted.
+- Platform certificate trust is the client default.
+- Local self-signed trust is explicit and loopback-only.
+- Public logs and errors exclude secrets, packet or datagram payloads, connection identifiers, raw session identifiers, and peer close text.
+- Interoperability tools write generated proof material under `.build/`; credentials and private endpoint material must never be committed.
 
-See [[Security and Trust|Security-and-Trust]] for the security invariants attached to these boundaries.
+See [[Security and Trust|Security-and-Trust]] for required invariants and [[Repository Guide|Repository-Guide]] for source ownership.

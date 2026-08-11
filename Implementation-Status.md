@@ -1,79 +1,49 @@
 # Implementation Status
 
-The Swift implementation targets IETF `draft-ietf-webtrans-http3-16`, published on 6 July 2026, and is marked 100% against the project's draft-16 compliance matrix. C99 and C++ remain planned work.
+The active Swift implementation targets IETF `draft-ietf-webtrans-http3-16`, published on 6 July 2026. Every item in the repository's draft-16 compliance matrix currently passes, backed by protocol, runtime, process, and interoperability tests.
 
-## Swift products
-
-The repository-root package exposes:
-
-- `WebTransport`
-- `WebTransportNetworkRuntime`
-- `WebTransportHTTP3Core`
-- `WebTransportQUICCore`
-- `WebTransportTLSCore`
-- `WebTransportCryptoApple`
-- `WebTransportUDPApple`
-- `WebTransportClient`
-- `WebTransportServer`
-
-The nested `Swift/Package.swift` also provides `LibrarySmokeClient`, `LibrarySmokeServer`, and internal test support.
+This status is an implementation claim, not a general certification. The project remains macOS-specific and under active development; see [[Known Limitations|Known-Limitations]].
 
 ## Public API
 
-The high-level `WebTransport` product provides:
+| Surface | Responsibility |
+| --- | --- |
+| `WebTransportClientConfiguration` | Authority, path, origin, subprotocols, trust, settings profile, optimistic capsules, and timeout. |
+| `WebTransportServerConfiguration` | Listener admission policy, supported subprotocols, settings profile, timeout, and local-only binding. |
+| `WebTransportClient` | Establish outbound WebTransport sessions. |
+| `WebTransportServer` | Create configured listeners. |
+| `WebTransportListeningServer` | Report the bound endpoint, accept sessions, and shut down the listener. |
+| `WebTransportSession` | Streams, datagrams, drain, close, endpoints, selected protocol, and TLS exporter material. |
+| `WebTransportBidirectionalStream` | Send and receive application data over a QUIC stream. |
+| `WebTransportLogger` and `WebTransportErrorSurface` | Opt-in sanitized events and redacted public error text. |
 
-- `WebTransportClientConfiguration` and `WebTransportServerConfiguration` for authority, path, origin, subprotocol policy, trust policy, settings validation, optimistic CONNECT capsules, and timeouts.
-- `WebTransportEndpoint` and `WebTransportConnectionResult` for network endpoint and connection result values.
-- `WebTransportClient` and `WebTransportServer` for Swift concurrency connection and listener creation.
-- `WebTransportListeningServer` for accepting sessions, reporting the local endpoint, and shutting down the listener.
-- `WebTransportSession` and `WebTransportBidirectionalStream` for stream, datagram, drain, close, and session-bound TLS exporter operations over the production runtime.
-- `WebTransportLogger`, `WebTransportLogEvent`, and `WebTransportErrorSurface` for opt-in redacted observability.
+The high-level package intentionally exposes a smaller surface than the protocol-core modules. Unidirectional stream handling exists in the core but is not currently part of the application-facing `WebTransportSession` API.
 
-Deprecated demo-only client, server, stream, and session types are not part of the production API.
+## Protocol coverage
 
-## Protocol and runtime capabilities
+| Area | Implemented behavior |
+| --- | --- |
+| Session establishment | HTTP/3 extended CONNECT, authority/path/origin policy, subprotocol negotiation, acceptance, and rejection. |
+| Draft-16 behavior | Optimistic capsules, directional flow control, strictly increasing limits, close-message validation, excessive-session rejection, and session-bound TLS exporter context. |
+| Streams and datagrams | Bidirectional and core unidirectional streams, QUIC DATAGRAM signaling, buffering, backpressure, reset, stop-sending, close, and drain. |
+| HTTP/3 and QPACK | SETTINGS, control/request streams, frames, GOAWAY, static and dynamic QPACK behavior, Huffman coding, Base, and post-Base references. |
+| QUIC | Variable-length integers, packets, frames, stream identifiers, transport parameters, flow/congestion state, loss and ACK helpers, and packet protection. |
+| TLS 1.3 | Handshake messages, transcript and key schedule, certificate trust and CertificateVerify gating, Finished, ALPN `h3`, QUIC parameters, and exporter material. |
+| Runtime | Network.framework QUIC client/server sessions, packet transport, trust policies, endpoints, timeouts, and connection lifecycle. |
 
-The Swift implementation includes:
+## Validation evidence
 
-- HTTP/3 frames, SETTINGS, control streams, request streams, GOAWAY, and error mapping.
-- Extended CONNECT establishment and rejection policy for WebTransport sessions.
-- Draft-16 optimistic CONNECT capsules, processed after acceptance and discarded after rejection.
-- Structured Fields parsing and serialization for `WT-Protocol` and `WT-Available-Protocols`.
-- QPACK static, literal, Huffman, dynamic table, Base, and post-Base behavior.
-- WebTransport streams, datagrams, buffering, rejection, close, drain, reset, stop-sending, and directional draft-16 flow control. Session data credit counts stream body bytes, not datagrams.
-- Draft-16 close-message validation, strictly increasing flow limits, the `2^60` stream-limit ceiling, and rejection of HTTP/2-only per-stream capsules over HTTP/3.
-- QUIC variable-length integers, packets, frames, transport parameters, packet protection, and core state.
-- TLS/QUIC application-key readiness gated by certificate trust, CertificateVerify, Finished, ALPN `h3`, and QUIC transport parameters, with the draft-16 `EXPORTER-WebTransport` binding.
-- Packet-protected QUIC Initial CRYPTO validation, including Certificate, CertificateVerify, and Finished.
-- Transcript-derived 1-RTT packet keys for protected HTTP/3 WebTransport CONNECT and DATAGRAM signaling.
-- A Network.framework QUIC/TLS/HTTP/3 runtime for the package API and separate-process command-line tools.
-- A raw-frame compatibility mode restricted to lower-level conformance scenarios.
-- Explicit platform trust by default and an opt-in, loopback-only local self-signed mode.
+- 211 Swift tests cover the public API, runtime, protocol layers, crypto, UDP, process behavior, stress, malformed input, and resource limits.
+- Client and server command-line conformance suites each contain 40 positive and negative scenarios.
+- CI builds the package and DocC, compiles a standalone API consumer, verifies reproducible release artifacts, runs the test suite, and runs both conformance suites.
+- Release 1.1.0 passed four required stream/datagram proofs across pywebtransport/aioquic, Quinn, and Quiche implementations.
 
-## Validation and hardening
+See [[Development and Testing|Development-and-Testing]] for commands and [[Release and Interoperability|Release-and-Interoperability]] for proof boundaries.
 
-The repository includes:
+## Package layers
 
-- Shared positive and negative client/server conformance scenarios for CONNECT, streams, datagrams, GOAWAY, close and drain, malformed input, and flow-control failures.
-- Parser and property tests for QPACK, HTTP/3 frames, capsules, QUIC variable-length integers, transport parameters, WebTransport stream prefixes, malformed peers, ordering, replay, resource exhaustion, and close/reset races.
-- Process tests for help, scenario listing, invalid input, JSON contracts, exit status, failure logs, IPv4 and IPv6 packet loopback, unsupported real-network transport modes, and occupied ports.
-- Concurrent session stress, deterministic soak, datagram load, backpressure, network impairment, and runtime security-negative tests.
-- Release artifact smoke tests and a standalone public API compatibility sample.
-- DocC validation, release reproducibility checks, package tests, and both conformance suites in GitHub Actions.
-- External stream and QUIC DATAGRAM interoperability proof against independent implementations.
+The repository-root package exports the high-level `WebTransport` product, six lower-level libraries, and the `WebTransportClient` and `WebTransportServer` executables. The nested `Swift/Package.swift` additionally provides smoke-test executables and shared test support.
 
-Public log and error surfaces are designed to avoid TLS secrets, certificate material, packet bytes, datagram payloads, QUIC connection identifiers, raw session identifiers, and peer close reason text.
+## Planned ports
 
-## Release and interoperability status
-
-The release workflow produces reproducibility-checked Apple Silicon client and server executables with `SHA256SUMS`. External proof runners cover local independent implementations, a configured endpoint, and a five-implementation Debian 13 VPS matrix.
-
-The 1.1.0 local third-party gate passed on 11 August 2026 with four required proofs across three independent implementations. The five-implementation VPS proof remains point-in-time evidence from 20 June 2026. See [[Release and Interoperability|Release-and-Interoperability]] for the tested implementations and commands.
-
-## C99
-
-The `C99/` directory contains an implementation plan, planned source and API directories, test and application skeletons, platform build-support placeholders, and a generated artifact layout. It does not contain protocol source, a build system, command-line implementations, or conformance tests.
-
-## C++
-
-The C++23 implementation directory is named `CPP/` to avoid `+` characters in paths. It contains an implementation plan, planned source and API directories, test and application skeletons, platform build-support placeholders, and an artifact layout. It does not contain protocol source, a build system, command-line implementations, or conformance tests.
+`C99/` and `CPP/` contain implementation plans, directory skeletons, and platform placeholders. Neither tree contains a working protocol stack, build system, CLI implementation, or conformance suite. Their status must remain “planned” until runnable code and equivalent evidence exist.
