@@ -17,7 +17,7 @@ Use the repository-root package for application and library integration:
 ```swift
 .package(
     url: "https://github.com/Pummelchen/WebTransport.git",
-    exact: "1.0.0"
+    exact: "1.1.0"
 )
 ```
 

@@ -68,7 +68,7 @@ Public log and error surfaces are designed to avoid TLS secrets, certificate mat
 
 The release workflow produces reproducibility-checked Apple Silicon client and server executables with `SHA256SUMS`. External proof runners cover local independent implementations, a configured endpoint, and a five-implementation Debian 13 VPS matrix.
 
-The currently documented third-party proof date is 20 June 2026. See [[Release and Interoperability|Release-and-Interoperability]] for the tested implementations and commands. Treat the recorded result as point-in-time evidence and rerun it for a current release claim.
+The 1.1.0 local third-party gate passed on 11 August 2026 with four required proofs across three independent implementations. The five-implementation VPS proof remains point-in-time evidence from 20 June 2026. See [[Release and Interoperability|Release-and-Interoperability]] for the tested implementations and commands.
 
 ## C99
 

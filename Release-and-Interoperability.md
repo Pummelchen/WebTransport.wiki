@@ -43,6 +43,8 @@ Its release gate requires reliable stream exchange against:
 
 It also requires a QUIC DATAGRAM exchange against `web-transport-quinn`.
 
+The 1.1.0 release gate passed on 11 August 2026 with all four required proofs: stream exchange against `pywebtransport`/`aioquic`, `web-transport-quinn`, and `web-transport-quiche`, plus DATAGRAM exchange against `web-transport-quinn`.
+
 For the focused Python implementation check:
 
 ```sh
@@ -57,7 +59,7 @@ cd Swift
 ./run-vps-third-party-interop.sh
 ```
 
-The current documented proof was recorded on 20 June 2026 against Debian GNU/Linux 13 (trixie) x86_64 endpoints:
+The retained VPS proof was recorded on 20 June 2026 against Debian GNU/Linux 13 (trixie) x86_64 endpoints:
 
 | Implementation | Version | Project | Required proof |
 | --- | --- | --- | --- |
