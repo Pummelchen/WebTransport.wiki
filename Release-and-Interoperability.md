@@ -4,12 +4,12 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.1.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.1.0) was published from merge commit `fc568fc` on 11 August 2026.
+[WebTransport Swift 1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `d92f772387c6a7ee84d4463809798a73e22b7182277d71978ffaa3164da49409` |
-| `WebTransportServer` | macOS arm64 | `9a95ce87eed73b3361adea23a314ab50ff569dd3ada5c80f36178738e48c2592` |
+| `WebTransportClient` | macOS arm64 | `9cbbbdb5413b6b5b1538b078c56995f88cbceab35d40c8d09eda5a2aa11d5f39` |
+| `WebTransportServer` | macOS arm64 | `0c22aec9d9768757c112efb313c56087dd82393301e30e85bfad29ae450c8505` |
 | `SHA256SUMS` | Checksum manifest | Included with the release |
 
 The published assets were downloaded after release and verified against `SHA256SUMS`.
@@ -26,7 +26,7 @@ The published assets were downloaded after release and verified against `SHA256S
 6. runs the complete Swift test suite with artifact checks enabled;
 7. runs all 40 client and 40 server conformance scenarios.
 
-The [1.1.0 post-merge run](https://github.com/Pummelchen/WebTransport/actions/runs/31455726903) passed every step.
+The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step.
 
 ## Build release artifacts
 
@@ -52,7 +52,7 @@ The runner launches independent endpoints and writes a consolidated report to `.
 - QUIC DATAGRAM exchange with `web-transport-quinn`;
 - stream exchange with `web-transport-quiche`.
 
-Release 1.1.0 passed all four proofs on 11 August 2026.
+Release 1.2.0 passed all four proofs on 11 August 2026.
 
 For the focused Python endpoint only:
 

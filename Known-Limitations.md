@@ -23,7 +23,7 @@ This page defines the current boundary of the reference implementation.
 
 ## Evidence boundaries
 
-- Release 1.1.0 passed the local four-proof interoperability gate on 11 August 2026.
+- Release 1.2.0 passed the local four-proof interoperability gate on 11 August 2026.
 - The broader five-implementation VPS matrix is retained evidence from 20 June 2026 and should be rerun before a new current-compatibility claim.
 - Generated proofs and release artifacts under `.build/` are local evidence and are not source-controlled.
 
