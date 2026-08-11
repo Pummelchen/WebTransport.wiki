@@ -1,6 +1,6 @@
 # Development and Testing
 
-The project uses SwiftPM and Swift Testing on macOS 26 with Swift 6.3. Run commands from the repository root unless a section says otherwise.
+The project uses SwiftPM and Swift Testing on macOS 26 with Xcode 26.6 or later and Swift 6.3.3 or later. Both manifests use Swift language mode 6. Run commands from the repository root unless a section says otherwise.
 
 ## Build
 
@@ -18,6 +18,16 @@ swift build
 ```
 
 No separate lint or formatting command is configured. `swift build` is the repository's build and type-checking gate.
+
+Every target opts into Swift strict memory-safety checking. CI also treats warnings as errors and enforces complete concurrency checking plus explicit `Sendable` declarations. Reproduce that diagnostic build locally with:
+
+```sh
+./Swift/check-toolchain.sh
+swift build \
+  -Xswiftc -warnings-as-errors \
+  -Xswiftc -strict-concurrency=complete \
+  -Xswiftc -require-explicit-sendable
+```
 
 ## Tests
 

@@ -3,8 +3,8 @@
 ## Requirements
 
 - macOS 26 or later
-- Swift 6.3
-- Swift language mode 6
+- Xcode 26.6 or later
+- Swift 6.3.3 or later, using Swift language mode 6
 
 The public integration point is the repository-root `Package.swift`.
 

@@ -4,7 +4,7 @@ This page defines the current boundary of the reference implementation.
 
 ## Platform
 
-- The active runtime requires macOS 26, Swift 6.3, Network.framework, Apple Security, CryptoKit, and Darwin APIs.
+- The active runtime requires macOS 26, Xcode 26.6 or later, Swift 6.3.3 or later, Network.framework, Apple Security, CryptoKit, and Darwin APIs.
 - Published command-line artifacts are Apple Silicon Mach-O binaries.
 - The project does not currently provide Linux, Windows, browser, or cross-platform Swift runtime support.
 

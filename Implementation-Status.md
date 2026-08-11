@@ -35,7 +35,7 @@ The high-level package intentionally exposes a smaller surface than the protocol
 
 - 211 Swift tests cover the public API, runtime, protocol layers, crypto, UDP, process behavior, stress, malformed input, and resource limits.
 - Client and server command-line conformance suites each contain 40 positive and negative scenarios.
-- CI builds the package and DocC, compiles a standalone API consumer, verifies reproducible release artifacts, runs the test suite, and runs both conformance suites.
+- CI enforces the Swift 6.3.3 toolchain baseline, strict memory and concurrency diagnostics, builds the package and DocC, compiles a standalone API consumer, verifies reproducible release artifacts, runs the test suite, and runs both conformance suites.
 - Release 1.1.0 passed four required stream/datagram proofs across pywebtransport/aioquic, Quinn, and Quiche implementations.
 
 See [[Development and Testing|Development-and-Testing]] for commands and [[Release and Interoperability|Release-and-Interoperability]] for proof boundaries.

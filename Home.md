@@ -9,7 +9,7 @@ WebTransport is an actively developed Swift reference implementation of WebTrans
 | Release | [1.1.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.1.0) |
 | Protocol | IETF `draft-ietf-webtrans-http3-16`, published 6 July 2026 |
 | Platform | macOS 26 or later |
-| Toolchain | Swift 6.3, Swift language mode 6 |
+| Toolchain | Xcode 26.6 or later, Swift 6.3.3 or later, Swift language mode 6 |
 | Runtime | Network.framework QUIC with Apple Security and CryptoKit |
 
 The Swift compliance matrix passes in full. The `C99/` and `CPP/` trees are forward-looking plans, not working protocol ports.
