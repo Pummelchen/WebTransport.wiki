@@ -8,6 +8,8 @@
 | `Swift/Package.swift` | Extended package used by smoke tools and helper scripts. |
 | `Swift/Sources/WebTransport/` | High-level public API and DocC catalog. |
 | `Swift/Sources/WebTransportNetworkRuntime/` | Network.framework runtime, trust, endpoints, and session lifecycle. |
+| `Swift/Sources/WebTransportNetworkRuntime/WebTransportServerIdentity.swift` | Server TLS identity resolution, loopback refusal, and self-signed generation. |
+| `Swift/Sources/WebTransportNetworkRuntime/WebTransportServerPolicy.swift` | Admission policy, transport limits, and the connection rate limiter. |
 | `Swift/Sources/WebTransportHTTP3Core/` | HTTP/3, QPACK, WebTransport sessions, streams, datagrams, capsules, and flow control. |
 | `Swift/Sources/WebTransportQUICCore/` | QUIC codecs and state primitives. |
 | `Swift/Sources/WebTransportTLSCore/` | TLS 1.3 messages, key schedule, and QUIC handshake state. |
@@ -16,7 +18,8 @@
 | `Swift/Sources/WebTransportCLIConformance/` | Shared client/server scenario harness. |
 | `Swift/Sources/WebTransportClient/`, `WebTransportServer/` | Executable entry points. |
 | `Swift/Tests/` | Public API, runtime, protocol, crypto, UDP, process, and stress tests. |
-| `Swift/*.sh` | API compatibility, release, and interoperability workflows. |
+| `Swift/*.sh` | API compatibility, release, interoperability, manifest-sync, and soak workflows. |
+| `Swift/interop-docker/` | Containerized third-party peers used by `run-docker-interop.sh`. |
 | `.github/workflows/swift-ci.yml` | Build, DocC, API, release, test, and conformance CI. |
 | `C99/`, `CPP/` | Planned future ports; no working protocol implementation. |
 

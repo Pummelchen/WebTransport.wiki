@@ -17,7 +17,16 @@ swift package resolve
 swift build
 ```
 
-No separate lint or formatting command is configured. `swift build` is the repository's build and type-checking gate.
+Formatting is described by `.swift-format` at the repository root, matching the
+existing house style (four-space indentation, 160-column lines):
+
+```sh
+swift format lint --recursive --parallel Swift/Sources Swift/Tests
+```
+
+CI runs this as an advisory step rather than a gate. Making it blocking would
+require reformatting the whole tree in one commit, which would obscure history
+for no correctness gain; promote it once that reformat is done deliberately.
 
 Every target opts into Swift strict memory-safety checking. CI also treats warnings as errors and enforces complete concurrency checking plus explicit `Sendable` declarations. Reproduce that diagnostic build locally with:
 
@@ -58,6 +67,45 @@ Test targets and their primary scope:
 | `WebTransportCryptoAppleTests` | Initial-key derivation and packet protection. |
 | `WebTransportUDPAppleTests` | IPv4/IPv6 loopback and cancellation behavior. |
 
+## Fuzzing peer-facing parsers
+
+Every parser that consumes peer bytes is driven with a mechanically generated
+corpus, asserting only that it returns or throws and never traps. A trap in any
+of them is remotely reachable, because they all run before a session exists.
+
+```sh
+swift test --filter 'peerFacingParsers|huffmanDecoder'
+WEBTRANSPORT_FUZZ_ITERATIONS=20000 swift test --sanitize=address \
+  --filter 'peerFacingParsers|huffmanDecoder'
+```
+
+The generator is seeded and deterministic, so a CI failure replays exactly. The
+suite runs a small budget on every build; a CI job runs the large one under
+AddressSanitizer.
+
+## Sanitizers
+
+```sh
+swift test --sanitize=thread --skip CLIProcess --skip ReleaseArtifacts
+```
+
+The CLI process and release-artifact suites are excluded because they orchestrate
+subprocesses against wall-clock timeouts that the sanitizer's slowdown exceeds,
+which reports as a timeout rather than a race. The in-process runtime, protocol,
+and crypto tests are where shared mutable state actually lives.
+
+## Soak
+
+```sh
+./Swift/run-soak.sh 400
+```
+
+Drives sustained connection churn and judges session construction against
+destruction. Resident memory is reported for context only: a freed session's
+pages stay with the allocator, so RSS remains elevated long after the objects are
+gone and cannot by itself distinguish a leak from a warm heap. Growth during
+churn is expected while abandoned work holds sessions for its wait window.
+
 ## Command-line conformance
 
 ```sh
@@ -87,8 +135,16 @@ The compatibility script builds an external package that imports the public prod
 | Runtime or trust | Runtime/public API/process tests plus IPv4 and IPv6 packet loopback. |
 | HTTP/3, QPACK, or sessions | HTTP3Core tests and relevant conformance scenarios. |
 | QUIC, TLS, crypto, or UDP | Owning target tests plus an integration path. |
+| A parser reading peer bytes | The fuzz suite, plus a case covering the new shape. |
+| Concurrency or task lifetime | Thread Sanitizer, plus the soak when connection state is involved. |
+| Anything a peer negotiates | `./Swift/run-docker-interop.sh`, since our own client agrees with us by construction. |
 | Release tooling | Reproducible release build and CI review. |
 | Interoperability | The appropriate runner from [[Release and Interoperability|Release-and-Interoperability]]. |
+
+The interoperability row is not a formality. Every internal test exercises this
+implementation against itself, so a defect both sides share is invisible to all
+of them. Two HTTP/3 critical-stream violations survived 227 tests and 80
+conformance scenarios and were caught by the first run against a browser.
 
 Environment-sensitive checks must be reported precisely. Do not reuse old generated artifacts as evidence for a new code revision.
 

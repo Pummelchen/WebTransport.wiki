@@ -19,14 +19,21 @@ The published assets were downloaded after release and verified against `SHA256S
 `.github/workflows/swift-ci.yml` runs on pull requests, pushes to `main`, and manual dispatch using GitHub's `macos-26` runner. It:
 
 1. reports the Xcode and Swift toolchains;
-2. builds the root package;
-3. emits symbol graphs and converts the DocC catalog;
-4. builds a standalone public API consumer;
-5. produces and verifies reproducible release artifacts;
-6. runs the complete Swift test suite with artifact checks enabled;
-7. runs all 40 client and 40 server conformance scenarios.
+2. verifies the two package manifests agree on every shared target;
+3. lints formatting (advisory);
+4. builds the root package;
+5. emits symbol graphs and converts the DocC catalog;
+6. builds a standalone public API consumer;
+7. produces and verifies reproducible release artifacts;
+8. runs the complete Swift test suite with artifact checks enabled;
+9. runs all 40 client and 40 server conformance scenarios.
 
-The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step.
+Two further jobs run in parallel:
+
+- **Fuzz peer-facing parsers / ASan** — the peer-input corpus at a large budget under AddressSanitizer.
+- **Thread Sanitizer** — the in-process suite, excluding the subprocess suites whose wall-clock timeouts the sanitizer's slowdown exceeds.
+
+The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time.
 
 ## Build release artifacts
 
@@ -61,6 +68,46 @@ cd Swift
 ./run-pywebtransport-interop.sh
 ```
 
+## Containerized local matrix
+
+```sh
+./Swift/run-docker-interop.sh
+```
+
+Builds the third-party peers as Docker containers and runs the client against
+them, writing proofs to `.build/docker-interop/`. Unlike the runners above it
+needs no external host, so it works on any machine with Docker and in CI.
+
+| Implementation | Exchange |
+| --- | --- |
+| pywebtransport 0.1.2 / aioquic 1.3.0 | stream, datagram |
+| web-transport-quinn 0.11 | stream, datagram |
+| web-transport-quiche 0.4 | stream |
+
+`web-transport-quiche` is stream-only because the upstream crate's own echo
+example marks datagram support unimplemented.
+
+This is **not** a replacement for the VPS matrix. These peers run on loopback
+with self-signed certificates, so they prove protocol interop but not platform
+certificate validation or a real network path. Both should be green before a
+release claim.
+
+## Browser interop
+
+Browsers are the peer most likely to disagree with a strict implementation, and
+they exercise the server accept path that no self-test can. Chrome 148 has been
+verified end to end against the listener over both a stream and a datagram,
+using `serverCertificateHashes` with the development certificate.
+
+Two things are required and neither is the default:
+
+- `settingsValidation: .interoperable`. Browsers send `:protocol = webtransport`
+  rather than the draft-16 `webtransport-h3` token, and do not send
+  `SETTINGS_WT_ENABLE_WEBTRANSPORT`, so a strict listener rejects them twice over.
+- A certificate the browser will accept. For `serverCertificateHashes` that means
+  ECDSA P-256 with a validity window under 14 days, which the development
+  certificate satisfies.
+
 ## Remote VPS matrix
 
 ```sh
@@ -68,7 +115,30 @@ cd Swift
 ./run-vps-third-party-interop.sh
 ```
 
-The retained five-implementation VPS proof is dated 20 June 2026 and used Debian GNU/Linux 13 x86_64 endpoints:
+Rerun on 14 August 2026 against current code, using Debian GNU/Linux 13 x86_64
+endpoints and a Let's Encrypt certificate, with `WEBTRANSPORT_VPS_INTEROP_HOST`
+pointed at the publicly resolvable endpoint name:
+
+| Implementation | Exchange | 14 Aug 2026 |
+| --- | --- | --- |
+| pywebtransport / aioquic | stream | pass |
+| web-transport-quinn | stream | pass |
+| web-transport-quinn | datagram | pass |
+| web-transport-quiche | stream | pass |
+| hyperium/h3-webtransport | datagram | not deployed |
+| erlang-webtransport | stream, datagram | not deployed |
+
+Those four passes are the proofs the 1.2.0 release gate required. They are the
+only evidence in this repository produced with platform system trust against a
+CA-issued certificate over a routable network path; every other interop run is
+loopback with self-signed certificates and cannot exercise certificate
+validation at all.
+
+The peers must present a certificate valid for the name the client connects to,
+because the runner uses `--trust system`. A publicly resolvable name avoids
+needing any DNS configuration on the client machine.
+
+The earlier retained five-implementation proof is dated 20 June 2026 and used Debian GNU/Linux 13 x86_64 endpoints:
 
 | Implementation | Recorded version | Proof |
 | --- | --- | --- |

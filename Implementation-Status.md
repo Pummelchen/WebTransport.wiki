@@ -9,10 +9,10 @@ This status is an implementation claim, not a general certification. The project
 | Surface | Responsibility |
 | --- | --- |
 | `WebTransportClientConfiguration` | Authority, path, origin, subprotocols, trust, settings profile, optimistic capsules, and timeout. |
-| `WebTransportServerConfiguration` | Listener admission policy, supported subprotocols, settings profile, timeout, and local-only binding. |
+| `WebTransportServerConfiguration` | Listener admission policy, supported subprotocols, settings profile, timeout, local-only binding, TLS identity, connection admission limits, and QUIC transport limits. |
 | `WebTransportClient` | Establish outbound WebTransport sessions. |
 | `WebTransportServer` | Create configured listeners. |
-| `WebTransportListeningServer` | Report the bound endpoint, accept sessions, and shut down the listener. |
+| `WebTransportListeningServer` | Report the bound endpoint and certificate fingerprint/expiry, accept sessions, and shut down immediately or gracefully with GOAWAY and drain. |
 | `WebTransportSession` | Streams, datagrams, drain, close, endpoints, selected protocol, and TLS exporter material. |
 | `WebTransportBidirectionalStream` | Send and receive application data over a QUIC stream. |
 | `WebTransportLogger` and `WebTransportErrorSurface` | Opt-in sanitized events and redacted public error text. |
@@ -33,10 +33,12 @@ The high-level package intentionally exposes a smaller surface than the protocol
 
 ## Validation evidence
 
-- 211 Swift tests cover the public API, runtime, protocol layers, crypto, UDP, process behavior, stress, malformed input, and resource limits.
+- 245 Swift tests cover the public API, runtime, protocol layers, crypto, UDP, process behavior, stress, malformed input, resource limits, server identity, admission policy, graceful shutdown, and peer-input fuzzing.
 - Client and server command-line conformance suites each contain 40 positive and negative scenarios.
 - CI enforces the Swift 6.3.3 toolchain baseline, strict memory and concurrency diagnostics, builds the package and DocC, compiles a standalone API consumer, verifies reproducible release artifacts, runs the test suite, and runs both conformance suites.
 - Release 1.2.0 passed four required stream/datagram proofs across pywebtransport/aioquic, Quinn, and Quiche implementations.
+- A containerized matrix reproduces five of those proofs on any machine with Docker, and Chrome 148 has been verified end to end against the listener.
+- Peer-facing parsers are fuzzed under AddressSanitizer; the runtime is checked under Thread Sanitizer and a connection-churn soak.
 
 See [[Development and Testing|Development-and-Testing]] for commands and [[Release and Interoperability|Release-and-Interoperability]] for proof boundaries.
 

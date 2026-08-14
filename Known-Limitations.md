@@ -12,19 +12,24 @@ This page defines the current boundary of the reference implementation.
 
 - Real client and server sessions use packet transport. Frame transport exists only inside lower-level conformance scenarios.
 - The high-level API exposes bidirectional streams; core unidirectional stream behavior is not yet surfaced through `WebTransportSession`.
-- The server admission layer is protocol policy, not application authentication or authorization.
-- Local self-signed trust is development-only and restricted to loopback endpoints.
+- The server admission layer is protocol policy plus connection concurrency and rate limits. It is not application authentication or authorization.
+- Local self-signed trust is development-only and restricted to loopback endpoints. The generated server certificate is likewise refused on non-loopback binds.
+- A listener's TLS identity is fixed when the listener is created. Network.framework builds listener parameters once per listener rather than once per connection, so a renewed certificate cannot be swapped in on a live listener; rotation replaces the listener and leaves the port briefly unbound.
+- Serving browsers requires `settingsValidation: .interoperable`. The default is `.draft16Strict`, which rejects peers implementing earlier revisions — browsers among them.
 
 ## Repository scope
 
 - `C99/` and `CPP/` are plans and skeletons, not working implementations.
-- The root and nested Swift package manifests have intentionally different product sets and must be kept synchronized for shared modules.
-- No dedicated lint or formatting command is configured.
+- The root and nested Swift package manifests have intentionally different product sets and must be kept synchronized for shared modules. `Swift/check-manifest-sync.sh` enforces this in CI.
+- Formatting is described by `.swift-format` and linted in CI as an advisory step. Making it blocking requires reformatting the tree once, deliberately.
 
 ## Evidence boundaries
 
 - Release 1.2.0 passed the local four-proof interoperability gate on 11 August 2026.
-- The broader five-implementation VPS matrix is retained evidence from 20 June 2026 and should be rerun before a new current-compatibility claim.
+- The remote matrix was rerun on 14 August 2026 against current code and passed 4 of 7 proofs across 3 of 5 implementations: pywebtransport/aioquic (stream), web-transport-quinn (stream and datagram), and web-transport-quiche (stream). Those four are the same proofs the 1.2.0 release gate required, and unlike the containerized matrix they ran with platform system trust against a CA-issued certificate over a routable path.
+- The remaining three proofs are unproven on current code: hyperium/h3-webtransport (datagram) and erlang-webtransport (stream and datagram) are not currently deployed. Their last evidence is 20 June 2026, predating the CONNECT path changes.
+- The containerized matrix and browser verification cover protocol interop only: loopback, self-signed certificates.
+- Approximately 21,000 of the Swift source lines have been reviewed by pattern analysis rather than read line by line. Passing tests establish that the code does what its authors intended, not that their intent matches the specification.
 - Generated proofs and release artifacts under `.build/` are local evidence and are not source-controlled.
 
 ## Changes requiring deliberate review
