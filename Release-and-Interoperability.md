@@ -4,15 +4,37 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026.
+[WebTransport Swift 1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026. The code audit for this release was performed by Claude Opus 5.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `9cbbbdb5413b6b5b1538b078c56995f88cbceab35d40c8d09eda5a2aa11d5f39` |
-| `WebTransportServer` | macOS arm64 | `0c22aec9d9768757c112efb313c56087dd82393301e30e85bfad29ae450c8505` |
+| `WebTransportClient` | macOS arm64 | `f975de2cb9bb8b090f2b2ff8fa3cb1434401f515a2dd4b533cdaf21c6887b94a` |
+| `WebTransportServer` | macOS arm64 | `3dc8d2ca254715f726664c370f24d5ca976b565976110131a3277663c2418e92` |
 | `SHA256SUMS` | Checksum manifest | Included with the release |
 
-The published assets were downloaded after release and verified against `SHA256SUMS`.
+The published assets were downloaded after release, verified against `SHA256SUMS`,
+and run through both 40-scenario conformance suites.
+
+Both binaries are thin arm64 Mach-O and run natively on every Apple Silicon Mac,
+M1 and later. They are ad-hoc signed rather than Developer ID signed and are not
+notarized, so Gatekeeper quarantines them on first run; clear the attribute with
+`xattr -d com.apple.quarantine` after checking the sums. No Intel or universal
+binary is published.
+
+### Previous release
+
+[1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026, with artifact sums `9cbbbdb5…` and `0c22aec9…`.
+
+### What 1.3.0 changed
+
+Two fixes decided whether the implementation works with real peers at all: the
+HTTP/3 critical-stream violations that made every browser refuse the connection,
+and the inbound-stream delivery defects that made roughly one loopback session in
+twenty hang until it timed out. It also adds server TLS identity injection,
+graceful shutdown, admission limits and certificate expiry reporting, and refuses
+the development certificate on non-loopback binds — the one change that is not
+backwards compatible. Session establishment is still not fully reliable; see
+[[Known Limitations|Known-Limitations]].
 
 ## Continuous integration
 

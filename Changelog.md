@@ -1,5 +1,7 @@
 # Changelog
 
+- **[1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) — 15 August 2026**
+  Server TLS identity injection, graceful shutdown, admission limits and certificate expiry reporting. Fixes the critical-stream violations that blocked browsers and the inbound-stream delivery defects that hung session establishment. The development certificate is now refused on non-loopback binds, which is not backwards compatible. Code audit by Claude Opus 5.
 - **[1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) — 11 August 2026**
   - Raised the baseline to Xcode 26.6 and Swift 6.3.3.
   - Enabled strict memory-safety, complete concurrency, and explicit `Sendable` diagnostics.
