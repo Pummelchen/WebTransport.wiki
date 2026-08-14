@@ -55,9 +55,7 @@ Two further jobs run in parallel:
 - **Fuzz peer-facing parsers / ASan** — the peer-input corpus at a large budget under AddressSanitizer.
 - **Thread Sanitizer** — the in-process suite, excluding the subprocess suites whose wall-clock timeouts the sanitizer's slowdown exceeds.
 
-The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time.
-
-All three jobs are green on current `main`. Note that the build step compiles
+The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time, and the [1.3.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206) passed all three jobs. Note that the build step compiles
 with `-warnings-as-errors` while a plain local `swift build` does not, so a
 warning is invisible locally and fails the build here. Reproduce CI's build and
 test steps with those flags before pushing.
@@ -88,6 +86,11 @@ The runner launches independent endpoints and writes a consolidated report to `.
 
 Release 1.2.0 passed all four proofs on 11 August 2026.
 
+Release 1.3.0 was gated on the containerized matrix below instead, which covers
+the same three implementations and adds a datagram proof, and on the remote VPS
+matrix rerun of 14 August 2026. This runner was not rerun for 1.3.0, so do not
+cite it as 1.3.0 evidence.
+
 For the focused Python endpoint only:
 
 ```sh
@@ -110,6 +113,8 @@ needs no external host, so it works on any machine with Docker and in CI.
 | pywebtransport 0.1.2 / aioquic 1.3.0 | stream, datagram |
 | web-transport-quinn 0.11 | stream, datagram |
 | web-transport-quiche 0.4 | stream |
+
+Rerun for the 1.3.0 release commit: 5/5 proofs across the three implementations.
 
 `web-transport-quiche` is stream-only because the upstream crate's own echo
 example marks datagram support unimplemented.
