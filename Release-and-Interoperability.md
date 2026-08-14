@@ -35,6 +35,11 @@ Two further jobs run in parallel:
 
 The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time.
 
+All three jobs are green on current `main`. Note that the build step compiles
+with `-warnings-as-errors` while a plain local `swift build` does not, so a
+warning is invisible locally and fails the build here. Reproduce CI's build and
+test steps with those flags before pushing.
+
 ## Build release artifacts
 
 ```sh
