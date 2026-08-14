@@ -30,7 +30,7 @@ Two mechanical hazards, both encountered repeatedly:
 | File | Lines | Status |
 | --- | --- | --- |
 | `WebTransportSession.swift` | 1883 | Complete |
-| `QPACK.swift` | 876 | In progress |
+| `QPACK.swift` | 876 | Static and dynamic table, field-section decode, and Base resolution read. Encoder-stream instructions, string literals and integer decoding not yet read. |
 | `QUICCoreState.swift` | 818 | Not started |
 | `WebTransportTLSCore/` | 1708 | Not started |
 
@@ -65,6 +65,23 @@ indefinitely. Retention is now bounded and evicts oldest first.
 that sent the header and got it wrong was treated as one that had said nothing,
 leaving the ends disagreeing about which subprotocol was in force.
 
+**QPACK Required Insert Count is not wrapped.** RFC 9204 section 4.5.1.1 encodes
+it as `ReqInsertCount % (2 * MaxEntries) + 1`, decoded back using the peer's
+advertised table capacity. Both ends here use the raw value, so they agree with
+each other and would disagree with a conforming peer by at least one whenever a
+dynamic reference is present.
+
+Documented rather than fixed, and the reasoning matters. It is unreachable as
+shipped: this implementation never advertises
+`SETTINGS_QPACK_MAX_TABLE_CAPACITY`, so a conforming peer must not use the
+dynamic table toward it and always sends zero, and the encoding path used for
+real traffic passes no dynamic table. Chrome interoperates for that reason, not
+because the encoding agrees. A correct fix must thread the negotiated capacity
+through to derive MaxEntries, and cannot be validated against any real peer until
+a non-zero capacity is advertised — so shipping one would be an unverifiable
+rewrite of a wire encoding. It is a prerequisite for ever enabling the dynamic
+table, and that is where it will matter.
+
 ## Checked and dismissed
 
 - `removeFirst` in the connect-stream capsule loop: `bytesConsumed` is bounded by
@@ -78,6 +95,12 @@ leaving the ends disagreeing about which subprotocol was in force.
   `terminateAssociatedStreams` clears the list.
 - Flow-control credit not released by `popStreamPayload`: correct, because
   `MAX_DATA` is cumulative rather than concurrent.
+- QPACK Base resolution: correct in both directions —
+  `ReqInsertCount - DeltaBase - 1` with the sign bit set and
+  `ReqInsertCount + DeltaBase` without, each guarded against underflow and
+  overflow.
+- QPACK relative and post-Base dynamic references: correct per section 3.2.5,
+  with eviction detected against the live entry count rather than assumed.
 
 ## Observations, not defects
 
