@@ -43,6 +43,7 @@ Two mechanical hazards, both encountered repeatedly:
 | File | Lines | Status |
 | --- | --- | --- |
 | `WebTransportSession.swift` | 1883 | Complete |
+| `WebTransportInteroperableNetworkRuntime.swift` | 2100 | Connection setup, accept path and inbound stream delivery read. |
 | `QPACK.swift` | 876 | Static and dynamic table, field-section decode, and Base resolution read. Encoder-stream instructions, string literals and integer decoding not yet read. |
 | `QUICCoreState.swift` | 818 | Not started |
 | `WebTransportTLSCore/` | 1708 | Not started |
@@ -103,6 +104,53 @@ through to derive MaxEntries, and cannot be validated against any real peer unti
 a non-zero capacity is advertised — so shipping one would be an unverifiable
 rewrite of a wire encoding. It is a prerequisite for ever enabling the dynamic
 table, and that is where it will matter.
+
+**Inbound QUIC streams were dropped when they arrived before anything was
+listening.** Both roles attached the `inboundStreams` handler after the
+connection had been started — on the server, after the connection had been
+accepted, started, queued, dequeued and found ready. A peer opens its HTTP/3
+control stream the instant its own handshake completes, which lands squarely in
+that window, and Network.framework does not replay streams that arrive before a
+handler exists. The stream was gone: both ends then waited for each other until
+the operation timed out. The handler is now attached before `start()` and, on the
+server, carried along with the connection it belongs to.
+
+**A timed-out wait for a stream left its claim behind.** The queue raced each
+wait against a timer and abandoned the loser, so a caller that timed out stayed
+parked in the waiter list and the next stream to arrive was handed to it and
+dropped. `acceptBidirectionalStream` is public and polls with a timeout, so an
+application doing exactly what the API invites could lose a stream the peer had
+genuinely opened. Entering the wait also required a task hop, which is a
+suspension during which a stream could be queued and then never noticed. The
+timeout now resumes one identified waiter through the actor instead of racing it,
+so a waiter is resumed exactly once and the queue is re-checked in the same actor
+step that parks.
+
+Measured on loopback with the CLI client and server, 12 second timeouts:
+
+| Revision | Failed sessions |
+| --- | --- |
+| Before | 16 / 300 |
+| After | 3 / 500 |
+
+## Still failing, and not yet explained
+
+Roughly 0.6% of loopback sessions still fail, in two shapes. Both predate the
+fixes above — the "before" row includes them — so neither is a regression, and
+neither is fixed:
+
+- The peer's control stream is never delivered to the handler at all, even though
+  the handler was attached before the connection started and the later QPACK
+  streams on the same connection do arrive. Since arming cannot be observed from
+  outside `inboundStreams`, this could not be pinned down. Reordering does not
+  move it: attaching before `start()` and attaching immediately after it measured
+  3/500 and 2/500, which is the same number.
+- `unknown WebTransport stream marker: 0` — an HTTP/3 control stream reaching
+  WebTransport stream ingestion, which parses its type byte as a session marker.
+  Seen twice in 300 sessions before the fixes and once in 500 after.
+
+Both need a reproduction before a fix is attempted; guessing at a wire-level race
+is how the datagram fix above ended up on the wrong call site.
 
 ## Checked and dismissed
 
