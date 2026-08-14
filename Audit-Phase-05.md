@@ -24,6 +24,19 @@ Two mechanical hazards, both encountered repeatedly:
 - A killed test process leaves `/tmp/webtransport-loopback-tests.dirlock`
   behind. Every later run then waits out a 180 second timeout and six loopback
   tests fail. Remove it; the holder pid in the error message will be dead.
+- `swift build` locally does not use `-warnings-as-errors`; CI does. A warning is
+  therefore invisible locally and fatal on CI. Verify with the flags CI uses:
+
+  ```sh
+  swift build -Xswiftc -warnings-as-errors -Xswiftc -strict-concurrency=complete \
+    -Xswiftc -require-explicit-sendable
+  swift test  -Xswiftc -warnings-as-errors -Xswiftc -strict-concurrency=complete \
+    -Xswiftc -require-explicit-sendable
+  ```
+
+  This is not only a tidiness issue. CI was red for seven commits before anyone
+  looked, and the unused-variable warning that broke the build was the visible
+  end of a fix that had silently been applied to the wrong call site.
 
 ## Progress
 
@@ -59,6 +72,15 @@ tombstone holds the peer's own authority and path, a CONNECT field section may b
 16 KB, and session admission caps concurrent sessions only — and only when flow
 control is not negotiated. A peer could open and close sessions on one connection
 indefinitely. Retention is now bounded and evicts oldest first.
+
+**The datagram ceiling fix was applied to the wrong call site.** The first
+attempt matched the client construction twice, so the server's session manager
+never received the advertised ceiling and went on enforcing 1200 while the QUIC
+layer advertised 65535 — the very defect the change was meant to remove. The
+end-to-end check did not catch it because it exercised the send path, where the
+cap is deliberately 1200, so the observed behaviour was identical either way.
+Found only when a compiler warning about the now-unused local broke CI. Worth
+remembering when verifying a fix: exercise the side the defect was actually on.
 
 **Malformed subprotocol headers were downgraded, not rejected.** Both
 `wt-protocol` and `wt-available-protocols` were parsed with `try?`, so a peer
