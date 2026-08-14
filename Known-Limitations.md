@@ -17,6 +17,22 @@ This page defines the current boundary of the reference implementation.
 - A listener's TLS identity is fixed when the listener is created. Network.framework builds listener parameters once per listener rather than once per connection, so a renewed certificate cannot be swapped in on a live listener; rotation replaces the listener and leaves the port briefly unbound.
 - Serving browsers requires `settingsValidation: .interoperable`. The default is `.draft16Strict`, which rejects peers implementing earlier revisions — browsers among them.
 
+## Session establishment reliability
+
+Around 0.6% of loopback sessions fail to establish and end in a timeout rather
+than an error. Two causes are known and neither is fixed; see
+[[Audit Phase 05|Audit-Phase-05]] for the evidence:
+
+- the peer's HTTP/3 control stream is occasionally never delivered to the
+  handler, even though later streams on the same connection are;
+- a control stream occasionally reaches WebTransport stream ingestion and is
+  rejected as `unknown WebTransport stream marker: 0`.
+
+Both predate the inbound-delivery fixes, which reduced the overall rate from
+roughly 5% to 0.6%. Applications that must establish a session reliably should
+treat a connect timeout as retryable until these are resolved. This is the main
+open item against calling establishment production-ready.
+
 ## Repository scope
 
 - `C99/` and `CPP/` are plans and skeletons, not working implementations.
