@@ -19,19 +19,19 @@ This page defines the current boundary of the reference implementation.
 
 ## Session establishment reliability
 
-Around 0.6% of loopback sessions fail to establish and end in a timeout rather
-than an error. Two causes are known and neither is fixed; see
-[[Audit Phase 05|Audit-Phase-05]] for the evidence:
+About 0.07% of loopback sessions — 1 in 1400 measured — still fail to establish
+and end in a timeout rather than an error.
 
-- the peer's HTTP/3 control stream is occasionally never delivered to the
-  handler, even though later streams on the same connection are;
-- a control stream occasionally reaches WebTransport stream ingestion and is
-  rejected as `unknown WebTransport stream marker: 0`.
+The causes found so far are fixed on `main` and are not in 1.3.0. Inbound streams
+arriving before a handler was attached were discarded, and an inbound stream that
+Network.framework delivered twice was processed twice. Together those took the
+measured rate from roughly 5% to 0.07%, and the
+`unknown WebTransport stream marker: 0` failure has not been seen since. See
+[[Audit Phase 05|Audit-Phase-05]] for the measurements.
 
-Both predate the inbound-delivery fixes, which reduced the overall rate from
-roughly 5% to 0.6%. Applications that must establish a session reliably should
-treat a connect timeout as retryable until these are resolved. This is the main
-open item against calling establishment production-ready.
+One residual case remains and has not been reproduced under instrumentation,
+because enabling the debug log suppresses it. Applications that must establish a
+session reliably should still treat a connect timeout as retryable.
 
 ## Repository scope
 
