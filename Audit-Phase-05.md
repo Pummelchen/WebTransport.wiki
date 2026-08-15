@@ -44,9 +44,34 @@ Two mechanical hazards, both encountered repeatedly:
 | --- | --- | --- |
 | `WebTransportSession.swift` | 1883 | Complete |
 | `WebTransportInteroperableNetworkRuntime.swift` | 2100 | Connection setup, accept path and inbound stream delivery read. |
-| `QPACK.swift` | 876 | Static and dynamic table, field-section decode, and Base resolution read. Encoder-stream instructions, string literals and integer decoding not yet read. |
-| `QUICCoreState.swift` | 818 | Not started |
-| `WebTransportTLSCore/` | 1708 | Not started |
+| `QPACK.swift` | 898 | Complete |
+| `QUICCoreState.swift` | 818 | Complete |
+| `WebTransportTLSCore/` | 1708 | Risk-focused pass, not line by line — see below. |
+
+`QPACK.swift` is finished. Prefixed-integer decoding bounds its shift before
+applying it and checks for overflow before accumulating; string literals bound
+their length against the buffer before allocating; every encoder- and
+decoder-stream instruction matches the bit patterns in RFC 9204 sections 4.3 and
+4.4, and the decode dispatch tests those patterns in the right order. Two
+candidates were checked and dismissed: a peer cannot drive the dynamic table
+beyond the capacity it was given, because `setCapacity` enforces the negotiated
+maximum, and a declared string length cannot force a large allocation, because
+the cursor bounds the read against what remains. The Required Insert Count gap
+recorded earlier is still the only known conformance defect in this file.
+
+The TLS core was covered by risk rather than by line, and the distinction is worth
+stating plainly. Certificate verification was read in full, since an error there
+would be a trust bypass: the signed content matches RFC 8446 section 4.4.3, the
+accepted algorithms are restricted to two, and the verifier reports failure rather
+than throwing — which is safe only because nothing calls it. The peer-facing
+parsers were read for bounds handling and reject empty ALPN identifiers, trailing
+bytes and invalid UTF-8. The remainder of the 1708 lines was scanned for unsafe
+constructs and has none: no force unwraps, no `try!`, no `fatalError`.
+
+Both `WebTransportQUICCore` and `WebTransportTLSCore` are public products that
+this repository's own client and server never use, because Network.framework
+provides QUIC and TLS. Defects there are reachable by embedders, which is the
+basis on which the one below was fixed rather than dismissed.
 
 ## Confirmed and fixed
 
@@ -249,6 +274,21 @@ datagram fix above ended up on the wrong call site. What is now known is where t
 look: the failure is load-induced and disappears when any work is added to the
 delivery path, which is the signature of a scheduling race rather than anything
 on the wire.
+
+**The acknowledgement tracker remembered every packet number forever.**
+`QUICAckTracker` inserted each received packet number into a set and never removed
+any, so the set grew for the life of the connection and `makeAckFrame` sorted the
+whole of it on every call. The cost of acknowledging therefore rose with the age
+of the connection rather than with what was being acknowledged. Tracking is now
+bounded to a window, and the window doubles as the replay boundary: a number below
+it is refused rather than forgotten, so evicting cannot let an old packet be
+accepted twice.
+
+The first attempt trimmed as soon as the set was one over the window, which
+rebuilds it on every packet — the same cost profile the window exists to remove,
+and it showed up immediately as a test that took seven seconds instead of twenty
+milliseconds. Trimming is now deferred until the set is well past the window, so
+it amortizes.
 
 ## Checked and dismissed
 
