@@ -1,5 +1,7 @@
 # Changelog
 
+- **[1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) — 15 August 2026**
+  Fixes an inbound QUIC stream delivered twice by the transport being processed twice, the main remaining cause of sessions failing to establish. Paired runs against the 1.3.0 binaries: 14 / 2100 failures before, 1 / 1400 after.
 - **[1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) — 15 August 2026**
   Server TLS identity injection, graceful shutdown, admission limits and certificate expiry reporting. Fixes the critical-stream violations that blocked browsers and the inbound-stream delivery defects that hung session establishment. The development certificate is now refused on non-loopback binds, which is not backwards compatible. Code audit by Claude Opus 5.
 
