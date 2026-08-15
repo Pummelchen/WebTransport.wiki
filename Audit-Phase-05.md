@@ -160,6 +160,11 @@ one. Measured after, on paired interleaved runs against the released binaries:
 The directly paired subset, where both arms ran alternately under identical
 conditions, is 10 / 1400 against 1 / 1400.
 
+The containerized matrix passes 5/5 across pywebtransport/aioquic, Quinn and
+Quiche with the change in place. Deduplication cannot alter anything on the wire —
+it declines to process a stream identifier already seen — but the accept path is
+peer-facing, so the gate was run rather than reasoned about.
+
 Two diagnostics established the shape before the cause was found, and both are
 worth keeping in mind for similar work. Reordering the server's stream opening so
 the QPACK streams went first took loopback failures from 4 / 400 to 0 / 400 —
