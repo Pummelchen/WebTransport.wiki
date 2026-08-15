@@ -150,15 +150,15 @@ hangs.
 
 The evidence was a straight correlation before anything was changed: across 300
 instrumented sessions, 299 succeeded with no repeat and the single failure had
-one. Measured after, on paired interleaved runs against the released binaries:
+one.
 
-| Revision | Failed sessions |
-| --- | --- |
-| 1.3.0 | 14 / 2100 (0.67%) |
-| With deduplication | 1 / 1400 (0.07%) |
+The rate figures originally recorded here — 14 / 2100 before against 1 / 1400
+after, all taken on the development machine — **did not reproduce and have been
+withdrawn**. See "Measured again on hardware that was not busy" below for what
+replaced them. They are named rather than deleted because they were quoted in a
+release and someone will come looking for where they went.
 
-The directly paired subset, where both arms ran alternately under identical
-conditions, is 10 / 1400 against 1 / 1400.
+### Measured again on hardware that was not busy
 
 **The rate improvement did not survive controlled hardware, and the fix should
 not be described as one.** Every measurement above was taken on the development
@@ -232,14 +232,16 @@ not in the code.
 
 ## Still failing, and not yet explained
 
-About 0.07% of loopback sessions — 1 in 1400 measured — still fail to establish
-and end in a timeout. The duplicate-delivery cause above accounted for the great
-majority of what was previously open, including the `marker: 0` shape, which has
-not been seen since. What remains is a single residual case that has not been
-reproduced under instrumentation, because enabling the debug log suppresses it.
+Sessions still fail to establish and end in a timeout when the host is under
+load — roughly 1% with every core saturated, and none observed at all on an idle
+machine. Neither of the two fixes above changes that, and the duplicate-delivery
+fix did not account for it as previously claimed here.
 
 It is not yet worth guessing at. Guessing at a wire-level race is how the
-datagram fix above ended up on the wrong call site.
+datagram fix above ended up on the wrong call site. What is now known is where to
+look: the failure is load-induced and disappears when any work is added to the
+delivery path, which is the signature of a scheduling race rather than anything
+on the wire.
 
 ## Checked and dismissed
 
