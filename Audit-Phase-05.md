@@ -126,12 +126,14 @@ timeout now resumes one identified waiter through the actor instead of racing it
 so a waiter is resumed exactly once and the queue is re-checked in the same actor
 step that parks.
 
-Measured on loopback with the CLI client and server, 12 second timeouts:
+Both losses were confirmed mechanically rather than statistically: logging every
+delivery showed the peer's later streams arriving while the first never did, and
+a timed-out wait was shown to keep its claim by a deterministic test.
 
-| Revision | Failed sessions |
-| --- | --- |
-| Before | 16 / 300 |
-| After | 3 / 500 |
+Rate figures were also recorded here — 16 / 300 before against 3 / 500 after —
+and have since been **withdrawn**. Like every other rate on this page taken before
+the mini runs, they came from the development machine and do not reproduce on a
+host that is not busy. See "Measured again on hardware that was not busy".
 
 **An inbound stream was sometimes delivered twice.** A QUIC stream identifier is
 unique for the life of a connection and never reused, so the same identifier
