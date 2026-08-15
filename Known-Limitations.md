@@ -40,9 +40,23 @@ figures on this page attributing a rate improvement to them were measured on a
 loaded development machine and did not reproduce. See
 [[Audit Phase 05|Audit-Phase-05]].
 
-The underlying race has not been isolated: enabling the debug log suppresses it
-entirely. Applications that must establish a session reliably should treat a
-connect timeout as retryable whenever the host may be under load.
+**The cause is below this package.** Network.framework can drop an inbound QUIC
+stream on a saturated host. When the stream it drops is the peer's HTTP/3 control
+stream, neither end can proceed and both wait until they time out. This
+reproduces with a standalone `NetworkListener<QUIC>` and `NetworkConnection<QUIC>`
+— no HTTP/3, no WebTransport — losing one of three peer-opened streams in 13 of
+1600 connections on saturated receivers, which is the rate seen here.
+
+Nothing in this package can recover such a connection, because the stream is never
+resent. That is also why a longer deadline is wasted: measured under identical
+load, 6 second and 60 second timeouts failed at the same rate. The runtime reports
+`WebTransportNetworkRuntimeError.peerControlStreamNotDelivered` rather than a bare
+timeout, so the condition is recognisable in a log. **Treat it as a signal to open
+a new connection**, not to wait longer.
+
+Note when investigating anything in this area: enabling the debug log suppresses
+the failure entirely, so it cannot be observed with instrumentation on the
+delivery path. See [[Audit Phase 05|Audit-Phase-05]] for how it was caught.
 
 ## Repository scope
 
