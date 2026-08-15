@@ -143,7 +143,7 @@ The compatibility script builds an external package that imports the public prod
 
 The interoperability row is not a formality. Every internal test exercises this
 implementation against itself, so a defect both sides share is invisible to all
-of them. Two HTTP/3 critical-stream violations survived 227 tests and 80
+of them. Two HTTP/3 critical-stream violations survived the entire suite and 80
 conformance scenarios and were caught by the first run against a browser.
 
 Environment-sensitive checks must be reported precisely. Do not reuse old generated artifacts as evidence for a new code revision.

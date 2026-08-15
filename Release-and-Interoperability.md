@@ -100,10 +100,10 @@ The runner launches independent endpoints and writes a consolidated report to `.
 
 Release 1.2.0 passed all four proofs on 11 August 2026.
 
-Release 1.3.0 was gated on the containerized matrix below instead, which covers
-the same three implementations and adds a datagram proof, and on the remote VPS
-matrix rerun of 14 August 2026. This runner was not rerun for 1.3.0, so do not
-cite it as 1.3.0 evidence.
+Releases 1.3.0 and 1.3.1 were gated on the containerized matrix below instead,
+which covers the same three implementations and adds a datagram proof, and on the
+remote VPS matrix rerun of 14 August 2026. This runner was not rerun for either,
+so do not cite it as 1.3.x evidence.
 
 For the focused Python endpoint only:
 

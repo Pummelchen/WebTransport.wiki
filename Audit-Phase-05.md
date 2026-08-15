@@ -141,14 +141,19 @@ arriving twice is a repeat of a stream already handed out. Network.framework doe
 this occasionally: the peer's CONNECT request stream is delivered, read, used to
 establish the session, and then delivered again afterwards.
 
-The repeat accounted for both failure shapes left open by 1.3.0, which is why
-they never resolved into one cause. Handed to the WebTransport stream path it was
-parsed as a new stream and rejected as `unknown WebTransport stream marker: 0` —
-the marker being the HTTP/3 control stream type read back off a stream the peer
-never framed that way. Handed instead to a reader waiting for real work, it
-blocked on a stream with nothing left to give, and the session sat there until it
-timed out. That is why deduplicating also removed failures that looked like plain
+The repeat was believed to account for both failure shapes left open by 1.3.0.
+Handed to the WebTransport stream path it was parsed as a new stream and rejected
+as `unknown WebTransport stream marker: 0` — the marker being the HTTP/3 control
+stream type read back off a stream the peer never framed that way. Handed instead
+to a reader waiting for real work, it would block on a stream with nothing left to
+give until the session timed out, which looked like a neat explanation for the
 hangs.
+
+Only the first of those survived measurement. The `marker: 0` shape has not
+occurred once with the guard active; the hangs occur at the same rate with and
+without it, and turned out to be load-induced. The second half of that reasoning
+was a plausible story fitted to a defect that was genuinely there, which is a
+tempting mistake to repeat.
 
 The evidence was a straight correlation before anything was changed: across 300
 instrumented sessions, 299 succeeded with no repeat and the single failure had
