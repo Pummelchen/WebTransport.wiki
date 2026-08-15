@@ -133,24 +133,61 @@ Measured on loopback with the CLI client and server, 12 second timeouts:
 | Before | 16 / 300 |
 | After | 3 / 500 |
 
+**An inbound stream was sometimes delivered twice.** A QUIC stream identifier is
+unique for the life of a connection and never reused, so the same identifier
+arriving twice is a repeat of a stream already handed out. Network.framework does
+this occasionally: the peer's CONNECT request stream is delivered, read, used to
+establish the session, and then delivered again afterwards.
+
+The repeat accounted for both failure shapes left open by 1.3.0, which is why
+they never resolved into one cause. Handed to the WebTransport stream path it was
+parsed as a new stream and rejected as `unknown WebTransport stream marker: 0` —
+the marker being the HTTP/3 control stream type read back off a stream the peer
+never framed that way. Handed instead to a reader waiting for real work, it
+blocked on a stream with nothing left to give, and the session sat there until it
+timed out. That is why deduplicating also removed failures that looked like plain
+hangs.
+
+The evidence was a straight correlation before anything was changed: across 300
+instrumented sessions, 299 succeeded with no repeat and the single failure had
+one. Measured after, on paired interleaved runs against the released binaries:
+
+| Revision | Failed sessions |
+| --- | --- |
+| 1.3.0 | 14 / 2100 (0.67%) |
+| With deduplication | 1 / 1400 (0.07%) |
+
+The directly paired subset, where both arms ran alternately under identical
+conditions, is 10 / 1400 against 1 / 1400.
+
+Two diagnostics established the shape before the cause was found, and both are
+worth keeping in mind for similar work. Reordering the server's stream opening so
+the QPACK streams went first took loopback failures from 4 / 400 to 0 / 400 —
+proving the loss was positional rather than about the control stream, because
+whichever stream went first was the one lost. And enabling the debug log made
+failures vanish entirely (0 / 400), so every measurement of this defect had to be
+taken with logging off.
+
+**Tried and not kept: waiting for `ready` before the server sends.** The server
+proceeds from `setup` rather than waiting for the connection to report `ready`,
+so it opens its control stream and writes SETTINGS while the handshake is still
+finishing. That looked like a sufficient explanation for the lost streams. A
+three-way paired run — baseline, deduplication alone, deduplication plus the
+wait — showed the wait adding nothing over deduplication alone, so it was
+dropped. It is recorded here because the reasoning still looks right and someone
+will think of it again; the measurement, not the reasoning, is the reason it is
+not in the code.
+
 ## Still failing, and not yet explained
 
-Roughly 0.6% of loopback sessions still fail, in two shapes. Both predate the
-fixes above — the "before" row includes them — so neither is a regression, and
-neither is fixed:
+About 0.07% of loopback sessions — 1 in 1400 measured — still fail to establish
+and end in a timeout. The duplicate-delivery cause above accounted for the great
+majority of what was previously open, including the `marker: 0` shape, which has
+not been seen since. What remains is a single residual case that has not been
+reproduced under instrumentation, because enabling the debug log suppresses it.
 
-- The peer's control stream is never delivered to the handler at all, even though
-  the handler was attached before the connection started and the later QPACK
-  streams on the same connection do arrive. Since arming cannot be observed from
-  outside `inboundStreams`, this could not be pinned down. Reordering does not
-  move it: attaching before `start()` and attaching immediately after it measured
-  3/500 and 2/500, which is the same number.
-- `unknown WebTransport stream marker: 0` — an HTTP/3 control stream reaching
-  WebTransport stream ingestion, which parses its type byte as a session marker.
-  Seen twice in 300 sessions before the fixes and once in 500 after.
-
-Both need a reproduction before a fix is attempted; guessing at a wire-level race
-is how the datagram fix above ended up on the wrong call site.
+It is not yet worth guessing at. Guessing at a wire-level race is how the
+datagram fix above ended up on the wrong call site.
 
 ## Checked and dismissed
 
