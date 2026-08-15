@@ -264,6 +264,62 @@ not in the code.
 
 ## Still failing, and not yet explained
 
+### Located: the peer's control stream is sent and never delivered
+
+Both hung processes were captured under load and inspected from outside, and the
+two task dumps together say what is happening.
+
+The client is parked in `InteroperableQUICStreamQueue.next` beneath
+`readPeerControlStream`, with its `inboundStreams` iterator armed and suspended in
+`AsyncThrowingStream.Iterator.next`. The server is parked in `next` beneath
+`acceptSession` closure #5 — which is the wait for the client's CONNECT request,
+meaning it is already **past** opening its own control stream and writing SETTINGS
+to it.
+
+So the server sent its control stream, the client's handler was armed and waiting
+for exactly that, and the stream was never delivered. Neither process is doing
+anything: two threads, both idle, nothing scheduled. This is a lost delivery, not
+slowness, which is also why raising the timeout does not help — see below.
+
+It is the same positional first-stream loss recorded above. Attaching the handler
+before `start()` in 1.3.0 reduced it and did not remove it.
+
+**A longer deadline does not help.** Under identical load, 6 second and 60 second
+timeouts failed at the same rate (3 / 500 against 8 / 500). A session that has not
+completed in sixty seconds, when a healthy one completes in a tenth of a second,
+is stuck rather than starved. That rules out the reading that these are merely
+slow sessions on a busy machine.
+
+**Still open: whether the loss is Network.framework's or provoked by this code.**
+A standalone harness has not reproduced it, but the attempts so far were run on
+idle machines, before load was known to be the trigger, so that result does not
+settle anything. Rerunning it on a saturated receiver is the experiment that
+would.
+
+### How to observe it, since this took a long time to find
+
+Two things made it visible after it had resisted every other approach:
+
+- **Sample from outside, after the hang.** Anything that adds work to the
+  delivery path hides the failure — enabling the debug log takes it from about 1%
+  to zero. An external `sample` or `swift-inspect` runs in another process after
+  the session is already stuck, so it perturbs nothing.
+- **Re-sign the binaries with `com.apple.security.get-task-allow`.** Without it
+  `swift-inspect` cannot attach at all: `task_for_pid` fails with
+  `(os/kern) failure 0x5`. The release binaries are ad-hoc signed and are not
+  debuggable as shipped.
+
+  ```sh
+  codesign -f -s - --entitlements debuggable.entitlements WebTransportServer
+  swift-inspect dump-concurrency <pid>
+  ```
+
+A thread sample alone is not enough and will mislead: a suspended Swift task has
+no OS thread stack, so the process looks idle and empty. `dump-concurrency` is
+what shows which `await` each task is sitting on.
+
+### Remaining behaviour
+
 Sessions still fail to establish and end in a timeout when the host is under
 load — roughly 1% with every core saturated, and none observed at all on an idle
 machine. Neither of the two fixes above changes that, and the duplicate-delivery
