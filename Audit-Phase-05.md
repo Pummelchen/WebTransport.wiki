@@ -290,11 +290,28 @@ completed in sixty seconds, when a healthy one completes in a tenth of a second,
 is stuck rather than starved. That rules out the reading that these are merely
 slow sessions on a busy machine.
 
-**Still open: whether the loss is Network.framework's or provoked by this code.**
-A standalone harness has not reproduced it, but the attempts so far were run on
-idle machines, before load was known to be the trigger, so that result does not
-settle anything. Rerunning it on a saturated receiver is the experiment that
-would.
+**Settled: the loss is below this library.** A standalone harness — a
+`NetworkListener<QUIC>` and a `NetworkConnection<QUIC>`, no HTTP/3 and no
+WebTransport, handler attached before `start()`, server opening three
+unidirectional streams — loses one of them on a saturated receiver:
+
+| Host | Connections | Lost an inbound stream |
+| --- | --- | --- |
+| four saturated Mac minis | 1600 | 13 (0.81%) |
+
+That is the same rate this implementation sees, and the earlier "does not
+reproduce standalone" result was simply wrong: those runs were on idle machines,
+taken before load was known to be the trigger. Two later corrections to the
+harness mattered as well — its readiness bound was five seconds, which a saturated
+host cannot meet and which discarded two thirds of the sample, and its collector
+task held every connection alive because `inboundStreams` never returns, so each
+iteration leaked a live connection and starved the ones after it.
+
+Nothing is recoverable on an affected connection: the stream is not resent, which
+is why a ten-fold longer deadline changes nothing. The runtime now reports
+`peerControlStreamNotDelivered` instead of a bare timeout, so the condition names
+itself and says the connection should be replaced rather than waited on. That is
+a diagnosis, not a cure — the loss itself belongs to the transport.
 
 ### How to observe it, since this took a long time to find
 
