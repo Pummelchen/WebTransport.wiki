@@ -21,7 +21,7 @@
 ### Project
 
 - [Source](https://github.com/Pummelchen/WebTransport)
-- [Release 1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0)
+- [Release 1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1)
 - [[Changelog]]
 - [Report a vulnerability](https://github.com/Pummelchen/WebTransport/security/advisories/new)
 - [Audit Phase 05](Audit-Phase-05)

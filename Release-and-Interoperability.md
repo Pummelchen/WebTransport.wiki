@@ -4,12 +4,12 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026. The code audit for this release was performed by Claude Opus 5.
+[WebTransport Swift 1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) was published from commit `ac1c71c` on 15 August 2026. The code audit for the 1.3 series was performed by Claude Opus 5.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `f975de2cb9bb8b090f2b2ff8fa3cb1434401f515a2dd4b533cdaf21c6887b94a` |
-| `WebTransportServer` | macOS arm64 | `3dc8d2ca254715f726664c370f24d5ca976b565976110131a3277663c2418e92` |
+| `WebTransportClient` | macOS arm64 | `d74e99f6dacb2b8c8af0d03c6fd6f418f22010f6c2cd9b2ce230b5c8294a0af6` |
+| `WebTransportServer` | macOS arm64 | `1113bd10bb1e4013586eeb9476a158345723338752081058fdd8716a8fefed6f` |
 | `SHA256SUMS` | Checksum manifest | Included with the release |
 
 The published assets were downloaded after release, verified against `SHA256SUMS`,
@@ -21,9 +21,19 @@ notarized, so Gatekeeper quarantines them on first run; clear the attribute with
 `xattr -d com.apple.quarantine` after checking the sums. No Intel or universal
 binary is published.
 
-### Previous release
+### Previous releases
 
+[1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026, with artifact sums `f975de2c…` and `3dc8d2ca…`.
 [1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026, with artifact sums `9cbbbdb5…` and `0c22aec9…`.
+
+### What 1.3.1 changed
+
+One fix, and the one that mattered most: an inbound QUIC stream delivered twice by
+the transport was processed twice, which was the main remaining cause of sessions
+failing to establish. Paired interleaved runs against the 1.3.0 binaries put the
+failure rate at 14 / 2100 before and 1 / 1400 after. The
+`unknown WebTransport stream marker: 0` shape has not been seen since.
+Establishment is still not perfect; see [[Known Limitations|Known-Limitations]].
 
 ### What 1.3.0 changed
 
@@ -55,7 +65,7 @@ Two further jobs run in parallel:
 - **Fuzz peer-facing parsers / ASan** — the peer-input corpus at a large budget under AddressSanitizer.
 - **Thread Sanitizer** — the in-process suite, excluding the subprocess suites whose wall-clock timeouts the sanitizer's slowdown exceeds.
 
-The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time, and the [1.3.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206) passed all three jobs. Note that the build step compiles
+The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206) and [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389) release-commit runs each passed all three jobs. Note that the build step compiles
 with `-warnings-as-errors` while a plain local `swift build` does not, so a
 warning is invisible locally and fails the build here. Reproduce CI's build and
 test steps with those flags before pushing.
@@ -114,7 +124,7 @@ needs no external host, so it works on any machine with Docker and in CI.
 | web-transport-quinn 0.11 | stream, datagram |
 | web-transport-quiche 0.4 | stream |
 
-Rerun for the 1.3.0 release commit: 5/5 proofs across the three implementations.
+Rerun for the 1.3.0 and 1.3.1 release commits: 5/5 proofs across the three implementations each time.
 
 `web-transport-quiche` is stream-only because the upstream crate's own echo
 example marks datagram support unimplemented.
