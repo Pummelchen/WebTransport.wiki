@@ -28,12 +28,16 @@ binary is published.
 
 ### What 1.3.1 changed
 
-One fix, and the one that mattered most: an inbound QUIC stream delivered twice by
-the transport was processed twice, which was the main remaining cause of sessions
-failing to establish. Paired interleaved runs against the 1.3.0 binaries put the
-failure rate at 14 / 2100 before and 1 / 1400 after. The
-`unknown WebTransport stream marker: 0` shape has not been seen since.
-Establishment is still not perfect; see [[Known Limitations|Known-Limitations]].
+One fix: an inbound QUIC stream delivered twice by the transport was processed
+twice. A QUIC connection never reuses a stream identifier, so acting on a repeat
+is always wrong, and the `unknown WebTransport stream marker: 0` failure it caused
+has not been seen since.
+
+It is a correctness fix rather than a reliability improvement, and the release
+notes originally overstated it. Measured afterwards on four idle Mac minis, 1.3.0
+and 1.3.1 each completed 4000 loopback sessions without a failure, and under
+saturating load both failed at roughly 1% with no difference between them. See
+[[Known Limitations|Known-Limitations]].
 
 ### What 1.3.0 changed
 

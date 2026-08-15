@@ -160,23 +160,43 @@ one. Measured after, on paired interleaved runs against the released binaries:
 The directly paired subset, where both arms ran alternately under identical
 conditions, is 10 / 1400 against 1 / 1400.
 
-**The improvement is not a measurement artifact, and this was worth checking.**
-Debug logging suppresses this failure entirely, so anything that adds work on the
-delivery path can appear to fix it — and deduplication adds a set lookup and
-insert per delivery. A third build was therefore measured alongside the other
-two: identical bookkeeping, but the duplicate is *not* skipped. If the gain came
-from the added work rather than the guard, that build would perform like the
-fixed one. It does not:
+**The rate improvement did not survive controlled hardware, and the fix should
+not be described as one.** Every measurement above was taken on the development
+machine, which runs a game, a virtual machine and a driver process continuously.
+Paired interleaving cancels load *within* a run, so those comparisons were
+internally valid, but nothing cancelled whatever made that host's failure mix
+unrepresentative.
 
-| Build | Failed sessions |
-| --- | --- |
-| 1.3.0 | 15 / 2200 (0.68%) |
-| deduplication (shipped) | 3 / 2200 (0.14%) |
-| bookkeeping only, no skip | 4 / 800 (0.50%) |
+Repeating the comparison on four otherwise unused Mac minis, using the published
+release binaries:
 
-The control tracks the unfixed build, not the fixed one. The `marker: 0` shape
-also appears in the control and in 1.3.0 but has never appeared with the guard
-active, which is the mechanism the guard directly prevents.
+| Host state | 1.3.0 | 1.3.1 |
+| --- | --- | --- |
+| Idle (load ~1.5 on 8 cores) | 0 / 4000 | 0 / 4000 |
+| Every core saturated (load ~30) | 21 / 2400 | 28 / 2400 |
+
+Neither release fails at all on an idle machine, and under load they are
+indistinguishable. The reported drop from 15 / 2200 to 3 / 2200 does not
+reproduce.
+
+What does survive is narrower and mechanical: `marker: 0` occurred three times in
+2100 unfixed sessions and once in an 800-session timing control, and has never
+occurred with the guard active in roughly 6600 sessions. Acting on a stream
+identifier the connection has already delivered is wrong regardless of how often
+it bites, so the guard stays — as a correctness fix, not a reliability one.
+
+The timing control is still worth recording, because the reasoning behind it was
+right even though its conclusion was drawn on the wrong hardware: deduplication
+adds work to the same delivery path that debug logging perturbs, so a build doing
+identical bookkeeping without skipping the duplicate was measured alongside. On
+the development machine it tracked the unfixed build (4 / 800 against 15 / 2200
+and 3 / 2200). On controlled hardware there is no effect to attribute either way.
+
+**Load is the variable that actually moves this.** Same minis, same binaries, CPU
+hogs as the only change: zero failures idle, roughly 1% saturated. On the
+development machine the same code measured 0.14%, 1.1% and 1.9% as its load
+average rose through 14 and 18. Any future measurement of this failure has to
+state the load it was taken under, or it means nothing.
 
 **The duplicate does not reproduce outside this library.** A standalone
 Network.framework harness — a `NetworkListener<QUIC>` and `NetworkConnection<QUIC>`

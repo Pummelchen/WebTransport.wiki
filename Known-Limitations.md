@@ -19,19 +19,30 @@ This page defines the current boundary of the reference implementation.
 
 ## Session establishment reliability
 
-About 0.07% of loopback sessions — 1 in 1400 measured — still fail to establish
-and end in a timeout rather than an error.
+Session establishment is reliable on a machine that is not saturated, and
+degrades under heavy CPU contention.
 
-The causes found so far are fixed on `main` and are not in 1.3.0. Inbound streams
-arriving before a handler was attached were discarded, and an inbound stream that
-Network.framework delivered twice was processed twice. Together those took the
-measured rate from roughly 5% to 0.07%, and the
-`unknown WebTransport stream marker: 0` failure has not been seen since. See
-[[Audit Phase 05|Audit-Phase-05]] for the measurements.
+| Host state | 1.3.0 | 1.3.1 |
+| --- | --- | --- |
+| Idle (load ~1.5 on 8 cores) | 0 / 4000 | 0 / 4000 |
+| Every core saturated (load ~30) | 21 / 2400 (0.88%) | 28 / 2400 (1.17%) |
 
-One residual case remains and has not been reproduced under instrumentation,
-because enabling the debug log suppresses it. Applications that must establish a
-session reliably should still treat a connect timeout as retryable.
+Measured on four otherwise unused Mac minis, paired and interleaved, using the
+published release binaries. The two releases are indistinguishable under load; the
+difference shown is noise.
+
+Two real defects were found and fixed along the way — inbound streams discarded
+when they arrived before a handler was attached, and a stream delivered twice
+being processed twice — and the
+`unknown WebTransport stream marker: 0` failure has not been observed since the
+second of those. Neither fix changes the load sensitivity above, and earlier
+figures on this page attributing a rate improvement to them were measured on a
+loaded development machine and did not reproduce. See
+[[Audit Phase 05|Audit-Phase-05]].
+
+The underlying race has not been isolated: enabling the debug log suppresses it
+entirely. Applications that must establish a session reliably should treat a
+connect timeout as retryable whenever the host may be under load.
 
 ## Repository scope
 
