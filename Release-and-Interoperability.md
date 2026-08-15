@@ -4,12 +4,12 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) was published from commit `ac1c71c` on 15 August 2026. The code audit for the 1.3 series was performed by Claude Opus 5.
+[WebTransport Swift 1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) was published from commit `56a521e` on 16 August 2026. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `d74e99f6dacb2b8c8af0d03c6fd6f418f22010f6c2cd9b2ce230b5c8294a0af6` |
-| `WebTransportServer` | macOS arm64 | `1113bd10bb1e4013586eeb9476a158345723338752081058fdd8716a8fefed6f` |
+| `WebTransportClient` | macOS arm64 | `e189a3a2455843b246f2cb4c334075be1787263990ed571cc396854e6afe7c95` |
+| `WebTransportServer` | macOS arm64 | `f0923502f1dae08a0d9d0390c0709368cd874ceab88f8cadd5836d0c7605efa6` |
 | `SHA256SUMS` | Checksum manifest | Included with the release |
 
 The published assets were downloaded after release, verified against `SHA256SUMS`,
@@ -23,8 +23,19 @@ binary is published.
 
 ### Previous releases
 
+[1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) was published from commit `ac1c71c` on 15 August 2026, with artifact sums `d74e99f6…` and `1113bd10…`.
 [1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026, with artifact sums `f975de2c…` and `3dc8d2ca…`.
 [1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026, with artifact sums `9cbbbdb5…` and `0c22aec9…`.
+
+### What 1.3.3 changed
+
+Little code, and one substantial conclusion: the session establishment failures
+under load are a Network.framework defect rather than a weakness of this package.
+An inbound QUIC stream can be dropped on a saturated receiver, and a standalone
+harness with no HTTP/3 in it loses one of three peer-opened streams in 13 of 1600
+connections. The runtime now reports `peerControlStreamNotDelivered` instead of a
+bare timeout, and the acknowledgement tracker no longer grows for the life of a
+connection. See [[Known Limitations|Known-Limitations]].
 
 ### What 1.3.1 changed
 

@@ -1,5 +1,7 @@
 # Changelog
 
+- **[1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) — 16 August 2026**
+  Attributes the establishment failures under load to Network.framework dropping an inbound QUIC stream, reproducible without any WebTransport code, and reports them as `peerControlStreamNotDelivered` instead of a bare timeout. Bounds what the acknowledgement tracker remembers.
 - **[1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) — 15 August 2026**
   Refuses an inbound QUIC stream that the transport delivers twice, which a connection never legitimately does. A correctness fix: it removes the `unknown WebTransport stream marker: 0` failure, but does not change session establishment reliability, which is load-sensitive in both releases.
 - **[1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) — 15 August 2026**
