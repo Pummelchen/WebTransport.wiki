@@ -160,6 +160,33 @@ one. Measured after, on paired interleaved runs against the released binaries:
 The directly paired subset, where both arms ran alternately under identical
 conditions, is 10 / 1400 against 1 / 1400.
 
+**The improvement is not a measurement artifact, and this was worth checking.**
+Debug logging suppresses this failure entirely, so anything that adds work on the
+delivery path can appear to fix it — and deduplication adds a set lookup and
+insert per delivery. A third build was therefore measured alongside the other
+two: identical bookkeeping, but the duplicate is *not* skipped. If the gain came
+from the added work rather than the guard, that build would perform like the
+fixed one. It does not:
+
+| Build | Failed sessions |
+| --- | --- |
+| 1.3.0 | 15 / 2200 (0.68%) |
+| deduplication (shipped) | 3 / 2200 (0.14%) |
+| bookkeeping only, no skip | 4 / 800 (0.50%) |
+
+The control tracks the unfixed build, not the fixed one. The `marker: 0` shape
+also appears in the control and in 1.3.0 but has never appeared with the guard
+active, which is the mechanism the guard directly prevents.
+
+**The duplicate does not reproduce outside this library.** A standalone
+Network.framework harness — a `NetworkListener<QUIC>` and `NetworkConnection<QUIC>`
+opening the same shape of streams — was run for roughly 700 loopback connections
+and 7000 across a four-machine LAN, with the server both ignoring and fully
+reading and answering its inbound streams. No duplicate delivery occurred in any
+of them. So whatever provokes the repeat involves something this implementation
+does that plain framework usage does not, and it has not been isolated. That is
+the reason no framework defect is claimed here.
+
 The containerized matrix passes 5/5 across pywebtransport/aioquic, Quinn and
 Quiche with the change in place. Deduplication cannot alter anything on the wire —
 it declines to process a stream identifier already seen — but the accept path is
