@@ -54,9 +54,10 @@ load, 6 second and 60 second timeouts failed at the same rate. The runtime repor
 timeout, so the condition is recognisable in a log. **Treat it as a signal to open
 a new connection**, not to wait longer.
 
-Reported to Apple through Feedback Assistant with a standalone reproducer
-attached. The remedy is on the transport's side; this package can only recognise
-the condition and report it.
+Reported to Apple as **FB24354509**, "Network.framework QUIC: an inbound stream is
+silently never delivered to `inboundStreams` on a busy host", with a standalone
+reproducer attached. Open as of 16 August 2026. The remedy is on the transport's
+side; this package can only recognise the condition and report it.
 
 Note when investigating anything in this area: enabling the debug log suppresses
 the failure entirely, so it cannot be observed with instrumentation on the
