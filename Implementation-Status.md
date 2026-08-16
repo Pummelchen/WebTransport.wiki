@@ -36,6 +36,7 @@ The high-level package intentionally exposes a smaller surface than the protocol
 - 250 Swift tests cover the public API, runtime, protocol layers, crypto, UDP, process behavior, stress, malformed input, resource limits, server identity, admission policy, graceful shutdown, and peer-input fuzzing.
 - Client and server command-line conformance suites each contain 40 positive and negative scenarios.
 - CI enforces the Swift 6.3.3 toolchain baseline, strict memory and concurrency diagnostics, manifest agreement between the two package manifests, builds the package and DocC, compiles a standalone API consumer, verifies reproducible release artifacts, runs the test suite, and runs both conformance suites. Two further jobs run the peer-input fuzz corpus under AddressSanitizer and the in-process suite under ThreadSanitizer.
+- The remote interop matrix passed 7/7 proofs across 5 independent implementations on 16 August 2026, with platform system trust over a routable path.
 - Release 1.3.4 was published from commit `a777b26` on 16 August 2026 with CI green across all three jobs, 273 package tests, both 40-scenario conformance suites, and containerized interop passing 5/5.
 - Release 1.3.3 was published from commit `56a521e` on 16 August 2026 with CI green across all three jobs, 263 package tests and both 40-scenario conformance suites.
 - Release 1.3.1 was published from commit `ac1c71c` on 15 August 2026 with CI green across all three jobs, 260 package tests, both 40-scenario conformance suites, and Docker interop passing 5/5.

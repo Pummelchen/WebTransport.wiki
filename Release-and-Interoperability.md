@@ -194,24 +194,38 @@ cd Swift
 ./run-vps-third-party-interop.sh
 ```
 
-Rerun on 14 August 2026 against current code, using Debian GNU/Linux 13 x86_64
+Rerun on 16 August 2026 against current code, using Debian GNU/Linux 13 x86_64
 endpoints and a Let's Encrypt certificate, with `WEBTRANSPORT_VPS_INTEROP_HOST`
-pointed at the publicly resolvable endpoint name:
+pointed at the publicly resolvable endpoint name. **All seven proofs pass across
+all five implementations**, which is the first time the full matrix has been
+green: the two peers previously marked "not deployed" were built and deployed on
+16 August 2026.
 
-| Implementation | Exchange | 14 Aug 2026 |
+Deploying them was not free, and the notes are worth keeping. `hyperium/h3` needs
+three things lined up that nothing tells you about until it fails: `h3-quinn` at
+0.0.10 or later, because 0.0.9 pulls its own `h3` 0.0.7 and the traits then cannot
+unify with the `h3` 0.0.8 that `h3-webtransport` wants; the
+`i-implement-a-third-party-backend-and-opt-into-breaking-changes` feature on `h3`,
+which is what exposes the `quic` traits; and the `datagram` feature on `h3-quinn`,
+without which its connection type does not implement `DatagramConnectionExt`. The
+Erlang peer needs `application:ensure_all_started(webtransport)` before
+`start_listener`, or the listener fails on an ETS table its supervision tree has
+not created yet. Its `"echo: "` response prefix comes from the bundled
+`examples/echo_server.erl`, which is what the runner expects.
+
+| Implementation | Exchange | 16 Aug 2026 |
 | --- | --- | --- |
 | pywebtransport / aioquic | stream | pass |
 | web-transport-quinn | stream | pass |
 | web-transport-quinn | datagram | pass |
 | web-transport-quiche | stream | pass |
-| hyperium/h3-webtransport | datagram | not deployed |
-| erlang-webtransport | stream, datagram | not deployed |
+| hyperium/h3-webtransport | datagram | pass |
+| erlang-webtransport | stream, datagram | pass |
 
-Those four passes are the proofs the 1.2.0 release gate required. They are the
-only evidence in this repository produced with platform system trust against a
-CA-issued certificate over a routable network path; every other interop run is
-loopback with self-signed certificates and cannot exercise certificate
-validation at all.
+These are the only proofs in this repository produced with platform system trust
+against a CA-issued certificate over a routable network path; every other interop
+run is loopback with self-signed certificates and cannot exercise certificate
+validation at all. Four of the seven are the set the 1.2.0 release gate required.
 
 The peers must present a certificate valid for the name the client connects to,
 because the runner uses `--trust system`. A publicly resolvable name avoids
