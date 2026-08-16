@@ -13,7 +13,7 @@ The public integration point is the repository-root `Package.swift`.
 ```swift
 .package(
     url: "https://github.com/Pummelchen/WebTransport.git",
-    exact: "1.3.4"
+    exact: "1.3.5"
 )
 ```
 

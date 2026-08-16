@@ -24,9 +24,9 @@ existing house style (four-space indentation, 160-column lines):
 swift format lint --recursive --parallel Swift/Sources Swift/Tests
 ```
 
-CI runs this as an advisory step rather than a gate. Making it blocking would
-require reformatting the whole tree in one commit, which would obscure history
-for no correctness gain; promote it once that reformat is done deliberately.
+CI runs this as a blocking gate. The tree was reformatted in one commit so that it
+could be one; run the in-place command above before pushing or the build fails on
+formatting alone.
 
 Every target opts into Swift strict memory-safety checking. CI also treats warnings as errors and enforces complete concurrency checking plus explicit `Sendable` declarations. Reproduce that diagnostic build locally with:
 

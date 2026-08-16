@@ -1,5 +1,7 @@
 # Changelog
 
+- **[1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) — 16 August 2026**
+  No behaviour change. The remote interoperability matrix passes 7/7 across five independent implementations for the first time, with platform system trust over a routable path. The tree is formatted and the formatter is now a blocking CI gate.
 - **[1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) — 16 August 2026**
   Encodes the QPACK Required Insert Count as RFC 9204 specifies rather than raw, removing the one known wire-level disagreement with a conforming peer, and bounds the CRYPTO stream reassembly buffer. Interop 5/5.
 - **[1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) — 16 August 2026**
