@@ -80,7 +80,7 @@ Two further jobs run in parallel:
 - **Fuzz peer-facing parsers / ASan** — the peer-input corpus at a large budget under AddressSanitizer.
 - **Thread Sanitizer** — the in-process suite, excluding the subprocess suites whose wall-clock timeouts the sanitizer's slowdown exceeds.
 
-The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206) and [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389) release-commit runs each passed all three jobs. Note that the build step compiles
+The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206), [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389) and [1.3.3](https://github.com/Pummelchen/WebTransport/actions/runs/31915743088) release-commit runs each passed all three jobs. Note that the build step compiles
 with `-warnings-as-errors` while a plain local `swift build` does not, so a
 warning is invisible locally and fails the build here. Reproduce CI's build and
 test steps with those flags before pushing.
@@ -139,7 +139,17 @@ needs no external host, so it works on any machine with Docker and in CI.
 | web-transport-quinn 0.11 | stream, datagram |
 | web-transport-quiche 0.4 | stream |
 
-Rerun for the 1.3.0 and 1.3.1 release commits: 5/5 proofs across the three implementations each time.
+Rerun for the 1.3.0 and 1.3.1 release commits: 5/5 proofs across the three
+implementations each time.
+
+**Not rerun for 1.3.3.** The host's Docker credential helper
+(`docker-credential-desktop`) hangs, so every image pull fails with
+`DeadlineExceeded` and no peer can be built. The release therefore claims no
+interoperability run of its own. The judgement made in shipping anyway was that
+neither change in it can alter a byte on the wire — the acknowledgement tracker is
+not used by this repository's client or server, and the other change only adds an
+error case — but that is reasoning rather than evidence, and it is recorded here
+as such. Rerun the matrix once the credential store is healthy.
 
 `web-transport-quiche` is stream-only because the upstream crate's own echo
 example marks datagram support unimplemented.

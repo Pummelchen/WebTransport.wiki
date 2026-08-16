@@ -66,7 +66,7 @@ delivery path. See [[Audit Phase 05|Audit-Phase-05]] for how it was caught.
 
 ## Evidence boundaries
 
-- Releases 1.3.0 and 1.3.1 were published on 15 August 2026. Release 1.2.0 passed the local four-proof interoperability gate on 11 August 2026.
+- Releases 1.3.0 and 1.3.1 were published on 15 August 2026 and 1.3.3 on 16 August 2026. Release 1.2.0 passed the local four-proof interoperability gate on 11 August 2026.
 - The remote matrix was rerun on 14 August 2026 against current code and passed 4 of 7 proofs across 3 of 5 implementations: pywebtransport/aioquic (stream), web-transport-quinn (stream and datagram), and web-transport-quiche (stream). Those four are the same proofs the 1.2.0 release gate required, and unlike the containerized matrix they ran with platform system trust against a CA-issued certificate over a routable path.
 - The remaining three proofs are unproven on current code: hyperium/h3-webtransport (datagram) and erlang-webtransport (stream and datagram) are not currently deployed. Their last evidence is 20 June 2026, predating the CONNECT path changes.
 - The containerized matrix and browser verification cover protocol interop only: loopback, self-signed certificates.
