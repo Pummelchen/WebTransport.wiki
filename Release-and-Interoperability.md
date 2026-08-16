@@ -83,7 +83,7 @@ backwards compatible. Session establishment is still not fully reliable; see
 
 1. reports the Xcode and Swift toolchains;
 2. verifies the two package manifests agree on every shared target;
-3. lints formatting (advisory);
+3. lints formatting (blocking);
 4. builds the root package;
 5. emits symbol graphs and converts the DocC catalog;
 6. builds a standalone public API consumer;

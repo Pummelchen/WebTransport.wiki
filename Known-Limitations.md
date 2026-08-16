@@ -69,7 +69,7 @@ session without perturbing it.
 
 - `C99/` and `CPP/` are plans and skeletons, not working implementations.
 - The root and nested Swift package manifests have intentionally different product sets and must be kept synchronized for shared modules. `Swift/check-manifest-sync.sh` enforces this in CI.
-- Formatting is described by `.swift-format` and linted in CI as an advisory step. Making it blocking requires reformatting the tree once, deliberately.
+- Formatting is described by `.swift-format` and enforced in CI as a blocking gate. Run `swift format --recursive --in-place Swift/Sources Swift/Tests` before pushing.
 
 ## Evidence boundaries
 
