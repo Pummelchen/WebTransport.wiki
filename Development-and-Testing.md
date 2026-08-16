@@ -106,6 +106,52 @@ pages stay with the allocator, so RSS remains elevated long after the objects ar
 gone and cannot by itself distinguish a leak from a warm heap. Growth during
 churn is expected while abandoned work holds sessions for its wait window.
 
+## Diagnosing a hung session
+
+A session that stops making progress and then times out cannot be investigated by
+adding logging. Instrumentation on the delivery path suppresses the class of
+failure this project has actually hit: enabling `WEBTRANSPORT_INTEROP_DEBUG` took
+an intermittent establishment failure from about 1% to zero in 400 connections.
+Anything learned that way is a measurement of the instrument.
+
+Observe from outside, after the process is already stuck.
+
+```sh
+# Which await is each task suspended on. This is the useful one.
+swift-inspect dump-concurrency <pid>
+
+# Thread stacks. Necessary but not sufficient — see below.
+sample <pid> 2 -file /tmp/hang.txt
+```
+
+Two things make this work, and neither is obvious:
+
+- **`swift-inspect` cannot attach to a release binary as shipped.** They are
+  ad-hoc signed, so `task_for_pid` fails with `(os/kern) failure 0x5`. Re-sign a
+  copy first:
+
+  ```sh
+  codesign -f -s - --entitlements debuggable.entitlements WebTransportServer
+  ```
+
+  with `com.apple.security.get-task-allow` set to `<true/>`.
+
+- **A thread sample alone will mislead you.** A suspended Swift task has no OS
+  thread stack, so a hung process shows two idle threads and nothing running, which
+  reads as "nothing is happening" rather than "everything is parked". Only
+  `dump-concurrency` shows the suspension points.
+
+Capture both peers. The establishment hang was only understood by reading the two
+dumps together: one side had already sent a stream and moved on, while the other
+was still waiting for it, which is what identified the loss as delivery rather
+than slowness.
+
+Failures of this class are load-dependent. Reproducing them needs a saturated
+host — `for i in $(seq 1 16); do yes > /dev/null & done` on an otherwise idle
+machine — and a machine that is busy for unrelated reasons will not give
+comparable numbers between runs. Always state the load a measurement was taken
+under.
+
 ## Command-line conformance
 
 ```sh
