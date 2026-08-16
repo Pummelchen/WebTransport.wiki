@@ -1,5 +1,7 @@
 # Changelog
 
+- **[1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) — 16 August 2026**
+  Encodes the QPACK Required Insert Count as RFC 9204 specifies rather than raw, removing the one known wire-level disagreement with a conforming peer, and bounds the CRYPTO stream reassembly buffer. Interop 5/5.
 - **[1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) — 16 August 2026**
   Attributes the establishment failures under load to Network.framework dropping an inbound QUIC stream, reproducible without any WebTransport code, and reports them as `peerControlStreamNotDelivered` instead of a bare timeout. Bounds what the acknowledgement tracker remembers.
 - **[1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) — 15 August 2026**
