@@ -230,14 +230,15 @@ development machine the same code measured 0.14%, 1.1% and 1.9% as its load
 average rose through 14 and 18. Any future measurement of this failure has to
 state the load it was taken under, or it means nothing.
 
-**The duplicate does not reproduce outside this library.** A standalone
-Network.framework harness — a `NetworkListener<QUIC>` and `NetworkConnection<QUIC>`
-opening the same shape of streams — was run for roughly 700 loopback connections
-and 7000 across a four-machine LAN, with the server both ignoring and fully
-reading and answering its inbound streams. No duplicate delivery occurred in any
-of them. So whatever provokes the repeat involves something this implementation
-does that plain framework usage does not, and it has not been isolated. That is
-the reason no framework defect is claimed here.
+**The duplicate delivery has not been reproduced outside this library** — a
+separate matter from the stream *loss*, which has been, and which is described
+above. A standalone harness opening the same shape of streams ran for roughly 700
+loopback connections and 7000 across a four-machine LAN without a single repeat.
+Those runs predate the discovery that load is the trigger and were made on idle
+machines, so the negative result is weak on its own terms; it has simply not been
+retried under load, because by then the loss had turned out to be the failure that
+mattered. Deduplicating remains correct regardless of where the repeat originates:
+acting twice on one stream identifier is wrong in any case.
 
 The containerized matrix passes 5/5 across pywebtransport/aioquic, Quinn and
 Quiche with the change in place. Deduplication cannot alter anything on the wire —
