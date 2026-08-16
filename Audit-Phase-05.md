@@ -312,7 +312,12 @@ Nothing is recoverable on an affected connection: the stream is not resent, whic
 is why a ten-fold longer deadline changes nothing. The runtime now reports
 `peerControlStreamNotDelivered` instead of a bare timeout, so the condition names
 itself and says the connection should be replaced rather than waited on. That is
-a diagnosis, not a cure — the loss itself belongs to the transport.
+a diagnosis, not a cure — the loss itself belongs to the transport, and has been
+reported to Apple through Feedback Assistant with the standalone reproducer
+attached.
+
+That closes this line of investigation as far as it can be closed here. What
+remains open is not a question about this code.
 
 ### How to observe it, since this took a long time to find
 
