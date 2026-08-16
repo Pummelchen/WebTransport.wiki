@@ -46,7 +46,7 @@ Two mechanical hazards, both encountered repeatedly:
 | `WebTransportInteroperableNetworkRuntime.swift` | 2100 | Connection setup, accept path and inbound stream delivery read. |
 | `QPACK.swift` | 898 | Complete |
 | `QUICCoreState.swift` | 818 | Complete |
-| `WebTransportTLSCore/` | 1708 | Risk-focused pass, not line by line — see below. |
+| `WebTransportTLSCore/` | 1708 | Complete |
 
 `QPACK.swift` is finished. Prefixed-integer decoding bounds its shift before
 applying it and checks for overflow before accumulating; string literals bound
@@ -59,14 +59,22 @@ maximum, and a declared string length cannot force a large allocation, because
 the cursor bounds the read against what remains. The Required Insert Count gap
 recorded earlier is still the only known conformance defect in this file.
 
-The TLS core was covered by risk rather than by line, and the distinction is worth
-stating plainly. Certificate verification was read in full, since an error there
-would be a trust bypass: the signed content matches RFC 8446 section 4.4.3, the
-accepted algorithms are restricted to two, and the verifier reports failure rather
-than throwing — which is safe only because nothing calls it. The peer-facing
-parsers were read for bounds handling and reject empty ALPN identifiers, trailing
-bytes and invalid UTF-8. The remainder of the 1708 lines was scanned for unsafe
-constructs and has none: no force unwraps, no `try!`, no `fatalError`.
+The TLS core is now read rather than scanned. Certificate verification matches
+RFC 8446 section 4.4.3, restricts itself to two signature algorithms, and reports
+failure rather than throwing — safe here only because nothing calls it. Handshake
+framing bounds its uint24 length and cannot spin, since every message consumes at
+least four bytes. Extension list decoding rejects trailing bytes and duplicate
+extension types, which RFC 8446 section 4.2 requires. ClientHello and ServerHello
+validate the legacy version, the null compression method and the cipher suite list
+length. Certificate pinning checks the whole chain parses, requires 32-byte
+fingerprints, refuses an empty pin set, and creates keys with
+`kSecAttrIsPermanent: false`, which is what keeps the no-keychain-prompt invariant.
+Application traffic secrets are gated on five explicit signals and the gate is
+enforced rather than merely declared; a key update attempted before them closes the
+connection with `keyUpdateError`, per RFC 9001.
+
+One defect came out of it, recorded below. Nothing in the remainder uses a force
+unwrap, `try!` or `fatalError`.
 
 Both `WebTransportQUICCore` and `WebTransportTLSCore` are public products that
 this repository's own client and server never use, because Network.framework
@@ -370,6 +378,22 @@ rebuilds it on every packet — the same cost profile the window exists to remov
 and it showed up immediately as a test that took seven seconds instead of twenty
 milliseconds. Trimming is now deferred until the set is well past the window, so
 it amortizes.
+
+**The CRYPTO stream reassembler held whatever it was given.**
+`TLSCryptoStreamReassembler` had no ceiling. CRYPTO frames carry an arbitrary
+offset and are handled before the handshake authenticates anything, so a peer
+could scatter single bytes across the offset space, never complete a message, and
+make the receiver hold all of them — with each byte costing a dictionary entry
+rather than a byte. RFC 9000 section 7.5 requires a limit and defines
+CRYPTO_BUFFER_EXCEEDED for it. Bounded now, with retransmitted bytes not counting
+against the ceiling so that an honest peer resending a lost frame is not refused
+for repeating itself.
+
+Two mechanical notes from doing this, both of which cost time and are already on
+this page for a reason: adding a stored property to a public struct and rebuilding
+incrementally segfaulted the test run, and the segfault then left the loopback
+dirlock behind, which made the next run wait out a 180 second timeout. Both are
+recorded under Method; both happened anyway.
 
 ## Checked and dismissed
 
