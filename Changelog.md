@@ -1,5 +1,7 @@
 # Changelog
 
+- **Unreleased**
+  A PKCS#12 bundle whose certificate carries explicit elliptic-curve parameters — what the macOS system `openssl` (LibreSSL 3.3.6) emits for an EC key — no longer terminates the process. `SecPKCS12Import` raises an Objective-C exception rather than returning a status for an identity it cannot build, and Swift cannot catch one, so the failure used to abort the host application. The import now runs behind an exception boundary in a new internal `WebTransportSecurityShim` target, so `listen(on:)` throws a `WebTransportNetworkRuntimeError` naming the cause. Resolves issue #20. Named-curve EC and RSA identities are unaffected. An identity whose private key cannot be read is now also refused with the reason attached, instead of deferring the failure to the first peer handshake.
 - **[1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) — 16 August 2026**
   No behaviour change. The remote interoperability matrix passes 7/7 across five independent implementations for the first time, with platform system trust over a routable path. The tree is formatted and the formatter is now a blocking CI gate.
 - **[1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) — 16 August 2026**

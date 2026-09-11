@@ -15,9 +15,11 @@
 | `Swift/Sources/WebTransportTLSCore/` | TLS 1.3 messages, key schedule, and QUIC handshake state. |
 | `Swift/Sources/WebTransportCryptoApple/` | Apple-backed QUIC key and packet-protection helpers. |
 | `Swift/Sources/WebTransportUDPApple/` | Darwin loopback UDP helper. |
+| `Swift/Sources/WebTransportSecurityShim/` | The repository's only non-Swift target. A narrow Objective-C frame around `SecPKCS12Import` that converts the `NSException` Security.framework raises for an identity it cannot build into a status code, because Swift cannot catch Objective-C exceptions. Internal; not part of the public product surface. |
 | `Swift/Sources/WebTransportCLIConformance/` | Shared client/server scenario harness. |
 | `Swift/Sources/WebTransportClient/`, `WebTransportServer/` | Executable entry points. |
 | `Swift/Tests/` | Public API, runtime, protocol, crypto, UDP, process, and stress tests. |
+| `Swift/Tests/WebTransportNetworkRuntimeTests/Resources/` | Committed PKCS#12 fixtures for the identity import path, with regeneration instructions and checksums in its `README.md`. |
 | `Swift/*.sh` | API compatibility, release, interoperability, manifest-sync, and soak workflows. |
 | `Swift/interop-docker/` | Containerized third-party peers used by `run-docker-interop.sh`. |
 | `.github/workflows/swift-ci.yml` | Build, DocC, API, release, test, and conformance CI. |
@@ -34,6 +36,7 @@
 | QUIC primitives | `WebTransportQUICCore` | QUICCore tests |
 | TLS or packet crypto | `WebTransportTLSCore`, `WebTransportCryptoApple` | Matching tests plus an integration path |
 | UDP support | `WebTransportUDPApple` | UDP and IPv4/IPv6 loopback tests |
+| Security.framework entry points that can raise an Objective-C exception | `WebTransportSecurityShim` | The identity tests under `WebTransportNetworkRuntimeTests`, including the committed PKCS#12 fixtures |
 | Release or interop | `Swift/*.sh`, CI workflow | Relevant script and CI |
 
 ## Package manifests

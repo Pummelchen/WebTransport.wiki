@@ -44,6 +44,7 @@ This is a reference implementation under active development. Review [[Known Limi
 - [[Development and Testing|Development-and-Testing]] — build, test, and choose validation by change type.
 - [[Security and Trust|Security-and-Trust]] — preserve trust, parsing, logging, and secret-handling invariants.
 - [[Release and Interoperability|Release-and-Interoperability]] — CI, release artifacts, and third-party proofs.
+- [[Project Tracker|Project-Tracker]] — what is being worked on, what has been fixed, and what is known but unscheduled.
 
 ## Quick verification
 
