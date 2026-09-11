@@ -62,10 +62,31 @@ The two trees are **independent ports**, not layers of one another: they share n
 
 ### C99 target
 
-The C99 port is intended for an assembly-only OS with no C++ support, which implies no C++ runtime and in all likelihood no libc, no dynamic loading, and no POSIX. That is a stronger constraint than the existing plan assumes: `C99/IMPLEMENTATION_PLAN.md` currently specifies OpenSSL 3.x for crypto and X.509, and CMake with platform socket backends for macOS, Debian, FreeBSD and Windows — none of which can exist on that target.
+The C99 port is intended for an OS whose constraint is no C++ **support of any kind**. The
+operator has confirmed two things that shrink the problem considerably:
 
-The plan therefore needs amending before any code is written, and three questions have to be answered by the operator first: whether the target has any libc at all, what its datagram and entropy interfaces are, and how X.509 chain validation will be provided. The last is the largest security risk in the port, because the Swift implementation delegates the trust decision to Apple and has no vetted equivalent to copy.
+- The OS has a full C99 libc, so allocations, `memcpy`, `snprintf` and integer types are
+  available and the plan's configurable-allocator design can stand as written.
+- The OS has a full, tested, Unix-compatible network stack, so the UDP runtime can use a
+  POSIX socket backend rather than a bespoke NIC API.
 
-Open items are tracked as `WT-3` to `WT-11` on the [[Project Tracker|Project-Tracker]], which is the only task list for this repository.
+In practice the port's dependency surface is **ISO C99 plus POSIX.1-2008**, not ISO C99
+alone: `SOCK_DGRAM`, `sendto`/`recvmsg`, `poll`, `clock_gettime` and `close` are POSIX.
+That is verified by compiling a probe, which binds a UDP socket, creates an IPv6 socket and
+reads `CLOCK_MONOTONIC` cleanly under `-std=c99 -pedantic -Werror`.
 
-The size is estimated at roughly 15,000 to 25,000 lines of C99. The Swift side is measured at 17,126 lines across 49 files; the QUIC-runtime-from-scratch and crypto/X.509 portions have no Swift counterpart to size against, so that range carries real uncertainty.
+One assumption does **not** survive the constraint. `C99/IMPLEMENTATION_PLAN.md` names
+**OpenSSL 3.x** as the source of every crypto primitive and of X.509 validation. OpenSSL
+cannot be used on a target with no C++ support, so the plan must be amended before any code
+is written. That single change moves AES-GCM, ChaCha20-Poly1305, HKDF, SHA-256, X25519,
+ECDSA/Ed25519 verification and X.509 path validation from "vendor it" to "write it", and it
+makes X.509 validation the dominant security and schedule risk in the port. How that is
+provided — a narrowly scoped C99 validator, a pinned or explicitly configured trust set, or
+a vendored C-only library — is an open decision recorded as `WT-12`.
+
+The size is estimated at roughly 15,000 to 25,000 lines of C99. The Swift side is measured
+at 17,126 lines across 49 files; the QUIC-runtime-from-scratch and crypto/X.509 portions
+have no Swift counterpart to size against, so that range carries real uncertainty.
+
+Open items are tracked as `WT-3` to `WT-15` on the [[Project Tracker|Project-Tracker]],
+which is the only task list for this repository.
