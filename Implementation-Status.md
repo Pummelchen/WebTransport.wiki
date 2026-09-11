@@ -75,14 +75,16 @@ alone: `SOCK_DGRAM`, `sendto`/`recvmsg`, `poll`, `clock_gettime` and `close` are
 That is verified by compiling a probe, which binds a UDP socket, creates an IPv6 socket and
 reads `CLOCK_MONOTONIC` cleanly under `-std=c99 -pedantic -Werror`.
 
-One assumption does **not** survive the constraint. `C99/IMPLEMENTATION_PLAN.md` names
-**OpenSSL 3.x** as the source of every crypto primitive and of X.509 validation. OpenSSL
-cannot be used on a target with no C++ support, so the plan must be amended before any code
-is written. That single change moves AES-GCM, ChaCha20-Poly1305, HKDF, SHA-256, X25519,
-ECDSA/Ed25519 verification and X.509 path validation from "vendor it" to "write it", and it
-makes X.509 validation the dominant security and schedule risk in the port. How that is
-provided — a narrowly scoped C99 validator, a pinned or explicitly configured trust set, or
-a vendored C-only library — is an open decision recorded as `WT-12`.
+One assumption needs confirming before Phase 2. `C99/IMPLEMENTATION_PLAN.md` names
+**OpenSSL 3.x** as the source of every crypto primitive and of X.509 validation. The
+library is C, not C++ — its own `INSTALL.md` requires make, Perl 5 with core modules,
+`Text::Template` and an ANSI C compiler, with C++ only for an optional header-compatibility
+test — so a target with no C++ support is not by itself a blocker. What is unconfirmed is
+whether OpenSSL or another C-only X.509 provider is present on the target or must be
+cross-compiled and vendored. Until that is answered, Phase 2 has no crypto provider, and
+whether X.509 path validation is integrated or written by hand remains the dominant
+security and schedule risk in the port. The trust model is an open decision recorded as
+`WT-12`.
 
 The size is estimated at roughly 15,000 to 25,000 lines of C99. The Swift side is measured
 at 17,126 lines across 49 files; the QUIC-runtime-from-scratch and crypto/X.509 portions
