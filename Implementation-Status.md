@@ -57,3 +57,15 @@ The repository-root package exports the high-level `WebTransport` product, six l
 ## Planned ports
 
 `C99/` and `CPP/` contain implementation plans, directory skeletons, and platform placeholders. Neither tree contains a working protocol stack, build system, CLI implementation, or conformance suite. Their status must remain “planned” until runnable code and equivalent evidence exist.
+
+The two trees are **independent ports**, not layers of one another: they share no files, and each has its own application names (`wt-client-c99` versus `wt-client`). Work on one does not depend on the other.
+
+### C99 target
+
+The C99 port is intended for an assembly-only OS with no C++ support, which implies no C++ runtime and in all likelihood no libc, no dynamic loading, and no POSIX. That is a stronger constraint than the existing plan assumes: `C99/IMPLEMENTATION_PLAN.md` currently specifies OpenSSL 3.x for crypto and X.509, and CMake with platform socket backends for macOS, Debian, FreeBSD and Windows — none of which can exist on that target.
+
+The plan therefore needs amending before any code is written, and three questions have to be answered by the operator first: whether the target has any libc at all, what its datagram and entropy interfaces are, and how X.509 chain validation will be provided. The last is the largest security risk in the port, because the Swift implementation delegates the trust decision to Apple and has no vetted equivalent to copy.
+
+Open items are tracked as `WT-3` to `WT-11` on the [[Project Tracker|Project-Tracker]], which is the only task list for this repository.
+
+The size is estimated at roughly 15,000 to 25,000 lines of C99. The Swift side is measured at 17,126 lines across 49 files; the QUIC-runtime-from-scratch and crypto/X.509 portions have no Swift counterpart to size against, so that range carries real uncertainty.
