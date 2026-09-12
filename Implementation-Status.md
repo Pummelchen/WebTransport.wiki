@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 32 test files and 74,544 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 33 test files and 74,692 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -183,15 +183,22 @@ detection and probe timeouts, section 6's packet and time thresholds with the lo
 and the backoff that goes with them; its third is congestion control, section 7's NewReno with the
 recovery epoch that makes a burst of losses cost one halving; its fourth is the stream state machines
 and flow control, where flow control counts offsets rather than delivered bytes so a gap cannot escape
-the accounting; its fifth is QUIC DATAGRAM and the close paths. The resource limits and the IPv4/IPv6
-UDP runtime -- the phase's completion criterion -- follow. Four defects were found
+the accounting; its fifth is QUIC DATAGRAM and the close paths; its sixth is the wire seam, where a packet is built in
+the order the two protections impose -- header, seal with the header as associated data, tag, header
+protection last -- and read in the reverse order, which needed two codec additions: a long header
+encoder for a payload the caller has not produced yet, and a walk of a still-protected header by
+layout alone, since the packet number's length and the reserved bits are both behind the mask. That
+walk is why the test flips every byte of a packet and requires the frames never come back: a round
+trip would let a mistake shared by both directions pass (`WT-72` records the minimum packet size it
+implies). The resource limits and the IPv4/IPv6 UDP runtime -- the phase's completion criterion --
+follow. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
 No HTTP/3 or WebTransport code exists yet, so the draft-16 score stays 0%. Phases 4 to 14 are
 `WT-57` to `WT-67` on the [[Project Tracker|Project-Tracker]], each with what it would take to close it
 
-Open items are tracked as `WT-3` to `WT-67` on the [[Project Tracker|Project-Tracker]],
+Open items are tracked as `WT-3` to `WT-72` on the [[Project Tracker|Project-Tracker]],
 which is the only task list for this repository. `WT-35` through `WT-53` were added by the
 XAIOS-side C99 work, each naming the XAIOS tracker entry it corresponds to, and `WT-54`
 through `WT-67` by the portable C99 implementation in `C99/`.
