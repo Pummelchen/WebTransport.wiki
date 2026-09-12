@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 38 test files and 75,425 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 38 test files and 75,471 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -207,8 +207,10 @@ receive, unprotect, walk, acknowledge, account) without a handshake, which is ho
 `tests/unit/test_quic_connection.c` runs two connections over two loopback sockets on IPv4 and IPv6.
 Its ninth is the CRYPTO stream, the reassembler the TLS handshake driver needs: a bounded window with a
 bitmap of what has arrived, delivering only up to the first hole, and a send half that keeps what was
-sent because a packet can be declared lost after a later one was acknowledged. Its eleventh is the peer's transport parameters turned into the limits this endpoint obeys, which is the
-other half of the resource limit task: the flow control limits at both levels, the stream counts, the
+sent because a packet can be declared lost after a later one was acknowledged. Its twelfth is QUIC DATAGRAM over the connection: a send bounded by both the peer's frame size and the
+path, with no retransmission descriptor, and a bounded receive queue fed by a composed frame handler --
+the layering the stream and session layers will use too. Its eleventh is the peer's transport parameters
+turned into the limits this endpoint obeys, which is the other half of the resource limit task: the flow control limits at both levels, the stream counts, the
 connection ID limit and the datagram size, with RFC 9000 section 18.2's defaults applied by name and the
 effective idle timeout made the smaller of the two ends'. Its tenth is the TLS 1.3
 handshake driver over CRYPTO, which joins the message-at-a-time TLS machine to the packet layer and
