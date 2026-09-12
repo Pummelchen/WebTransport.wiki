@@ -207,7 +207,9 @@ receive, unprotect, walk, acknowledge, account) without a handshake, which is ho
 `tests/unit/test_quic_connection.c` runs two connections over two loopback sockets on IPv4 and IPv6.
 Its ninth is the CRYPTO stream, the reassembler the TLS handshake driver needs: a bounded window with a
 bitmap of what has arrived, delivering only up to the first hole, and a send half that keeps what was
-sent because a packet can be declared lost after a later one was acknowledged. Its sixteenth is the stream counts this endpoint grants (MAX_STREAMS, per direction, same rule), its fifteenth is the connection-level limit this endpoint grants (MAX_DATA, which may only ever rise),
+sent because a packet can be declared lost after a later one was acknowledged. Its seventeenth is the peer's limits being acted on rather than only parsed -- a received MAX_DATA or
+MAX_STREAMS is applied by the connection itself, and a limit that falls is the PROTOCOL_VIOLATION
+RFC 9000 sections 4.1 and 4.6 make it. Its sixteenth is the stream counts this endpoint grants (MAX_STREAMS, per direction, same rule), its fifteenth is the connection-level limit this endpoint grants (MAX_DATA, which may only ever rise),
 and its fourteenth is the STREAM frame send path, the wire half of sending on a stream with the stream number
 checked against what the peer granted. Its thirteenth is the key lifecycle of RFC 9001 section 4.9 -- the Initial keys discarded when the first
 Handshake packet is processed and the Handshake keys when the handshake is confirmed, which leaves only
