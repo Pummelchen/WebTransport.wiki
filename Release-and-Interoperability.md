@@ -4,12 +4,12 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) was published from commit `b1c5625` on 16 August 2026. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
+[WebTransport Swift 1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) was published from commit `1643ed4` on 12 September 2026, with CI green across all three jobs. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `90ceef6720c9e7a03ae3c1ef1b2d003b9b395dd41f9330a8f17e9cc81ecbc67e` |
-| `WebTransportServer` | macOS arm64 | `78c09f21d743a4413e075bc148025e068fcaed53aa74b99e636156b22b650418` |
+| `WebTransportClient` | macOS arm64 | `fa07a2a1d2c1350f3eac03507abf3fdc9e3db9bf55e00e84b61735d110965555` |
+| `WebTransportServer` | macOS arm64 | `956b08f7547ef7049a823d9bdeb00f3294f35c9b81978d0dbffe4e02f2249af4` |
 | `SHA256SUMS` | Checksum manifest | Included with the release |
 
 The published assets were downloaded after release, verified against `SHA256SUMS`,
@@ -23,11 +23,33 @@ binary is published.
 
 ### Previous releases
 
+[1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) was published from commit `b1c5625` on 16 August 2026, with artifact sums `90ceef67…` and `78c09f21…`.
 [1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) was published from commit `a777b26` on 16 August 2026, with artifact sums `5aab556c…` and `2c617c4a…`.
 [1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) was published from commit `56a521e` on 16 August 2026, with artifact sums `e189a3a2…` and `f0923502…`.
 [1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) was published from commit `ac1c71c` on 15 August 2026, with artifact sums `d74e99f6…` and `1113bd10…`.
 [1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026, with artifact sums `f975de2c…` and `3dc8d2ca…`.
 [1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026, with artifact sums `9cbbbdb5…` and `0c22aec9…`.
+
+### What 1.3.6 changed
+
+A defect-fix release from a further audit of the codecs, the runtime and the
+command-line tools. No wire-format changes, and nothing removed from the public API.
+
+The widest-reaching fix is the accept queue. A timed-out accept used to leave its
+waiter at the head of the connection queue, so the next accepted connection was
+handed to the abandoned waiter and dropped — and under the documented accept loop,
+whose default timeout is one second, every client arriving slower than that was lost.
+Shutdown now wakes parked accepts, closing the loop that created those waiters.
+
+The rest are conformance and robustness fixes: `NEW_CONNECTION_ID` length and
+long-header validity, the HKDF-Expand output ceiling, transport-parameter value
+validation, the `retire_prior_to` watermark, DATAGRAM and PING retransmission
+classification, the CRYPTO reassembly ceiling, an explicit concurrency limit being
+ignored when a policy was supplied, and silent datagram truncation. A PKCS#12
+identity whose certificate carries explicit curve parameters now throws a catchable
+error instead of terminating the process.
+
+The package test count rose from 280 at 1.3.5 to 294.
 
 ### What 1.3.5 changed
 
@@ -96,7 +118,7 @@ Two further jobs run in parallel:
 - **Fuzz peer-facing parsers / ASan** — the peer-input corpus at a large budget under AddressSanitizer.
 - **Thread Sanitizer** — the in-process suite, excluding the subprocess suites whose wall-clock timeouts the sanitizer's slowdown exceeds.
 
-The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206), [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389), [1.3.3](https://github.com/Pummelchen/WebTransport/actions/runs/31915743088) [1.3.4](https://github.com/Pummelchen/WebTransport/actions/runs/31920129100) and [1.3.5](https://github.com/Pummelchen/WebTransport/actions/runs/31922765289) release-commit runs each passed all three jobs. Note that the build step compiles
+The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206), [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389), [1.3.3](https://github.com/Pummelchen/WebTransport/actions/runs/31915743088) [1.3.4](https://github.com/Pummelchen/WebTransport/actions/runs/31920129100) and [1.3.5](https://github.com/Pummelchen/WebTransport/actions/runs/31922765289) release-commit runs each passed all three jobs, as did the [1.3.6](https://github.com/Pummelchen/WebTransport/actions/runs/34661541458) run. Note that the build step compiles
 with `-warnings-as-errors` while a plain local `swift build` does not, so a
 warning is invisible locally and fails the build here. Reproduce CI's build and
 test steps with those flags before pushing.

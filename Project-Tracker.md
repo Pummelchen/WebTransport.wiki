@@ -4,12 +4,14 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 12 September 2026, after the code audit and the C99 port evaluation.
+Last updated: 12 September 2026, at release 1.3.6.
 
 ## How to use this page
 
 This is the **only** project tracker for the repository. If a second list of tasks
 ever appears elsewhere, this page wins and the other one should be folded into it.
+
+**Current release: [1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6)**, published 12 September 2026 from commit `1643ed4`. It is a defect-fix release closing the accept-queue defect and a set of codec, runtime and CLI conformance gaps found by the audit. Nothing in this list is a blocker for it; the open items below are future work.
 
 - A row leaves **Open work** when the change is merged to `main` and the
   documentation is updated, and moves to **Resolved**.
