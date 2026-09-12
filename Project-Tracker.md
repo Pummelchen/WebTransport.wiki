@@ -5,7 +5,8 @@ worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
 Last updated: 13 September 2026, at release 1.3.6, recording the XAIOS-side
-C99 work, which is on XAIOS `main` as of `787622c`.
+C99 work, which is on XAIOS `main` as of `471349d`. Paused there; the remaining
+tasks are under Current tasks.
 
 ## How to use this page
 
@@ -56,6 +57,29 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 | WT-37 | P3 | c99, config | XAIOS builds freestanding: `-ffreestanding -fno-builtin -fno-pic -fno-pie`, `--target=aarch64-none-elf`, with its own linker script and `crt0.S`, and picolibc is currently an **empty placeholder** directory built on demand by `scripts/build-libc.sh`. | **Verified**. The port must build the same way, which means no dynamic loading, no `errno`-driven libc behaviour to rely on, and its own allocator strategy. This is a build-system constraint rather than a blocker, but every `#include` must come from the sysroot. |
 | WT-38 | P3 | c99, transport | XAIOS's network stack exists in kernel (`kernel/net/`: `ipv4.c`, `ipv6.c`, `arp.c`, `ndp.c`, `routing.c`, `socket_buffer.c`, `net_device.h`, plus `e1000e`, `virtio_net`, `vmxnet3` drivers) with IPv6 dual-stack addressing through `xaios_ip_addr_t`. | **Verified**. Recording it so the C99 plan's "platform runtime" section names the real backend instead of a generic BSD socket layer. Note the target's socket surface is a **capability-checked syscall API** (`XAIOS_CAP_NET_SOCKET` per process), not raw POSIX. |
 | WT-39 | P2 | c99, transport | `NETWORK_MAX_LISTENERS` is 16 and one row serves both TCP and UDP, so sixteen concurrent endpoints of either kind exhausts it. `WT-35` made every datagram socket register one, which is what makes this reachable without anything asking for it. | **New, found while implementing WT-35 on the XAIOS side** (`webtransport` branch, commit `4ddd7d8`). The registration path logs `network: UDP listener registry full` and returns void, so a socket that is refused a row is left with no reply path and no error to the caller. QUIC's own connection counts are bounded well below sixteen in the current design, so nothing here reaches it; it is recorded because the limit is now on a path that did not ask for it. |
+
+## Current tasks
+
+**Paused here.** The XAIOS-side TLS 1.3 client handshake is written, tested,
+audited and merged to XAIOS `main` (`471349d`): it completes a QUIC handshake
+against a server flight built by an independent Python implementation, and 1208
+host checks pin it against RFC 8446, 8448, 9001, 7301 and 7748 in XAIOS CI and
+under AddressSanitizer and UndefinedBehaviorSanitizer. What is left of the port
+is the ten tasks below, in the order they unblock each other. They are numbered
+from `WT-44`, and each names the XAIOS tracker entry that holds its detail.
+
+| Ref | Severity | Area | Task | Exit criterion |
+|---|---|---|---|---|
+| WT-44 | P0 | c99, transport | Nothing on the target drives the handshake from a socket. The module is exercised from the host, and the only on-target evidence under it is the datagram syscall's own gate. | A guest opens a datagram socket, sends a real QUIC Initial, receives a ServerHello and completes a handshake, held by a XAIOS QEMU gate. `B-84` |
+| WT-45 | P0 | c99, transport | QUIC transport parameters are carried as opaque bytes. Nothing encodes the client's set or validates the peer's, so no flow-control limit, idle timeout or connection ID is actually known. | The client's parameters are encoded, the server's are parsed, and a parameter that violates RFC 9000 is refused. `B-85` |
+| WT-46 | P0 | c99, transport | There is no QUIC connection runtime: no packet number spaces, CRYPTO stream reassembly, ACK or loss recovery, connection IDs, Retry or Version Negotiation. | A connection can be established, carry a stream, lose a packet and recover. `B-86` |
+| WT-47 | P1 | c99, security | 0-RTT is not implemented, and neither is what it needs. The early-data encryption level is deliberately absent rather than present and unavailable. | The `c e traffic` and binder branches of the key schedule, a session-ticket store, and an early-data level. `B-87` |
+| WT-48 | P1 | c99, protocol | A HelloRetryRequest is refused by name rather than handled, so a server that wants a different group cannot be reached. | The transcript is rewritten with the synthetic `message_hash`, a second ClientHello is sent, and a second retry is refused. `B-88` |
+| WT-49 | P2 | c99, protocol | A CertificateRequest is answered with an empty Certificate and no CertificateVerify. This is conformant, and it is also the whole of client authentication. | Client certificates, if XAIOS ever has a use for them. `B-89` |
+| WT-50 | P1 | c99, security | No P-384 or P-521 certificate has been through the verifier. The generated ECDSA fixture is P-256, so two of the three ECDSA schemes this module advertises have never seen a real certificate. | A generated P-384 and P-521 fixture, in the shape of `generate_wt_ecdsa_vectors.py`. `B-90` |
+| WT-51 | P2 | c99, build | The module has never been built or booted for RISC-V. `make compile-check` covers aarch64 and x86_64 freestanding and the host; no RISC-V cross-toolchain is installed on the development machine. | `userspace/wt/` compiles for riscv64 and the suite runs there. `B-91` |
+| WT-52 | P2 | c99, api | Two views outlive the buffers they point into by documented contract rather than by construction: the Certificate message is borrowed until CertificateVerify, and the peer's transport parameters are returned as a view into the EncryptedExtensions buffer. | The client owns the bytes it keeps, or the receive path takes a buffer it owns. `B-92` |
+| WT-53 | P2 | c99, api | The client's flight is valid only until the next call, and QUIC retransmits a lost Finished with the same keys. Nothing says so at the type level. | The flight outlives the call that produced it, or the API says it does not. `B-93` |
 
 ## Resolved
 
