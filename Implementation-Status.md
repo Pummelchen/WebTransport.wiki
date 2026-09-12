@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 33 test files and 74,692 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 34 test files and 74,872 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -196,8 +196,12 @@ encoder for a payload the caller has not produced yet, and a walk of a still-pro
 layout alone, since the packet number's length and the reserved bits are both behind the mask. That
 walk is why the test flips every byte of a packet and requires the frames never come back: a round
 trip would let a mistake shared by both directions pass (`WT-72` records the minimum packet size it
-implies). The resource limits and the IPv4/IPv6 UDP runtime -- the phase's completion criterion --
-follow. Four defects were found
+implies). its seventh is the IPv4/IPv6 UDP socket layer -- whole datagrams between two addresses, every syscall
+classification in one place with a status (`WT_ERR_IO`) for what it cannot classify, `IPV6_V6ONLY` set
+explicitly rather than left to a platform default, and a datagram larger than the buffer reported as a
+truncation with no length rather than returned short (WT-36). The connection runtime that drives that
+socket -- its event loop, its timers and its resource limits -- is the phase's completion criterion and
+is what follows. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
