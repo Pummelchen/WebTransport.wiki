@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 38 test files and 75,734 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 38 test files and 75,768 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -207,7 +207,7 @@ receive, unprotect, walk, acknowledge, account) without a handshake, which is ho
 `tests/unit/test_quic_connection.c` runs two connections over two loopback sockets on IPv4 and IPv6.
 Its ninth is the CRYPTO stream, the reassembler the TLS handshake driver needs: a bounded window with a
 bitmap of what has arrived, delivering only up to the first hole, and a send half that keeps what was
-sent because a packet can be declared lost after a later one was acknowledged. Its twenty-second is the bounded stream table of `quic/stream.h` -- the resource limit the plan names --
+sent because a packet can be declared lost after a later one was acknowledged. Its twenty-third is the connection owning that table and opening streams through it. Its twenty-second is the bounded stream table of `quic/stream.h` -- the resource limit the plan names --
 and its twenty-first is the four fields of a stream number read and written in one place, the first piece of
 the stream layer. Its twentieth is the frame-permission rule of RFC 9000 sections 12.4 and 12.5 -- a frame in the wrong
 packet type is refused, including a CRYPTO frame at the application level. Its nineteenth is HANDSHAKE_DONE only reaching a client (a server that receives one refuses the
