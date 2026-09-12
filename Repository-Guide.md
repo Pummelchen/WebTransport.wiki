@@ -23,7 +23,7 @@
 | `Swift/*.sh` | API compatibility, release, interoperability, manifest-sync, and soak workflows. |
 | `Swift/interop-docker/` | Containerized third-party peers used by `run-docker-interop.sh`. |
 | `.github/workflows/swift-ci.yml` | Build, DocC, API, release, test, and conformance CI. |
-| `C99/`, `CPP/` | Planned future ports; no working protocol implementation. |
+| `C99/` | Planned future port; no working protocol implementation. |
 
 ## Choose the owning module
 
@@ -45,7 +45,7 @@ The two manifests intentionally expose different product sets. Keep shared targe
 
 ## Generated output
 
-Do not commit generated content under `.build/`, `Swift/.build/`, `.webtransport-cli-logs/`, `C99/out/`, or `CPP/out/`. The planned-port `out/` directories contain tracked README and ignore files; generated children remain local.
+Do not commit generated content under `.build/`, `Swift/.build/`, `.webtransport-cli-logs/`, or `C99/out/`. The planned-port `out/` directory contains tracked README and ignore files; generated children remain local.
 
 ## Change discipline
 

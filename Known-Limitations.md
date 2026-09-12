@@ -69,7 +69,7 @@ session without perturbing it.
 
 ## Repository scope
 
-- `C99/` and `CPP/` are plans and skeletons, not working implementations.
+- `C99/` is a plan and a skeleton, not a working implementation.
 - The root and nested Swift package manifests have intentionally different product sets and must be kept synchronized for shared modules. `Swift/check-manifest-sync.sh` enforces this in CI.
 - Formatting is described by `.swift-format` and enforced in CI as a blocking gate. Run `swift format --recursive --in-place Swift/Sources Swift/Tests` before pushing.
 

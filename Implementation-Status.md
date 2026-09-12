@@ -59,7 +59,7 @@ The repository-root package exports the high-level `WebTransport` product, six l
 
 ## Planned ports
 
-`C99/` and `CPP/` contain implementation plans, directory skeletons, and platform placeholders. Neither tree contains a working protocol stack, build system, CLI implementation, or conformance suite. Their status must remain “planned” until runnable code and equivalent evidence exist.
+`C99/` contains an implementation plan, a directory skeleton, and platform placeholders. It contains no working protocol stack, build system, CLI implementation, or conformance suite, and its status must remain “planned” until runnable code and equivalent evidence exist.
 
 The two trees are **independent ports**, not layers of one another: they share no files, and each has its own application names (`wt-client-c99` versus `wt-client`). Work on one does not depend on the other.
 
