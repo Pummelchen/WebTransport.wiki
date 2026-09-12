@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 30 test files and 74,388 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 32 test files and 74,544 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -183,7 +183,8 @@ detection and probe timeouts, section 6's packet and time thresholds with the lo
 and the backoff that goes with them; its third is congestion control, section 7's NewReno with the
 recovery epoch that makes a burst of losses cost one halving; its fourth is the stream state machines
 and flow control, where flow control counts offsets rather than delivered bytes so a gap cannot escape
-the accounting. DATAGRAM, close and the UDP runtime follow. Four defects were found
+the accounting; its fifth is QUIC DATAGRAM and the close paths. The resource limits and the IPv4/IPv6
+UDP runtime -- the phase's completion criterion -- follow. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
