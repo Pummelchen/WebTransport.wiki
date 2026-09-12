@@ -130,6 +130,23 @@ The size remains roughly 15,000 to 25,000 lines of C99. The Swift side is measur
 lines across 49 files; the QUIC runtime and the TLS 1.3 handshake have no Swift counterpart
 to size against, so the range still carries real uncertainty.
 
-Open items are tracked as `WT-3` to `WT-43` on the [[Project Tracker|Project-Tracker]],
-which is the only task list for this repository. `WT-35` through `WT-43` were added by the
-C99 work on the XAIOS side, and each names the XAIOS tracker entry it corresponds to.
+### The portable C99 implementation in this repository
+
+The `C99/` directory is a second, portable implementation, built from the Swift
+library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
+fourteen phases. **Phase 0 is complete** on `main` at `a922521`: a CMake project
+producing a static and a shared library and the three CLI tools, ten core modules
+(checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
+interface, status model, logging surface, monotonic clock, endian helpers,
+version), 5,392 checks in ten test files that pass under CTest and under
+AddressSanitizer and UndefinedBehaviorSanitizer, an install tree with a
+`find_package` consumer test, and a `C99 CI` workflow on macOS and Debian.
+
+No protocol code exists yet, so the draft-16 score stays 0%. Phases 1 to 14 are
+`WT-54` to `WT-67` on the [[Project Tracker|Project-Tracker]], each with what it
+would take to close it.
+
+Open items are tracked as `WT-3` to `WT-67` on the [[Project Tracker|Project-Tracker]],
+which is the only task list for this repository. `WT-35` through `WT-53` were added by the
+XAIOS-side C99 work, each naming the XAIOS tracker entry it corresponds to, and `WT-54`
+through `WT-67` by the portable C99 implementation in `C99/`.

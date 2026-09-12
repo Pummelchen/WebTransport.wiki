@@ -12,7 +12,7 @@ WebTransport is an actively developed Swift reference implementation of WebTrans
 | Toolchain | Xcode 26.6 or later, Swift 6.3.3 or later, Swift language mode 6 |
 | Runtime | Network.framework QUIC with Apple Security and CryptoKit |
 
-The Swift compliance matrix passes in full. The `C99/` tree is a forward-looking plan, not a working protocol port.
+The Swift compliance matrix passes in full. The `C99/` tree is a second implementation in progress: Phase 0 of its plan (build system, core utilities, tests, CI) is complete on `main`, and the protocol phases are not started, so it implements no protocol yet.
 
 ## Project intent
 

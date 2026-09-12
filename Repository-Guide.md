@@ -23,7 +23,8 @@
 | `Swift/*.sh` | API compatibility, release, interoperability, manifest-sync, and soak workflows. |
 | `Swift/interop-docker/` | Containerized third-party peers used by `run-docker-interop.sh`. |
 | `.github/workflows/swift-ci.yml` | Build, DocC, API, release, test, and conformance CI. |
-| `C99/` | Planned future port; no working protocol implementation. |
+| `C99/` | The portable C99 port. `C99/CMakeLists.txt`, `C99/include/webtransport/`, `C99/src/core/`, `C99/tests/` and `C99/apps/` hold Phase 0 of `C99/IMPLEMENTATION_PLAN.md`: a working build, a tested core, and no protocol code yet. |
+| `.github/workflows/c99-ci.yml` | C99 build, unit tests, sanitizer tests, package consumer and CLI smoke on macOS and Debian. |
 
 ## Choose the owning module
 

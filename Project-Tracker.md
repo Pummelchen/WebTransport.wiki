@@ -4,9 +4,11 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.6, recording the XAIOS-side
-C99 work, which is on XAIOS `main` as of `471349d`. Paused there; the remaining
-tasks are under Current tasks.
+Last updated: 13 September 2026, at release 1.3.6. Records two bodies of
+work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
+XAIOS `main` as of `471349d`) and the portable C99 implementation in this
+repository under `C99/` (`WT-54` to `WT-67`, Phase 0 complete on `main` at
+`a922521`).
 
 ## How to use this page
 
@@ -57,6 +59,33 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 | WT-37 | P3 | c99, config | XAIOS builds freestanding: `-ffreestanding -fno-builtin -fno-pic -fno-pie`, `--target=aarch64-none-elf`, with its own linker script and `crt0.S`, and picolibc is currently an **empty placeholder** directory built on demand by `scripts/build-libc.sh`. | **Verified**. The port must build the same way, which means no dynamic loading, no `errno`-driven libc behaviour to rely on, and its own allocator strategy. This is a build-system constraint rather than a blocker, but every `#include` must come from the sysroot. |
 | WT-38 | P3 | c99, transport | XAIOS's network stack exists in kernel (`kernel/net/`: `ipv4.c`, `ipv6.c`, `arp.c`, `ndp.c`, `routing.c`, `socket_buffer.c`, `net_device.h`, plus `e1000e`, `virtio_net`, `vmxnet3` drivers) with IPv6 dual-stack addressing through `xaios_ip_addr_t`. | **Verified**. Recording it so the C99 plan's "platform runtime" section names the real backend instead of a generic BSD socket layer. Note the target's socket surface is a **capability-checked syscall API** (`XAIOS_CAP_NET_SOCKET` per process), not raw POSIX. |
 | WT-39 | P2 | c99, transport | `NETWORK_MAX_LISTENERS` is 16 and one row serves both TCP and UDP, so sixteen concurrent endpoints of either kind exhausts it. `WT-35` made every datagram socket register one, which is what makes this reachable without anything asking for it. | **New, found while implementing WT-35 on the XAIOS side** (`webtransport` branch, commit `4ddd7d8`). The registration path logs `network: UDP listener registry full` and returns void, so a socket that is refused a row is left with no reply path and no error to the caller. QUIC's own connection counts are bounded well below sixteen in the current design, so nothing here reaches it; it is recorded because the limit is now on a path that did not ask for it. |
+
+## C99 implementation phases
+
+The C99 port is tracked against `C99/IMPLEMENTATION_PLAN.md`, which has fourteen
+phases and a definition of done. They are recorded here so that the one project
+tracker says where the work actually is, rather than only what is outstanding.
+
+| Phase | What it is | Status |
+|---|---|---|
+| 0 | Build system, core utilities, allocator, status model, CI skeleton | **Complete** on `main` at `a922521`: CMake producing static and shared libraries and the three CLI tools, ten core modules, 10 test files with 5,392 checks passing under CTest and under AddressSanitizer and UndefinedBehaviorSanitizer, an install tree with a `find_package` consumer test, and a `C99 CI` workflow on macOS/clang and Debian/gcc and clang. |
+| 1 | QUIC wire core: varints, frames, packets, packet numbers, transport parameters, connection IDs | Not started. `WT-54` |
+| 2 | Crypto provider and packet protection: HKDF, AEAD, header protection, Initial secrets, key update | Not started. `WT-55` |
+| 3 | TLS 1.3 for QUIC: handshake, extensions, certificate messages, key schedule, trust policy | Not started. `WT-56` |
+| 4 | QUIC connection runtime: packet number spaces, ACK, loss and PTO, streams, flow control, datagrams, close, IPv4 and IPv6 | Not started. `WT-57` |
+| 5 | HTTP/3 core: frames, SETTINGS, control and request streams, GOAWAY, error mapping | Not started. `WT-58` |
+| 6 | QPACK: static table, Huffman, literals, dynamic table, encoder and decoder streams | Not started. `WT-59` |
+| 7 | WebTransport draft-16: extended CONNECT, stream and datagram prefixes, sessions, close and drain, capsules | Not started. `WT-60` |
+| 8 | Public C API: opaque handles, callbacks, backpressure, blocking helpers | Not started. `WT-61` |
+| 9 | CLI apps: `wt-client-c99`, `wt-server-c99`, `wt-conformance-c99` | Stubs only, and they exit 3 rather than 0 so a script cannot read them as working. `WT-62` |
+| 10 | Test port: mirror the Swift suites, malformed input, resource exhaustion, fuzzing | Partly: the Phase 0 core has unit tests. The protocol suites are not started. `WT-63` |
+| 11 | External interop against the five VPS endpoints | Not started. `WT-64` |
+| 12 | Cross-platform CI: macOS, Debian, FreeBSD, Windows | Partly: macOS and Debian are green in `C99 CI`. FreeBSD and Windows runners are not on it; Windows also waits on the WSA runtime in Phase 4. `WT-65` |
+| 13 | Production hardening: sanitizers, fuzzing, static analysis, no unchecked narrowing | Partly: `-Wconversion` and warnings-as-errors are on, and the sanitizer configuration runs in CI. The rest waits on the protocol. `WT-66` |
+| 14 | Release readiness: API docs, artifacts, checksums, interop proof table | Not started. `WT-67` |
+
+The draft-16 score in `C99/README.md` is still **0%** and stays there until the
+protocol phases land: Phase 0 is the foundation, not the protocol.
 
 ## Current tasks
 
