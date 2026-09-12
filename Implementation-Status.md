@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 25 test files and 73,756 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 26 test files and 73,846 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -173,14 +173,16 @@ behind a prompt-free policy that mirrors the Swift library's trust modes, with R
 CertificateVerify verified end to end. Phase 3's sixth part is the client handshake state machine, driven end to end
 by RFC 8448's recorded flight: started with the RFC's ClientHello and client key, it must
 produce the RFC's own handshake secrets, application secrets and client Finished. Three
-defects came out of that test, all of them one message out of step in the transcript. The rest
-of Phase 3 -- the server side of the same handshake -- is next. Four defects were found
+defects came out of that test, all of them one message out of step in the transcript. Phase
+3's seventh part is the server handshake, tested by running a whole handshake between the two
+halves and requiring that they agree on the application secrets in opposite directions.
+**Phase 3 is complete.** Phase 4, the QUIC connection runtime, is next: it has a handshake to
+drive, and the CRYPTO-stream walking it needs is in place. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
-No TLS, HTTP/3 or WebTransport code exists yet, so the draft-16 score stays 0%.
-Phases 3 to 14 are `WT-56` to `WT-67` on the [[Project Tracker|Project-Tracker]],
-each with what it would take to close it
+No HTTP/3 or WebTransport code exists yet, so the draft-16 score stays 0%. Phases 4 to 14 are
+`WT-57` to `WT-67` on the [[Project Tracker|Project-Tracker]], each with what it would take to close it
 
 Open items are tracked as `WT-3` to `WT-67` on the [[Project Tracker|Project-Tracker]],
 which is the only task list for this repository. `WT-35` through `WT-53` were added by the
