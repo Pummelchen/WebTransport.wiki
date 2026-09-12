@@ -96,15 +96,20 @@ for QUIC, so the handshake cannot be delegated. Writing that state machine in C9
 BearSSL's primitives is the largest single workstream in the port — the crypto is solved, and
 the handshake is new code with no counterpart in either repository.
 
-That work is now most of the way done on the XAIOS side. `userspace/wt/` carries the key
+That work is done, on the XAIOS side and on `main` as of `787622c`, short of three
+things named below. `userspace/wt/` carries the key
 schedule, QUIC packet protection, TLS handshake framing and the transcript, a ClientHello
-builder, ServerHello, EncryptedExtensions, Certificate and CertificateVerify parsers, x25519,
-the Finished MAC, the CertificateVerify signature check, the pinned-key policy, and the client
-handshake state machine that sequences them. The pieces are checked against RFC 8446, 8448,
-9001 and 7748 by host suites that run in CI, the RFC vectors are extracted from the RFC text
-rather than transcribed, and two Python oracles recompute them independently. What is not
-written is 0-RTT, session tickets, HelloRetryRequest (refused by name rather than mishandled),
-and client authentication beyond the empty Certificate a client with no certificate sends.
+builder, ServerHello, EncryptedExtensions, CertificateRequest, Certificate and CertificateVerify
+parsers, x25519, the Finished MAC, the CertificateVerify signature check, the pinned-key policy,
+and the client handshake state machine that sequences them. **1208 host checks** against RFC
+8446, 8448, 9001, 7301 and 7748 run in XAIOS CI and under AddressSanitizer and
+UndefinedBehaviorSanitizer; the RFC vectors are extracted from the RFC text rather than
+transcribed and two Python oracles recompute them; and the handshake completes end to end
+against a server flight built by an independent Python implementation, which is what makes the
+client's own Finished a check rather than a tautology. What is not written is 0-RTT and the
+session tickets it needs, so there is no early-data encryption level at all; HelloRetryRequest,
+which is refused by name rather than mishandled; and client authentication beyond the empty
+Certificate a client with no certificate sends.
 
 The trust model is decided, and it is the one `xapt` already uses: **one pinned operator
 key**. `xapt` verifies identity against an operator-set RSA public key rather than building a
@@ -125,6 +130,6 @@ The size remains roughly 15,000 to 25,000 lines of C99. The Swift side is measur
 lines across 49 files; the QUIC runtime and the TLS 1.3 handshake have no Swift counterpart
 to size against, so the range still carries real uncertainty.
 
-Open items are tracked as `WT-3` to `WT-39` on the [[Project Tracker|Project-Tracker]],
-which is the only task list for this repository. `WT-35` through `WT-39` were added by the
+Open items are tracked as `WT-3` to `WT-43` on the [[Project Tracker|Project-Tracker]],
+which is the only task list for this repository. `WT-35` through `WT-43` were added by the
 C99 work on the XAIOS side, and each names the XAIOS tracker entry it corresponds to.
