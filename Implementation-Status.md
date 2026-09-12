@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 34 test files and 74,872 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 35 test files and 75,163 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -199,9 +199,18 @@ trip would let a mistake shared by both directions pass (`WT-72` records the min
 implies); its seventh is the IPv4/IPv6 UDP socket layer -- whole datagrams between two addresses, every syscall
 classification in one place with a status (`WT_ERR_IO`) for what it cannot classify, `IPV6_V6ONLY` set
 explicitly rather than left to a platform default, and a datagram larger than the buffer reported as a
-truncation with no length rather than returned short (WT-36). The connection runtime that drives that
-socket -- its event loop, its timers and its resource limits -- is the phase's completion criterion and
-is what follows. Four defects were found
+truncation with no length rather than returned short (WT-36). Its eighth is the connection runtime over that
+socket: the three packet number spaces and their keys, the acknowledgement debt with its delay timer,
+the sent-packet list with loss detection and probe timeouts, NewReno, the close paths, and a handler
+seam for the frames it does not own -- so a packet travels the whole path (build, protect, send,
+receive, unprotect, walk, acknowledge, account) without a handshake, which is how
+`tests/unit/test_quic_connection.c` runs two connections over two loopback sockets on IPv4 and IPv6.
+The phase's completion criterion is therefore met at the packet level; the TLS handshake driven over
+CRYPTO, the stream frames and their flow control, the resource limits, cancellation and the server's
+connection ID issuance and Retry are what the phase still needs. One defect was found and fixed on the
+way (`WT-74`): a connection with no round trip sample armed no probe timeout at all, so a client whose
+first Initial was lost would never retransmit it -- RFC 9002 section 6.2.1's initial round trip is now
+the runtime's fallback. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
