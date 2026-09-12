@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 23 test files and 73,569 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 23 test files and 73,601 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -165,9 +165,11 @@ extension codecs: the four-byte framing, the extension list and the typed extens
 and the ClientHello and ServerHello parsed into views, re-encoded byte for byte and
 built from parameters, with RFC 8448's own ClientHello as the round-trip vector. Phase 3's third part is the
 X25519 key agreement, checked against RFC 7748's vectors and against RFC 8448's own
-shared secret, which is what ties the key agreement to the key schedule. The rest of
-Phase 3 -- the certificate messages, certificate validation through OpenSSL, the trust
-policy and the two state machines -- is next. Four defects were found
+shared secret, which is what ties the key agreement to the key schedule. Phase 3's fourth part is the
+certificate messages: Certificate, CertificateVerify and Finished as framing, with nothing
+validated at that layer, which is what lets them be pinned to RFC 8448's own bytes. The
+rest of Phase 3 -- certificate validation through OpenSSL, the CertificateVerify signature
+check, the trust policy and the two state machines -- is next. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
