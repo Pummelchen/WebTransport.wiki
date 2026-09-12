@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 36 test files and 75,260 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 37 test files and 75,368 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -207,10 +207,15 @@ receive, unprotect, walk, acknowledge, account) without a handshake, which is ho
 `tests/unit/test_quic_connection.c` runs two connections over two loopback sockets on IPv4 and IPv6.
 Its ninth is the CRYPTO stream, the reassembler the TLS handshake driver needs: a bounded window with a
 bitmap of what has arrived, delivering only up to the first hole, and a send half that keeps what was
-sent because a packet can be declared lost after a later one was acknowledged. The phase's completion
-criterion is therefore met at the packet level; the TLS handshake driver over CRYPTO, the stream frames
+sent because a packet can be declared lost after a later one was acknowledged. Its tenth is the TLS 1.3
+handshake driver over CRYPTO, which joins the message-at-a-time TLS machine to the packet layer and
+carries a whole handshake -- real certificate, signature and trust check -- between two connections over
+real loopback sockets on IPv4 and IPv6, ending with a 1-RTT frame the server reads. THE PHASE'S
+COMPLETION CRITERION IS THEREFORE MET END TO END (local IPv4 and IPv6 QUIC loopback); the stream frames
 and their flow control, the resource limits, cancellation and the server's connection ID issuance and
-Retry are what the phase still needs. One defect was found and fixed on the
+Retry are what the phase still needs. Three defects were found by running the real handshake and are
+fixed (`WT-75` the loss list keyed per space, `WT-76` short headers carrying long header fields,
+`WT-77` stale ALPN and transport parameter views). One defect was found and fixed on the
 way (`WT-74`): a connection with no round trip sample armed no probe timeout at all, so a client whose
 first Initial was lost would never retransmit it -- RFC 9002 section 6.2.1's initial round trip is now
 the runtime's fallback. Four defects were found
