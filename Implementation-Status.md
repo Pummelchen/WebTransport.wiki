@@ -93,16 +93,38 @@ HKDF, SHA-256/384/512, X25519, ECDSA verify on P-256/384/521, and RSA-PSS verify
 as being "for the `xapt` TLS 1.2 client"; `bearssl_ssl.h` defines `BR_TLS10/11/12` with no
 `BR_TLS13`, and there is no TLS 1.3 source in the tree. RFC 9001 makes TLS 1.3 mandatory
 for QUIC, so the handshake cannot be delegated. Writing that state machine in C99 on top of
-BearSSL's primitives is now the largest single workstream in the port — the crypto is
-solved, but the handshake is new code with no counterpart in either repository.
+BearSSL's primitives is the largest single workstream in the port — the crypto is solved, and
+the handshake is new code with no counterpart in either repository.
 
-The trust model is largely answered by how XAIOS already behaves: `xapt` verifies identity
-against an operator-set RSA public key pin rather than building a general path. Adopting the
-same model for WebTransport would remove general X.509 path building from scope.
+That work is now most of the way done on the XAIOS side. `userspace/wt/` carries the key
+schedule, QUIC packet protection, TLS handshake framing and the transcript, a ClientHello
+builder, ServerHello, EncryptedExtensions, Certificate and CertificateVerify parsers, x25519,
+the Finished MAC, the CertificateVerify signature check, the pinned-key policy, and the client
+handshake state machine that sequences them. The pieces are checked against RFC 8446, 8448,
+9001 and 7748 by host suites that run in CI, the RFC vectors are extracted from the RFC text
+rather than transcribed, and two Python oracles recompute them independently. What is not
+written is 0-RTT, session tickets, HelloRetryRequest (refused by name rather than mishandled),
+and client authentication beyond the empty Certificate a client with no certificate sends.
+
+The trust model is decided, and it is the one `xapt` already uses: **one pinned operator
+key**. `xapt` verifies identity against an operator-set RSA public key rather than building a
+general path, and WebTransport adopts the same model, which removes general X.509 path
+building, a trust store, a clock and a revocation story from scope. It is implemented on the
+XAIOS side in `userspace/wt/src/wt_tls_pin.c`: an unset pin refuses everything rather than
+accepting anything, and a certificate has to pass two independent checks -- it must carry the
+pinned key, and its signature over the transcript must verify under that key. Neither alone is
+sufficient: a pin by itself accepts a certificate anyone could copy, and a signature check by
+itself accepts any self-signed key an attacker generated.
+
+What a pin does not do is authenticate a name. It answers "is this the machine this image was
+built to talk to", not "is this the host that DNS named", and every deployment that pins gives
+up being redirected. That is the trade rather than an oversight, and
+[[Security and Trust|Security-and-Trust]] states it for the Swift side too.
 
 The size remains roughly 15,000 to 25,000 lines of C99. The Swift side is measured at 17,126
 lines across 49 files; the QUIC runtime and the TLS 1.3 handshake have no Swift counterpart
 to size against, so the range still carries real uncertainty.
 
-Open items are tracked as `WT-3` to `WT-15` on the [[Project Tracker|Project-Tracker]],
-which is the only task list for this repository.
+Open items are tracked as `WT-3` to `WT-39` on the [[Project Tracker|Project-Tracker]],
+which is the only task list for this repository. `WT-35` through `WT-39` were added by the
+C99 work on the XAIOS side, and each names the XAIOS tracker entry it corresponds to.
