@@ -65,33 +65,44 @@ The two trees are **independent ports**, not layers of one another: they share n
 
 ### C99 target
 
-The C99 port is intended for an OS whose constraint is no C++ **support of any kind**. The
-operator has confirmed two things that shrink the problem considerably:
+The C99 port targets **XAIOS**, which has no C++ support and never will. The repository
+has been inspected directly, and the constraint is satisfied at the source level:
+XAIOS contains 596 C files, 239 headers and 58 assembly files, and **zero** C++, `.cc`,
+`.cxx` or `.hpp` files. A pure C99 port introduces no C++ and needs no C++ runtime.
 
-- The OS has a full C99 libc, so allocations, `memcpy`, `snprintf` and integer types are
-  available and the plan's configurable-allocator design can stand as written.
-- The OS has a full, tested, Unix-compatible network stack, so the UDP runtime can use a
-  POSIX socket backend rather than a bespoke NIC API.
+Three earlier assumptions are now settled:
 
-In practice the port's dependency surface is **ISO C99 plus POSIX.1-2008**, not ISO C99
-alone: `SOCK_DGRAM`, `sendto`/`recvmsg`, `poll`, `clock_gettime` and `close` are POSIX.
-That is verified by compiling a probe, which binds a UDP socket, creates an IPv6 socket and
-reads `CLOCK_MONOTONIC` cleanly under `-std=c99 -pedantic -Werror`.
+- **libc.** XAIOS provides picolibc, built freestanding into a sysroot by
+  `scripts/build-libc.sh` and layered with `userspace/libc/`. The plan's configurable
+  allocator stands as written.
+- **Network stack.** XAIOS has a full kernel stack — IPv4, IPv6, ARP, NDP, routing,
+  `socket_buffer`, and `e1000e`/`virtio_net`/`vmxnet3` drivers — exposed to userspace
+  through a capability-checked syscall API (`XAIOS_SYSCALL_NET_SEND`,
+  `_NET_RECV`, `_NET_LISTEN`, `_NET_RESOLVE`), not raw POSIX sockets. `xaios_net_sendto`
+  and `xaios_net_recvfrom` carry real datagrams, including ARP resolution with a bounded
+  retry on first contact.
+- **Crypto.** OpenSSL cannot be used — XAIOS has none. It vendors **BearSSL** instead,
+  and `scripts/build-bearssl.sh` compiles every `src/**/*.c` of it with
+  `-std=c99 -ffreestanding -fno-builtin -Os -Wall -Wextra -Werror`, so the whole
+  library is available rather than only the objects `xapt` links.
 
-One assumption needs confirming before Phase 2. `C99/IMPLEMENTATION_PLAN.md` names
-**OpenSSL 3.x** as the source of every crypto primitive and of X.509 validation. The
-library is C, not C++ — its own `INSTALL.md` requires make, Perl 5 with core modules,
-`Text::Template` and an ANSI C compiler, with C++ only for an optional header-compatibility
-test — so a target with no C++ support is not by itself a blocker. What is unconfirmed is
-whether OpenSSL or another C-only X.509 provider is present on the target or must be
-cross-compiled and vendored. Until that is answered, Phase 2 has no crypto provider, and
-whether X.509 path validation is integrated or written by hand remains the dominant
-security and schedule risk in the port. The trust model is an open decision recorded as
-`WT-12`.
+BearSSL supplies the primitives a TLS 1.3 implementation needs: AES-GCM, ChaCha20-Poly1305,
+HKDF, SHA-256/384/512, X25519, ECDSA verify on P-256/384/521, and RSA-PSS verify.
 
-The size is estimated at roughly 15,000 to 25,000 lines of C99. The Swift side is measured
-at 17,126 lines across 49 files; the QUIC-runtime-from-scratch and crypto/X.509 portions
-have no Swift counterpart to size against, so that range carries real uncertainty.
+**It does not supply TLS 1.3, and QUIC requires TLS 1.3.** The vendored copy is documented
+as being "for the `xapt` TLS 1.2 client"; `bearssl_ssl.h` defines `BR_TLS10/11/12` with no
+`BR_TLS13`, and there is no TLS 1.3 source in the tree. RFC 9001 makes TLS 1.3 mandatory
+for QUIC, so the handshake cannot be delegated. Writing that state machine in C99 on top of
+BearSSL's primitives is now the largest single workstream in the port — the crypto is
+solved, but the handshake is new code with no counterpart in either repository.
+
+The trust model is largely answered by how XAIOS already behaves: `xapt` verifies identity
+against an operator-set RSA public key pin rather than building a general path. Adopting the
+same model for WebTransport would remove general X.509 path building from scope.
+
+The size remains roughly 15,000 to 25,000 lines of C99. The Swift side is measured at 17,126
+lines across 49 files; the QUIC runtime and the TLS 1.3 handshake have no Swift counterpart
+to size against, so the range still carries real uncertainty.
 
 Open items are tracked as `WT-3` to `WT-15` on the [[Project Tracker|Project-Tracker]],
 which is the only task list for this repository.
