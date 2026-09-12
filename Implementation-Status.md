@@ -59,7 +59,7 @@ The repository-root package exports the high-level `WebTransport` product, six l
 
 ## Planned ports
 
-`C99/` contains an implementation plan, a directory skeleton, and platform placeholders. It contains no working protocol stack, build system, CLI implementation, or conformance suite, and its status must remain “planned” until runnable code and equivalent evidence exist.
+`C99/` now contains a working, tested implementation of the QUIC wire core and of QUIC's cryptographic packet protection, on top of a build system and a conformance suite of its own; "planned" no longer describes it, and the detail is in *The portable C99 implementation in this repository* below. What it still has no code for is TLS, the QUIC connection runtime, HTTP/3, QPACK and the WebTransport session, so no WebTransport session can be established yet.
 
 The two trees are **independent ports**, not layers of one another: they share no files, and each has its own application names (`wt-client-c99` versus `wt-client`). Work on one does not depend on the other.
 
@@ -134,7 +134,8 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phases 0 and 1 are complete** on `main` at `d5ec5ac`. Phase 0 is the CMake
+fourteen phases. **Phases 0, 1 and 2 are complete** on `main`, the latest at `53a86ec`.
+Phase 0 is the CMake
 project -- a static and a shared library, the three CLI tools, ten core modules
 (checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
 interface, status model, logging surface, monotonic clock, endian helpers,
@@ -143,12 +144,22 @@ workflow on macOS and Debian. Phase 1 is the QUIC wire core: varints, packet
 numbers, every RFC 9000 frame plus the RFC 9221 DATAGRAM pair, long/short/Retry
 packet headers, transport parameters and connection ID retirement, with RFC 9000's
 published varint and packet number examples and RFC 9001 appendix A.2's client
-Initial as vectors. 18 test files and 72,577 checks pass under CTest and under
-AddressSanitizer and UndefinedBehaviorSanitizer.
+Initial as vectors. Phase 2 is the crypto provider and packet protection:
+SHA-256, HMAC, HKDF, AES-128-GCM and ChaCha20-Poly1305, the AES block and ChaCha20
+keystream header protection is built from, then the Initial secret and packet keys,
+the traffic-secret and key-update derivations, the packet nonce, header protection
+and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
+the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
+packet, with their samples, masks, packet numbers and nonce -- re-derived from the
+RFC text by the extractor before they are written, and checked in CI by
+`C99/scripts/check-vectors.sh`. 20 test files and 73,012 checks pass under CTest
+and under AddressSanitizer and UndefinedBehaviorSanitizer. Four defects were found
+while building Phase 2, all of them in code that had never been executed until its
+first test called it; they are recorded in `WT-55`.
 
-No HTTP/3 or WebTransport code exists yet, so the draft-16 score stays 0%. Phases
-2 to 14 are `WT-55` to `WT-67` on the [[Project Tracker|Project-Tracker]], each
-with what it would take to close it.
+No TLS, HTTP/3 or WebTransport code exists yet, so the draft-16 score stays 0%.
+Phases 3 to 14 are `WT-56` to `WT-67` on the [[Project Tracker|Project-Tracker]],
+each with what it would take to close it
 
 Open items are tracked as `WT-3` to `WT-67` on the [[Project Tracker|Project-Tracker]],
 which is the only task list for this repository. `WT-35` through `WT-53` were added by the
