@@ -101,7 +101,7 @@ things named below. `userspace/wt/` carries the key
 schedule, QUIC packet protection, TLS handshake framing and the transcript, a ClientHello
 builder, ServerHello, EncryptedExtensions, CertificateRequest, Certificate and CertificateVerify
 parsers, x25519, the Finished MAC, the CertificateVerify signature check, the pinned-key policy,
-and the client handshake state machine that sequences them. **1208 host checks** against RFC
+and the client handshake state machine that sequences them. **1214 host checks** against RFC
 8446, 8448, 9001, 7301 and 7748 run in XAIOS CI and under AddressSanitizer and
 UndefinedBehaviorSanitizer; the RFC vectors are extracted from the RFC text rather than
 transcribed and two Python oracles recompute them; and the handshake completes end to end
