@@ -153,7 +153,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 24 test files and 73,677 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 25 test files and 73,756 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
@@ -170,8 +170,11 @@ certificate messages: Certificate, CertificateVerify and Finished as framing, wi
 validated at that layer, which is what lets them be pinned to RFC 8448's own bytes. Phase 3's fifth part is
 peer authentication: chain validation through OpenSSL and the CertificateVerify check
 behind a prompt-free policy that mirrors the Swift library's trust modes, with RFC 8448's own
-CertificateVerify verified end to end. The rest of Phase 3 -- the two handshake state
-machines -- is next. Four defects were found
+CertificateVerify verified end to end. Phase 3's sixth part is the client handshake state machine, driven end to end
+by RFC 8448's recorded flight: started with the RFC's ClientHello and client key, it must
+produce the RFC's own handshake secrets, application secrets and client Finished. Three
+defects came out of that test, all of them one message out of step in the transcript. The rest
+of Phase 3 -- the server side of the same handshake -- is next. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
