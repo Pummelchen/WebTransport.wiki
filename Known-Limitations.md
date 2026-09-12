@@ -69,7 +69,7 @@ session without perturbing it.
 
 ## Repository scope
 
-- `C99/` implements no protocol yet. Phase 0 of its plan is complete -- the build system, the core utilities and their tests -- but QUIC, TLS, HTTP/3, QPACK and WebTransport are all still to be written, so its draft-16 score is 0%.
+- `C99/` implements no protocol yet. Phases 0 and 1 of its plan are complete -- the build system and core utilities, then the QUIC wire core (varints, frames, packets, transport parameters, connection IDs) -- but TLS, the QUIC connection runtime, HTTP/3, QPACK and WebTransport are all still to be written, so its draft-16 score is 0%. Its wire core parses and builds QUIC messages; nothing yet decides what to send.
 - The root and nested Swift package manifests have intentionally different product sets and must be kept synchronized for shared modules. `Swift/check-manifest-sync.sh` enforces this in CI.
 - Formatting is described by `.swift-format` and enforced in CI as a blocking gate. Run `swift format --recursive --in-place Swift/Sources Swift/Tests` before pushing.
 

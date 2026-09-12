@@ -134,17 +134,21 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phase 0 is complete** on `main` at `a922521`: a CMake project
-producing a static and a shared library and the three CLI tools, ten core modules
+fourteen phases. **Phases 0 and 1 are complete** on `main` at `d5ec5ac`. Phase 0 is the CMake
+project -- a static and a shared library, the three CLI tools, ten core modules
 (checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
 interface, status model, logging surface, monotonic clock, endian helpers,
-version), 5,392 checks in ten test files that pass under CTest and under
-AddressSanitizer and UndefinedBehaviorSanitizer, an install tree with a
-`find_package` consumer test, and a `C99 CI` workflow on macOS and Debian.
+version), an install tree with a `find_package` consumer test, and a `C99 CI`
+workflow on macOS and Debian. Phase 1 is the QUIC wire core: varints, packet
+numbers, every RFC 9000 frame plus the RFC 9221 DATAGRAM pair, long/short/Retry
+packet headers, transport parameters and connection ID retirement, with RFC 9000's
+published varint and packet number examples and RFC 9001 appendix A.2's client
+Initial as vectors. 18 test files and 72,577 checks pass under CTest and under
+AddressSanitizer and UndefinedBehaviorSanitizer.
 
-No protocol code exists yet, so the draft-16 score stays 0%. Phases 1 to 14 are
-`WT-54` to `WT-67` on the [[Project Tracker|Project-Tracker]], each with what it
-would take to close it.
+No HTTP/3 or WebTransport code exists yet, so the draft-16 score stays 0%. Phases
+2 to 14 are `WT-55` to `WT-67` on the [[Project Tracker|Project-Tracker]], each
+with what it would take to close it.
 
 Open items are tracked as `WT-3` to `WT-67` on the [[Project Tracker|Project-Tracker]],
 which is the only task list for this repository. `WT-35` through `WT-53` were added by the
