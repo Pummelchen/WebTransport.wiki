@@ -196,7 +196,7 @@ encoder for a payload the caller has not produced yet, and a walk of a still-pro
 layout alone, since the packet number's length and the reserved bits are both behind the mask. That
 walk is why the test flips every byte of a packet and requires the frames never come back: a round
 trip would let a mistake shared by both directions pass (`WT-72` records the minimum packet size it
-implies). its seventh is the IPv4/IPv6 UDP socket layer -- whole datagrams between two addresses, every syscall
+implies); its seventh is the IPv4/IPv6 UDP socket layer -- whole datagrams between two addresses, every syscall
 classification in one place with a status (`WT_ERR_IO`) for what it cannot classify, `IPV6_V6ONLY` set
 explicitly rather than left to a platform default, and a datagram larger than the buffer reported as a
 truncation with no length rather than returned short (WT-36). The connection runtime that drives that
