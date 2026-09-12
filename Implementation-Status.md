@@ -176,6 +176,12 @@ produce the RFC's own handshake secrets, application secrets and client Finished
 defects came out of that test, all of them one message out of step in the transcript. Phase
 3's seventh part is the server handshake, tested by running a whole handshake between the two
 halves and requiring that they agree on the application secrets in opposite directions.
+One contract defect was fixed on the way to the runtime (`WT-73`): the packet protection layer
+reported a tag that did not verify as `WT_ERR_PROTOCOL`, while `status.h` defines
+`WT_ERR_AUTHENTICATION` for exactly that case and reserves the protocol error for bytes that violate
+the protocol. The five Phase 2 expectations that pinned the old value were the reason it survived; a
+caller cannot choose between discarding a datagram and closing a connection when both arrive as the
+same error.
 **Phase 3 is complete.** Phase 4, the QUIC connection runtime, has begun: its first part is the
 packet number space -- the received set as a bounded range list, ACK construction, the
 acknowledgement debt and the round trip estimator of RFC 9002 section 5; its second is loss
