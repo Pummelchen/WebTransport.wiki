@@ -134,7 +134,8 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phases 0, 1 and 2 are complete** on `main`, the latest at `53a86ec`.
+fourteen phases. **Phases 0 to 2 are complete and Phase 3 is under way** on `main`,
+the latest at `fafe88e`.
 Phase 0 is the CMake
 project -- a static and a shared library, the three CLI tools, ten core modules
 (checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
@@ -152,8 +153,16 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 20 test files and 73,012 checks pass under CTest
-and under AddressSanitizer and UndefinedBehaviorSanitizer. Four defects were found
+`C99/scripts/check-vectors.sh`. 21 test files and 73,388 checks pass under CTest
+and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
+the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
+extract chains, both directions' traffic secrets, the record keys, the Finished keys
+and verify data, and a running transcript that absorbs whole handshake messages into
+a SHA-256 and reads the hash at each derivation without consuming it. Its vectors are
+RFC 8448 section 3's trace, whose transcript hashes are checked against the handshake
+messages extracted beside them. The rest of Phase 3 -- messages, extensions, the key
+share, certificate validation through OpenSSL, the trust policy and the two state
+machines -- is next. Four defects were found
 while building Phase 2, all of them in code that had never been executed until its
 first test called it; they are recorded in `WT-55`.
 
