@@ -2328,3 +2328,35 @@ exposed as production.
 
 **No defect blocks any of this.** The remaining work is a matrix to write, scenario breadth, two CI legs that
 need portability work first, an interop runner plus a host, and a score that follows the matrix.
+
+## Addendum: the draft-16 compliance matrix, with a checker that keeps it honest (WT-132 closed)
+
+**WT-132** (P2, c99, docs, tests) -- **CLOSED** on `main` at `99e9282`: `docs/COMPLIANCE-MATRIX.md` is the
+document the Definition of Done's first criterion needed -- "full draft-16 spec matrix is implemented" had nothing
+to be measured against. It maps every requirement the draft places on an endpoint to the function that implements
+it and the test that exercises it: the extended CONNECT and its refusals, the response, the session-as-a-request-
+stream rules (including the pseudo-header prohibition in trailers), WebTransport streams and their prefixes
+(including a prefix that arrives in pieces and the REPLAY for a request), datagrams and their advertisement,
+capsules with the strict-increase and `2^60` flow-control rules, drain, close, and the CONNECT stream ending --
+plus rows for the QUIC, HTTP/3 and TLS layers the session runs on.
+
+**The matrix is CHECKED, not trusted**, which is the part worth keeping: `scripts/check-matrix.sh` greps every
+symbol the document names for a C declaration or a **registered CTest name**, and fails if one is missing. A
+matrix that drifts away from the code is then a red build rather than a document that reads like evidence. CI runs
+it beside the vector and package checks. Its first run caught two names that were test names rather than symbols
+-- which is why it searches `CMakeLists.txt` and `scripts/` as well as headers and sources, and why writing a
+checker for a document is worth the ten minutes: the document's own first draft was already wrong in two places.
+
+**Two rows are deliberately not "tested", and are stated rather than hidden:**
+
+- **server push** -- refused deterministically (`H3_ID_ERROR` for a client, `H3_STREAM_CREATION_ERROR` for a
+  server) because the draft does not use it. A refusal, not a missing feature.
+- **a peer that changes its connection ID during the handshake** -- the tests use the SAME connection ID at both
+  ends, which is what makes the Initial keys identical on both sides. A peer that replaced its ID mid-handshake
+  would not be tracked, and that is the recorded transport gap rather than a claimed feature.
+
+With this, the Definition of Done audit's first "partial" is closed: the criteria now stand at **five met, two
+partial, two not met** (scenario breadth `WT-133`, CI legs `WT-134`; interop `WT-135`, README score `WT-136`).
+
+83 CTest tests, green in debug, release and ASan/UBSan; all four check scripts pass (`check-matrix`,
+`check-vectors`, `check-package`, and the CLI contract test).
