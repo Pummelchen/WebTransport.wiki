@@ -4405,3 +4405,34 @@ decoded by *our own decoders* -- and the answer was "our output is right", which
 cannot be concluded from captures and logs alone.
 
 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the SETTINGS payload is right too, so everything we send is read (WT-135)
+
+**WT-135** (P1, c99, http3, tests, interop) -- the last unread part of our own output is read, and it is correct:
+
+```
+00 04 05 ac 7c f0 00 01
+^  ^  ^  ^-----------^  ^
+|  |  |  WT_ENABLED (0x2c7cf000) in QUIC's four-byte varint form
+|  |  the payload's length
+|  the SETTINGS frame (0x04)
+the control stream type (0x00)            ... and the value is 1
+```
+
+**So every part of what this client sends at session start is now read and correct:** the stream types, the
+directions, the SETTINGS frame and its payload, and the request's QPACK field section (CONNECT +
+`:protocol webtransport` + path + authority).
+
+**And the round's own mistake is worth recording, because it is the third of its kind.** My first attempt read the
+stream with a hand-written cursor loop that found nothing, and the assertion failed -- the bytes proved the PARSER
+wrong, not the encoder. That is the third time in this interop work that a hand-written parse of a wire format was
+the thing at fault: the varint transcription ({0x41, 0x02} read as two fields when it is one 258), the oracle
+fields read after the structure was cleared, and now this. The assertions are on bytes for that reason, and the
+comment in the test says so.
+
+**One thing is left between this tree and an interop session: what aioquic's development server expects of a
+WebTransport CONNECT that we do not send** -- an `origin`, a protocol list, a settings-validation flag. That is a
+question about the PEER's requirements rather than about our output, and it is the next thing to read (its source,
+or the Swift suite's client configuration, which talks to the same server).
+
+86 CTest tests green in debug, release and ASan/UBSan; 80,239 checks.
