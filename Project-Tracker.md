@@ -3997,3 +3997,31 @@ line flips when the loss path works, and the next task is one question: **why do
 count as an ack-eliciting packet in flight?**
 
 85 CTest tests green in debug, release and ASan/UBSan; 141 checks in this suite; 80,208 in the tree.
+
+## Addendum: the descriptor IS created -- so the loss is never declared, or is declared after it is gone (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- the question this round asked was "why does a sent 1-RTT STREAM packet not
+count as an ack-eliciting packet in flight", and the reading refines it rather than answering it:
+
+- `wt_quic_connection_send_stream` **does** request a retransmission descriptor: `send_one_frame(..., has_descriptor=1,
+  is_crypto=0, stream_id, offset, length, ...)`, with the comment that says exactly why -- *"a descriptor, so a loss
+  names the stream and the range to send again: the CALLER keeps the bytes -- this layer cannot, and should not --
+  and the lost handler hands the descriptor back to it"*. So the design is right and the descriptor exists.
+- `on_lost` reports a packet's frame only when `tag < WT_QUIC_CONNECTION_FRAMES_MAX && connection->frames[tag].in_use`,
+  and the hook is installed by the runtime, so the reporting path exists too.
+- **And the test still shows the hook never fires.**
+
+So the gap is one of two things, and both are countable rather than readable:
+
+1. the packet is **never declared lost** -- the loss/PTO timer does not fire for the application space in the relay
+   test's 600 rounds (~1.2 s of simulated time, against an initial PTO of 100 ms, so it should fire); or
+2. it **is** declared lost but the descriptor is gone by then -- `free_frame` clears `in_use`, and a descriptor
+   freed early (for instance by the acknowledgement path) would make the loss silent.
+
+**Two counters settle it, in the relay test, in one process:** "packets declared lost, by space" and "descriptors
+in use at the moment of loss". Both belong in the connection and both are exactly the kind of counter this project
+keeps adding when a reading replaces a guess -- this is the fifth time in this interop work that the answer came
+from a measurement rather than from the code.
+
+**Next:** add those two counters (a few lines, no behaviour change), re-run the relay test, and read which of the
+two it is. The tree is otherwise unchanged this round and the record is the result.
