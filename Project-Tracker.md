@@ -1349,3 +1349,27 @@ twenty-odd frame kinds. The if-chain that replaced it carries the reason in the 
 cases would make the two that matter harder to find, which is the opposite of what the warning is for.
 
 71 CTest tests (70 unit suites, 79,558 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the outbound half through a transport table (WT-103)
+
+**WT-103** (P3, c99, http3, tests) -- **CLOSED** on `main` at `a0b56a9` (the fifty-third part): the driver can
+open and start an endpoint's own streams, send a request, a response or a trailer as a HEADERS frame, and send a
+datagram -- and it does none of it by naming a QUIC connection. The transport is a table of three calls
+(`open_stream`, `send_stream`, `send_datagram`). That keeps the HTTP/3 layer independent of the connection
+implementation, and it makes the outbound half testable against a RECORDING transport: what this layer produces
+is the thing under test, and a recorder reads it more exactly than a live handshake would.
+
+**The ordering bug the test found is worth recording, because it is a protocol-shaped bug rather than a typo.**
+The first implementation opened the stream and THEN built the bytes, so a second call to start the endpoint's
+streams -- which the once-per-connection rule refuses -- had already opened a fourth stream before the refusal.
+An orphaned stream is one the peer sees and this endpoint cannot explain, which is exactly the state a
+"refuse, never half-succeed" rule exists to prevent. Both are built before they are opened now, and the test
+asserts the stream count does not move on a refused call. This is the same family as WT-99's "a caller that
+cannot tell 'nothing happened' from 'half of it happened' cannot recover".
+
+Two smaller decisions: the frame and its payload share the driver's scratch at fixed halves, so they cannot
+overlap while a payload stays under half the buffer, a bound the SETTINGS encoder's own limit enforces; and a
+transport that cannot open a stream right now (congestion, `WT_ERR_AGAIN`) passes its refusal straight through,
+because that is a connection condition and not an HTTP/3 one.
+
+71 CTest tests (70 unit suites, 79,581 checks, plus the sample), green in debug, release and ASan/UBSan.
