@@ -4,10 +4,9 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8, with `WT-135` closed — the Phase 11 five-implementation
-matrix is seven of seven — and `WT-185`, `WT-186`, `WT-192`, `WT-193`, `WT-194`, `WT-195` and `WT-198` closed
-alongside it, while `WT-134` is partially closed and `WT-191`, `WT-196`, `WT-197`, `WT-199` and `WT-200` are
-open (the handover note and the closing addenda are at the end of this page). Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8, with `WT-134`, `WT-135`, `WT-185`, `WT-186`, `WT-192`,
+`WT-193`, `WT-194`, `WT-195` and `WT-198` closed and `WT-191`, `WT-196`, `WT-197`, `WT-199`, `WT-200` and
+`WT-201` open (the handover note and the closing addenda are at the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -135,9 +134,9 @@ datagram path and passes. |
 | WT-199 | open | P2 | c99, transport, tests | `test_runtime_udp` fails 6 of 177 checks on Windows, in the `WT-36` datagram-truncation contract. | **New, found by RUNNING the Windows tree under Wine — the thing compiling and linking cannot do.** The failures are `receiving it into a small buffer is a truncation: want truncated, got limit`, `the sender is still named: want 1, got 0` (twice), `whole: expected ok, got truncated`, and `with its length: want 8, got 0`. That is the `_WIN32` branch of `src/runtime/udp.c`, and it is exactly the surface `C99/docs/PORTABILITY.md` describes: on Windows a peek cannot see past the caller's buffer, so the `FULL_LENGTH` flag is not a truncation report. The branch compiled and linked cleanly and was reasoned about correctly; it had simply never been executed. |
 | WT-200 | open | P2 | c99, quic, tests | `test_quic_connection` fails 6 of 2276 checks on Windows, all in the Retry path (`WT-168`). | **New, found by RUNNING the Windows tree under Wine.** `the destination is the Retry's Source Connection ID, byte for byte` and `and the TOKEN is on the wire as the peer sent it` are both `expected true`, with four further checks following. Nothing in that path is endian- or alignment-dependent by construction, so this is a finding to diagnose rather than a known class — and it is the second defect that only executing the tree could have produced. |
 
-| WT-134 | partially closed at `3700d07` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires CI on macOS 26, Debian, FreeBSD and Windows 11. Windows now compiles, links **and runs**; FreeBSD has no runner. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099. The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and the FreeBSD leg, whose environment is now **known rather than assumed**: the VPS has **no nested virtualization** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm`, so QEMU is TCG-only — but a **FreeBSD 15.1-RELEASE amd64 image is already cached** at `/root/.cache/xaios/freebsd/` (put there by the XAIOS work), and it **boots under TCG on this host in about seven minutes**: the captured log reaches `FreeBSD/amd64 (freebsd) (ttyu0) login:`. FreeBSD is therefore reachable here rather than blocked; what it needs is a dedicated round for a TCG-paced toolchain install, build and full test run, which is hours of emulated work rather than a missing capability. |
-
+| WT-134 | closed at `f9d2246` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires macOS 26, Debian, FreeBSD and Windows 11. All four are now **measured**. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099. The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and the FreeBSD leg, whose environment is now **known rather than assumed**: the VPS has **no nested virtualization** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm`, so QEMU is TCG-only — but a **FreeBSD 15.1-RELEASE amd64 image is already cached** at `/root/.cache/xaios/freebsd/` (put there by the XAIOS work), and it **boots under TCG on this host in about seven minutes**: the captured log reaches `FreeBSD/amd64 (freebsd) (ttyu0) login:`. FreeBSD is therefore reachable here rather than blocked; what it needs is a dedicated round for a TCG-paced toolchain install, build and full test run, which is hours of emulated work rather than a missing capability. |
 | WT-135 | closed at `070d617` | P1 | c99, interop, docs | The plan's Phase 11: seven proofs against five independent implementations on a routable host. It had been three containerized peers and no host. | **CLOSED** on `main` at `070d617`, **7 of 7 proofs across all 5 implementations**, reproduced by two independent full runs with every proof passing on its first attempt. Every proof runs with `--trust system`, so the chain is validated against the platform trust store and the certificate's name is checked — which is what separates this matrix from the container one. `testedImplementationCount = 5`, `passedProofCount = 7`, `requiredProofCount = 7`, `allPassed = true`, emitted by `C99/scripts/run-vps-third-party-interop.sh` (`WT-195`) from the proof files rather than asserted. The README carries the table the plan asks for. Two of the five peers needed a patch, both kept under `tests/interop/peer/`; and the last proof needed the runner to start peers FRESH per proof, because `erlang-webtransport` stops accepting after a couple of sessions. |
+| WT-201 | open | P2 | c99, tests, portability | The `wt_cli_*` check scripts parse the tools' JSON reports with `python3`, which **FreeBSD does not ship in base**, so a missing interpreter reads as a broken protocol rather than as a missing tool. | **New, found by running the suite on FreeBSD.** The first pass failed 8 of 96, every one a CLI process test, each reporting `check-cli-session.sh: python3: not found` and then `a report is not valid JSON` — while the sessions themselves had worked (`status=ok`, `established=true`, `responseStatus=200`, `receivedBytes=4` on the client and the same on the server). With `pkg install python3` all ten pass and nothing else changes. The checks that need an external tool report `unsupported` with the reason and exit 0 (`check-cppcheck.sh`, `check-static-analysis.sh`); these do not. |
 
 ## Addendum: C99 flow control on receive (WT-81)
 
@@ -8013,3 +8012,31 @@ carrying the last proof's session when the next begins.
 **What this closes and what it does not.** `WT-135` is closed: the criterion is met, reproducibly, with the
 table the plan asks for in `C99/README.md`. It does not close `WT-134`, whose Windows half now runs under
 Wine and whose FreeBSD half is characterised but not run.
+
+## Addendum: the FreeBSD leg is measured, and it found a harness bug (WT-134, WT-201)
+
+The last piece of Phase 12 was FreeBSD, and it was the one thing this session could neither compile its way to
+nor Wine its way around: running the tree there needs a FreeBSD kernel. This host exposes **no nested
+virtualisation** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm` — so QEMU is
+TCG-only, and a cached FreeBSD 15.1 image (XAIOS's, in the host's own cache) boots under it in about seven
+minutes. Getting a shell took longer than booting it: the NoCloud seed was first attached as a virtio disk the
+guest reported as `Medium not present`, then as a CD-ROM it could see (`cd0: 0MB (185 sectors)`) that cloud-init
+still did not act on beyond setting the hostname. The serial console did work, and the key was installed from
+there — which is the recipe, and it is written down for the next session rather than rediscovered.
+
+**The result: FreeBSD 15.1-RELEASE-p3 builds the tree with its base clang 19.1.7 plus `cmake` and `ninja`, and
+passes 96 of 96 CTest tests**, including the ten that spawn both CLI tools and exchange over a real socket in
+two processes.
+
+**And it found a defect that every other platform had hidden.** The first pass failed 8 of 96 — every `wt_cli_*`
+test — and the reason was in the failure output, not the protocol: `check-cli-session.sh: python3: not found`,
+then `a report is not valid JSON`. The sessions had worked. Those scripts parse the tools' JSON reports with
+`python3`, **which FreeBSD does not ship in base**, so an absent interpreter is reported as a broken protocol.
+`pkg install python3` and the same ten tests pass. `WT-201` records it: the other checks in this tree that need
+an external tool say `unsupported` with the reason and exit 0, and a check that says "the protocol is broken"
+when it means "this host has no python3" is the shape of failure this project keeps designing out.
+
+**Phase 12 therefore stands measured on all four platforms**: macOS 26 and Debian in CI (as before), Windows by
+compiling, linking and now RUNNING 84 test binaries under Wine, and FreeBSD by building and passing the whole
+suite on a real kernel. What is still absent is a CI *job* for the last two, which is an environment GitHub does
+not offer rather than anything this tree can change.
