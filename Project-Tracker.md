@@ -5510,3 +5510,45 @@ or transport parameters, or its server needs a parameter we do not send. Worth o
 **State:** `86/86` CTest tests pass, `test_http3_driver_streams` is at 41 checks, and the repository's own
 `scripts/score-matrix.sh` re-scores the interop criterion from "not met" to **met for the pywebtransport peer**, with
 WT-145 and WT-146 recording the two peers that are not there yet.
+
+## Addendum: WT-144 closed -- a tool may not report `ok` after it killed the connection (WT-144)
+
+**WT-144** (P1, c99, cli, runtime, observability) -- **CLOSED** at `116132b`. The defect was not in the protocol, it
+was in what the tools could SAY, and it is the reason the exchange hunt took as long as it did: for several rounds
+`wt-client-c99` printed `"status":"ok"` for a session it had itself ended with `CONNECTION_CLOSE` and
+`INTERNAL_ERROR`.
+
+**The mechanism, exactly.** A frame handler that refuses leaves `close_code`/`close_frame_type`/`close_code_set` as
+a HINT so the connection can name the handler's code in the close it sends; `deliver_to_handler` then **clears that
+flag** before calling `close_with`. So the only close field the report read was zero whether or not a close had been
+sent, and a caller asking "what did we close with, and why" read a connection that looked untouched. Modern
+sibling: `process_packet` returns `WT_OK` once the connection is closed (deliberately), and `pump_once` discarded the
+pump's status, so the failure reached nobody at all.
+
+**What landed:**
+
+* `wt_quic_connection_close_state` -- the close THIS endpoint sent (kind, error code, frame type, reason), which is
+  the record of what the peer was told; `wt_quic_connection_close_cause` -- the status of the handler whose refusal
+  closed it, `WT_OK` when the close was deliberate or the peer's. The cause is stored where the hint is cleared.
+* the oracle, both tools' JSON (`closeKind`, `closeSentErrorCode`, `closeSentFrameType`, `closeCause`) and both
+  tools' human output carry it, printed **even when the status is `ok`**, which is the whole point;
+* `wt_loop_run_client`/`wt_loop_run_server` return the cause instead of `WT_OK` when their own close ended the run,
+  so `status` can no longer claim success for a connection the endpoint killed. A deliberate close with no refusal
+  is `WT_ERR_PROTOCOL`.
+* `test_quic_connection`: 991 checks (up from 912) -- a refusing handler leaves a readable transport close naming
+  `INTERNAL_ERROR` with no frame blamed and the hint cleared, and a handler that names its own code gets that code
+  and frame type into the close the peer is told about. The opposite direction is guarded as well:
+  `check-cli-session.sh` asserts a HEALTHY session reports `"closeKind":0 ... "closeCause":"ok"` on both ends, so
+  the fix cannot break the tools by inventing a close.
+
+**Honest limit.** The true-positive path is covered at the library level and the app forwards it in six lines; no
+CTest entry drives a *hostile peer* into making our endpoint refuse one frame and then asserts the tool exits
+non-zero. `WT-147` records that.
+
+**WT-147** (P3, c99, tests, interop) -- **NEW.** A negative CLI test with a refusing/hostile peer: one frame our
+endpoint must refuse, then `status` non-zero, `closeKind` 1, `closeCause` naming the layer, and the peer's own code
+in `closeSentErrorCode`. It needs a small in-tree stub peer that completes a handshake and then misbehaves, which is
+the same shape `run-container-interop.sh` already has for well-behaved ones.
+
+**State:** 86/86 CTest tests pass in debug, release and ASan+UBSan (80 test programs, 80,335 checks), the container
+interop still completes the exchange against `pywebtransport`, and `main` is at `116132b`.
