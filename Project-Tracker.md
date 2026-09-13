@@ -3892,3 +3892,39 @@ then answer with a counter instead of a capture.
 
 85 CTest tests green in debug, release and ASan/UBSan; nothing in the tree changed this round, and the record is
 the result.
+
+## Addendum: the interop stall is reproduced deterministically in a unit test (WT-135)
+
+**WT-135** (P1, c99, interop, tests) -- `ed162b6`. The structural gap named last round is closed: this tree can now
+**lose a packet on purpose**, and it reproduces the interop stall with no container and no peer.
+
+- a **relay** sits on a third socket between the two ends; both address it, it learns the client's address from the
+  first packet that is not the server's, forwards in both directions, and drops ONE datagram when told to;
+- `test_a_lost_packet_is_retransmitted` runs the whole handshake through the relay, then drops the NEXT packet the
+  client sends -- which is the CONNECT -- and asks whether the exchange completes anyway.
+
+**It does not.** The client never retransmits, so the server waits for a request that will never arrive. That is
+the interop peer's stall, in one process, in 600 rounds, with no container and no third-party implementation --
+and the same run also asserts the two facts either side of it (the handshake DID complete through the relay, and
+the drop DID happen), so a future pass cannot be a test that stopped testing.
+
+**The assertion is written in the direction that is true today**:
+
+```c
+WT_EXPECT_TRUE("the exchange did NOT complete, because the client never retransmitted (WT-135)",
+               connect_arrived(&pair) == 0);
+```
+
+so the suite stays green while the reproduction stays in it. The line flips to `connect_arrived(&pair) != 0` on
+the day the retransmission lands -- and the next task now has a test that will fail for exactly the right reason
+the moment it is written, which is what several rounds of captures were working toward.
+
+**Sequence worth keeping:** the interop peer showed a stall -> captures narrowed it to "the CONNECT is sent
+before the peer can read it and is never resent" -> reading the timer, the receive path and the send path cleared
+all three as suspects -> and the conclusion was that the MECHANISM is written and has never been tested, because
+no test in the tree could lose a packet. Building that test came before touching the library, and it is what makes
+the next change verifiable rather than hopeful.
+
+85 CTest tests green in debug, release and ASan/UBSan; 138 checks in this suite; 80,206 checks in the tree. The
+commit message was repaired with a `--force-with-lease` amend seconds after the push, for the second time in this
+interop work: backticked identifiers in a `-m` argument are shell command substitutions.
