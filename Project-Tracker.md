@@ -5130,3 +5130,36 @@ error, before the file can be trusted.
 Everything else is in place: the peer writes keylogs and qlogs, this client writes its secrets and its packets on
 request, and the three artefacts that agree (secrets, packets, derivations) have left one question -- *why* a
 correctly-keyed packet was not processed -- which only the receiver can answer.
+
+## Addendum: the qlog is a dead end in this aioquic version -- and the alternative is bounded (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- three rounds have gone into getting the RECEIVER's own account of a packet it
+could not read, and this one ends it:
+
+- the peer sets `configuration.quic_logger = QuicFileLogger(dir)`, and the directory now exists (aioquic refuses a
+  missing one);
+- the run after that, with the peer left alive five seconds past the client's exit so a flush could happen, still
+  produced **no qlog file**, and the peer's own log reports no error.
+
+So `QuicFileLogger` on a `serve()`-created connection does not produce a file in this version, and the remaining
+options for the receiver's view are not worth more rounds: reading aioquic's internals to find where it drops a
+packet, or patching aioquic in the container.
+
+**The bounded alternative, and it answers the same question from our side:** decrypt one Handshake-epoch packet
+that this client sent, using the peer's own secret from its KEYLOG, with an INDEPENDENT implementation
+(`cryptography` in a container, twenty lines). That is the "construct the vector" test the last two rounds have been
+pointing at, and it needs nothing from the receiver:
+
+1. this client writes the packet bytes (`WT_QUIC_PACKET_LOG` already writes space, first byte, length and number --
+   extend it to the bytes);
+2. the peer's keylog gives `CLIENT_HANDSHAKE_TRAFFIC_SECRET`;
+3. an independent script derives `quic key`/`quic iv`/`quic hp`, removes header protection, and opens the AEAD;
+4. the same script then does it with the SAME packet as this tree would -- and any difference between the two
+   answers is the defect, named by the step at which they diverge.
+
+**That is a stronger test than the qlog would have been**, because it also exercises our own protection code against
+a second implementation rather than only observing the peer's behaviour -- and it is the test this tree should have
+had all along: RFC 9001's vectors cover the INITIAL epoch, and nothing covers HANDSHAKE.
+
+**Where this stands:** nineteen measurements, five of my own that were wrong, three artefacts agreeing (secrets,
+packets, derivations), one question left, and now one bounded plan for it rather than a queue.
