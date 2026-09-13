@@ -810,3 +810,28 @@ rather than by review: the new test was added to the source list but not the tes
 stayed at 56 and no binary existed), and the public header was added to the sources but not the installed
 header list. A file that compiles but is not part of what ships or runs is invisible unless something counts
 -- which is what the README's suite and check counts are for.
+
+## Addendum: HTTP/3 messages (Phase 5, eighth part)
+
+**Phase 5's eighth part is on `main` at `f095e23`**: `include/webtransport/http3/message.h` joins the two
+phases -- a QPACK field section in, a validated request or response out, with the method, scheme, path,
+authority and status kept where a caller can read them. The suite count is 58 and the check count 78,848.
+
+Two rules belong at this layer rather than in either neighbour, and both are about content where the layers
+around them check structure: a `:status` has to be three digits from 100 to 599 (RFC 9114 section 4.3.2), and
+a value that must be PRESENT must also be non-empty -- an empty `:path` arrives as a perfectly well-formed
+field and is still a message error.
+
+Two interface points are recorded because both were mistakes first:
+
+- **A blocked section stays `WT_ERR_AGAIN`** all the way up, as the QPACK layer reports it, and the caller
+  that gives up is the one that turns it into an error. Third part in a row for that distinction.
+- **The two error enums do not share a zero value.** QPACK's success is 0 and HTTP/3's is 0x0100, so passing
+  a QPACK error out-parameter through as an HTTP/3 one handed a caller a "no error" that was not its type's
+  no-error. The non-zero codes needed no mapping -- RFC 9204 section 8 makes them HTTP/3 application errors --
+  which is exactly why the zero slipped through: the values that agreed hid the one that did not. The test
+  that caught it asserted the code as well as the status, which is the habit worth keeping for every
+  cross-layer call in the remaining phases.
+
+The tests also build their sections with QPACK's own encoder and static table rather than by hand, so they
+exercise the whole path and cannot hide a disagreement between the layers.
