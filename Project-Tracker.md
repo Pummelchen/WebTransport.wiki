@@ -1201,3 +1201,30 @@ same lesson as WT-89 in a different layer -- a lower layer's judgement is only v
 question the test did not think to ask.
 
 70 CTest tests (69 unit suites, 79,411 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: writing the request and the response (WT-97)
+
+**WT-97** (P3, c99, http3, qpack, tests) -- **CLOSED** on `main` at `1f3d18a` (the forty-eighth part): the
+encode side of the field-section path. `wt_http3_message_encode` writes a request's or a response's
+pseudo-headers as a QPACK field section and `wt_http3_endpoint_write_headers` puts the HEADERS frame around it.
+The section is encoded into the caller's scratch BEFORE the frame, because a frame's length prefix is a varint
+whose width depends on the length: the frame can only be written once the section has been measured, which is
+the rule this library follows at every length it writes and the reason the API takes a scratch buffer at all.
+
+The lines are LITERAL rather than static-table indexed. Always valid, never needing a dynamic table on either
+side, usable before either endpoint has one -- and larger on the wire than an indexed reference would be. That
+is a compression decision with a correct simple answer and a clear upgrade path, and the header says so instead
+of implying the encoder is as small as it could be.
+
+One design point came out of a FAILING CHECK rather than from reasoning ahead of time: the first draft attached
+H3_MESSAGE_ERROR to ANY encoder failure, and the test -- which asserts exact codes -- caught it on the
+scratch-too-small case. A message with no method or no status IS a wire-shaped mistake and keeps that code, but
+a section that does not fit the CALLER's scratch is a local buffer, and giving it a peer-facing code tells the
+peer's story about this endpoint's mistake. That is now a documented distinction in the code.
+
+The test is a round trip rather than hand-written bytes: the client's extended CONNECT is written, framed,
+decoded by a server endpoint, and handed to `wt_webtransport_session_request_validate`. The two directions
+cannot drift apart without a test failing, which is the property a codec pair needs and hand-written vectors
+do not provide.
+
+70 CTest tests (69 unit suites, 79,435 checks, plus the sample), green in debug, release and ASan/UBSan.
