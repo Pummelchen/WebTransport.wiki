@@ -5661,3 +5661,71 @@ WT-145 from a search into a reading.
 
 **State:** `main` at `a2fda05`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
 80,390 checks; the pywebtransport interop still completes the whole exchange.
+
+## Addendum: WT-145 IS SOLVED -- the peer's connection ID was adopted one pump too late (WT-145, WT-151, WT-152)
+
+**The C99 client now completes a whole WebTransport session against quinn**, not only against
+pywebtransport/aioquic:
+
+```
+peer:   session established / stream in: 13 bytes / stream echoed
+client: ok, response 200, received 13 byte(s) on a stream
+```
+
+and the *shape* of the run confirms it: **2 Handshake packets and 0 probes**, where the failing runs sent 7
+Handshake packets and 32 probes over six seconds.
+
+**Two counters and one log made the search finite.**
+
+1. `packets_acked`, new in the oracle and the client's JSON, said quinn acknowledged **119 of 125** application
+   packets -- so it was reading us, and choosing not to answer. That single number separated "the peer cannot read
+   us" from "the peer reads us and will not answer", which is the question seven rounds of fixes had been guessing
+   at.
+2. The quinn peer now initialises a `tracing_subscriber` when `RUST_LOG` is set (it had no logging at all, which is
+   why its view could not be read). Its own trace then said, in three lines, exactly what was wrong:
+
+```
+ignoring non-initial packet for unknown connection 1122334455667788
+dropping short packet during handshake          (x4)
+... established                                 3.5 seconds later
+```
+
+**The defect.** Our client flushed its Finished in the same pump that completed its handshake -- and that flush
+still used the connection ID the **client** had chosen, because the peer's transport parameters (and with them the
+peer's Source Connection ID, RFC 9000 section 7.2) were only adopted at the TOP of the *next* pump.
+`apply_peer_parameters` is now called on both sides of the receive: once before, as before, and once after, so a
+packet that carries the parameters **and** completes the handshake takes effect before anything is flushed.
+
+The consequence was a cascade that looked like anything but a connection-ID bug: quinn dropped the Finished as a
+packet for an unknown connection, so its handshake never completed; so it dropped every 1-RTT packet that followed
+("dropping short packet during handshake"); so it took two probe timeouts before a retransmitted Finished reached
+it; and by then the tool's `--timeout-ms` had nothing left to spend. Our client, meanwhile, believed the session
+was established and reported `"status":"timeout"` on a connection that had never actually started. pywebtransport
+tolerated the stale ID, which is precisely why the defect survived every local test: **both ends of a local session
+use the same eight connection-ID bytes**, so the ID never has to change.
+
+**WT-151** (P2, c99, cli, quic, interop) -- **NEW, and the reason a local test cannot guard this.** Both tools use
+one hardcoded connection-ID constant for both roles, so a local session never exercises adoption *or* the DCID rule.
+A server must choose its OWN Source Connection ID and send the client's initial DCID as
+`original_destination_connection_id` (RFC 9000 section 7.3, which the client validates). The app has the data to do
+it -- the first datagram it peeks -- and `wt_quic_transport_parameters_build` already takes both IDs; the CLI passes
+one for both. Until this lands, the regression guard for this round's fix is the container interop rather than
+CTest, which is the wrong place for it.
+
+**WT-152** (P2, c99, quic, tests) -- **NEW.** The receive path never checks the Destination Connection ID of an
+arriving packet against the IDs this endpoint issued, so a packet for another connection is processed anyway.
+RFC 9000 section 10.2 makes discarding them the rule, it is what makes off-path injection pointless, and -- with
+WT-151 -- it is what would let a local test catch a stale-DCID send: an endpoint that routes by connection ID
+cannot be fooled by one that does not.
+
+**WT-146** (P3, c99, interop, quic) -- **still OPEN, and unmoved:** `quiche` never completes the handshake (5
+packets seen, 5 discarded, Initial keys only, `client-waiting`). Its question is still the first one: what does
+quiche refuse in our ClientHello or transport parameters. Worth one capture, now that a peer's own view is
+readable.
+
+**WT-149** (P2, c99, quic, transport, tests) -- **still OPEN:** the empty `reset_stream_at` transport parameter
+draft-16 section 3.1 requires of both roles.
+
+**State:** `main` at `9c47a5c`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
+80,390 checks; **two of the three containerized peers now complete a whole WebTransport session and the message
+exchange** (pywebtransport/aioquic and quinn/web-transport).
