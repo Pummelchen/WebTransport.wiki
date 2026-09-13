@@ -1602,3 +1602,28 @@ receiving and the peer's parameters for sending), because an endpoint that grant
 that looks like a lost packet rather than a missing grant.
 
 76 CTest tests (75 unit suites, 79,872 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the transport adapter must record what it sent (WT-112), and WT-110's next step
+
+**WT-112** (P2, c99, http3, quic, tests) -- **FIXED** on `main` at `3fb8aed` (the sixty-first part): reading
+`wt_quic_connection_send_stream` showed it returns `WT_OK` **only when it has written a frame**, and that it
+leaves the stream's `send_offset` and final size to the CALLER -- `wt_quic_stream_on_data_sent` says so in its own
+comment ("the caller has already had the frame written, so this records it"). The HTTP/3 transport adapter was
+recording neither, so the stream never learned it had data and every later send would have gone at the SAME
+offset, which is a protocol error rather than a slow stream. The adapter records the send and the FIN now, and
+the pair test asserts `send_offset > 0` after the CONNECT goes out.
+
+**This also refutes WT-110's second inference, which is worth keeping in the record.** The previous round's
+"`send_stream` accepts the data and sends none of it, because `send_offset` stayed zero" was evidence of THIS
+bug, not of frames being dropped. The lesson is the one this tracker has now recorded in several forms: a
+measurement can be correct and its interpretation wrong, so the interpretation belongs in the entry next to the
+measurement -- and a call that returns OK while doing nothing is more often a missing caller obligation than a
+lying API.
+
+**WT-110 remains OPEN**, with the measurement moved one layer out: after the fix the server's HTTP/3 handler
+counter STILL stays at zero, so the next question is on the WIRE rather than in either layer -- does the client's
+packet actually leave? That is a counter the connection can expose (packets sent, or descriptors in the loss
+list), and it is the next experiment. Everything else in the outbound path is now verified: the CONNECT is
+written, sent, recorded against the stream, and the client tracks its request stream.
+
+77 CTest tests (76 unit suites, 79,874 checks, plus the sample), green in debug, release and ASan/UBSan.
