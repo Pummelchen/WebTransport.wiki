@@ -2010,3 +2010,29 @@ local IPv4 and IPv6 packet sessions" and "stable machine-readable scenario outpu
 
 78 CTest tests (76 unit suites, the API sample and the conformance scenarios), green in debug, release and
 ASan/UBSan.
+
+## Addendum: the tools run a real session loop, and the accept path is what is missing (WT-124)
+
+**WT-124** (P2, c99, runtime, cli) -- **OPEN**: the client and server tools drive a real one-sided session loop
+now -- a shared `apps/support/session_loop.c` -- and report machine-readable JSON
+(`{"role":"client","status":"...","established":...,"connectAccepted":...,"responseStatus":...}`), so their
+behaviour is a value a script reads rather than prose it greps. Run against each other, though, the exchange does
+**not** complete: the client reports `{"status":"timeout","established":false}`.
+
+**Why, measured:** the server has to know its peer's address before it can arm a session, and the first
+implementation discovered it by RECEIVING the client's first Initial and DROPPING it -- which costs a
+retransmission round and discards the packet that names the peer. The fix is structural rather than a tweak:
+
+1. preferred: a LISTEN mode on the runtime session that reads the first datagram, holds it, arms the connection
+   for the address it came from, and then PROCESSES that datagram -- no packet lost, no retransmission needed;
+2. alternatively a peek on the UDP layer that leaves the packet for the connection to read;
+3. and either way the tool needs a real timeout that reports the bound rather than a silent wait.
+
+**A silent-failure lesson worth keeping (WT-125, P3, c99, build):** a `target_include_directories` call placed
+BEFORE `add_executable` fails CMake configure, and a failed configure leaves the PREVIOUS binaries in place. The
+tools therefore kept their old behaviour for a round while the build looked clean, and the only reason it was
+caught is that the tool's output did not match the code. The rule: **a build that reports no compile errors has
+not necessarily rebuilt anything** -- check a timestamp or a marker string when a behaviour does not change.
+
+**Not affected:** the conformance tool's IPv4/IPv6 scenarios (WT-123) run real sessions in one process and remain
+the phase's evidence for its stated criteria; all three build configurations are green (78 CTest tests).
