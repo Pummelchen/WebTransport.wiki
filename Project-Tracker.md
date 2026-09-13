@@ -5729,3 +5729,57 @@ draft-16 section 3.1 requires of both roles.
 **State:** `main` at `9c47a5c`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
 80,390 checks; **two of the three containerized peers now complete a whole WebTransport session and the message
 exchange** (pywebtransport/aioquic and quinn/web-transport).
+
+## Addendum: the connection IDs are real now, and the SERVER half of the rule was missing (WT-151, WT-153)
+
+**WT-151 closed** at `39fb86b`. WT-145's fix had no local guard, and the reason was one constant: both CLI tools used the
+same eight connection-ID bytes for both roles, so a client that never adopted the peer's Source Connection ID behaved
+*exactly* like one that had. Making the two differ was the whole task -- and it immediately exposed the server half of
+the same rule.
+
+**What a third-party client would have hit.** A client chooses the destination connection ID of its first Initial
+**arbitrarily** (RFC 9000 section 7.2), so a server cannot know it from its configuration. This server accepted only
+packets addressed to its *own* configured ID, which worked solely because the client happened to share the constant.
+Any real client would have been refused outright -- its Initial discarded as a packet for another connection. That is
+the server-side counterpart of WT-145, and no test in this tree could see it either.
+
+**What landed:**
+
+* `wt_quic_connection_set_original_destination_id` tells a server what the client chose;
+  `wt_runtime_session_start_server` sets it from the `initial_connection_id` it already had for the Initial keys
+  (RFC 9001 section 5.2 uses the same value), and the receive path accepts it until the handshake is confirmed.
+* the CLI server picks its own Source Connection ID and reads the client's two IDs from the first Initial it already
+  peeks -- Source is who it answers, Destination is the `original_destination_connection_id` a client validates
+  (RFC 9000 section 7.3).
+* `wt_quic_long_header_connection_ids` reads exactly those two IDs from the front of a datagram.
+  `wt_quic_long_header_decode` cannot: it reads the Length field and hands back a view of the payload, so it needs the
+  *entire* packet. The first attempt at this change used it with a 64-byte peek, got `WT_ERR_TRUNCATED` for every
+  Initial, and made the server accept nothing at all and time out -- a reminder that a listener peeks a prefix, which
+  is a different read from a receiver's.
+* the conformance session scenario uses distinct IDs too, so the in-process path exercises adoption and the new rule
+  instead of sidestepping both.
+
+**Tests:** `test_quic_packet` reads the IDs from a prefix and refuses truncation, a short header and a missing fixed bit
+(131 checks); `test_quic_connection` asserts a server accepts its client's chosen ID, delivers the frame, and still
+discards a genuinely unknown one (1,052 checks, up from 991). And `check-cli-session.sh` -- stream, datagram and IPv6
+-- is now a real guard for round 189's ordering fix: a client that flushed its Finished to its own ID would be dropped
+by this server.
+
+**WT-152** (P2, c99, quic, tests) -- **CLOSED as already implemented.** The receive path *does* validate the Destination
+Connection ID (`local_connection_id_sequence`, RFC 9000 section 5.2), which is why the local CLI session became a
+guard the moment the IDs differed. The task was written on the assumption that it did not; the assumption was wrong,
+and WT-151 is what made the check matter.
+
+**WT-153** (P1, c99, interop, tests) -- **NEW, and now the largest remaining hole in the interop evidence: no
+third-party CLIENT has ever talked to this tree's SERVER.** `run-container-interop.sh` drives our client against
+peers only, so every server-side defect -- including the one this round fixed -- is found only by reading the code.
+A second runner that points a peer's client (aioquic and quinn both have one in the Swift tree's `interop-docker`
+contexts) at `wt-server-c99 --listen` is the mirror of the runner that found seven defects on the client side, and it
+is now the highest-value interop work left.
+
+**WT-146** (P3, c99, interop, quic) -- still OPEN: `quiche` never completes the handshake. **WT-149** (P2, c99, quic,
+transport) -- still OPEN: the empty `reset_stream_at` parameter draft-16 section 3.1 requires.
+
+**State:** `main` at `39fb86b`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,434
+checks; pywebtransport and quinn both complete a whole WebTransport session and the message exchange against the
+client.
