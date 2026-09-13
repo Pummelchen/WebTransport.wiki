@@ -4153,3 +4153,25 @@ last round (initial PTO 1,333,000 microseconds against a 600-round, 0.6-second l
 when the window does, which is the other named task.
 
 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the resend is wired, and the interop still times out -- so the question is whether it RAN (WT-135)
+
+**WT-135** (P1, c99, cli, http3, quic, interop) -- the two halves have a place to meet now:
+
+- the connection reports the oldest outstanding frame to its owner on a probe timeout (RFC 9002 section 6.2.4);
+- the HTTP/3 driver retains what it sent;
+- and the **client tool answers the report** by sending the request again -- only for its own request stream, and
+  only when the driver has something retained, because anything else is a frame this tool has no bytes for and
+  saying so is better than sending something wrong.
+
+The transport the driver sends through moved into the loop struct, because a report of a lost frame arrives long
+after the call that built it returned.
+
+**Measured against the third-party peer with the whole chain in place: still `timeout`, `connectAccepted` false.**
+So the next question is no longer "is the mechanism there" but **"did this path run"** -- and the tool can answer
+with one counter. That is the next change: pack the number of resends into the oracle, run the container, and read
+whether the probe fired and the request went out again. If the count is zero, the question moves back one step (the
+probe is not firing in the real run, where the clock is real rather than simulated); if it is non-zero, the peer is
+receiving a request it does not answer, and the HTTP/3 content is the next thing to capture.
+
+85 CTest tests green in debug, release and ASan/UBSan; 80,215 checks.
