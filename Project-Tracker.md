@@ -2781,3 +2781,32 @@ that into one outcome; it now asserts the difference.
 
 41 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass. Remaining for WT-133: the malformed-flow interop matrix and the two release checks.
+
+## Addendum: the malformed and flow-control matrix, and all five interop matrices done (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN, and close**: **forty-two scenarios**, and **all five** of
+the Swift suite's interop matrices now have a counterpart. `73d202a` adds
+`interop-malformed-flow-matrix`, **nine cases, 9 of 9 holding** -- and the first scenario family here to drive
+the public API session handle rather than a codec:
+
+- a capsule over the caller's bound is `WT_ERR_LIMIT`, and a capsule that has not arrived is a **wait** -- the
+  one malformed case that is not a refusal, because a stream delivers in pieces;
+- a second control stream is `H3_STREAM_CREATION_ERROR`, and `HEADERS` or `DATA` on it is
+  `H3_FRAME_UNEXPECTED`;
+- a field section needing a table nobody advertised is refused rather than read as empty;
+- a session limit of **four bytes accepts four and refuses the fifth**, and the refusal carries
+  `WT_WEBTRANSPORT_FLOW_CONTROL_ERROR` -- the draft's own code, not a shrug;
+- one bidirectional stream against a limit of one, and a second refused;
+- a session that agreed **no** flow control sends a million bytes and reports an unlimited allowance, which
+  is what keeps a limit from being read as a wall.
+
+**What is left of WT-133 is not a scenario.** The Swift suite's two remaining entries (`release-products`,
+`release-script-stale-spikes`) assert **packaging files**: that the manifest exposes production products and
+no spike binaries, and that the release script cleans its output, rejects a stale spike binary, checks
+reproducibility and emits `SHA256SUMS`. Those are statements about an install tree and a release script, so
+the C99 counterpart belongs in `scripts/check-package.sh` -- which already installs the tree and builds a
+consumer against it -- rather than in a conformance tool that produces a report about protocol behaviour.
+Recording that is the honest answer; inventing a scenario to match a number would not be.
+
+42 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass.
