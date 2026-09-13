@@ -4507,3 +4507,36 @@ an independent computation over the same messages -- which the RFC 8448 vectors 
 handshake's own byte sequence.
 
 The tree is unchanged this round; the record is the result. 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the client DID send its Finished -- the peer cannot read it (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- a counter for packets sent per space answers the last question, and the
+answer moves the defect onto the TLS transcript:
+
+```
+"sent":{"initial":1,"handshake":4,"application":5}
+```
+
+**The client sent four Handshake-level packets** (its Finished flight) and five application ones -- so it is not "we
+never finished the handshake"; it is **"the peer cannot read what we finished with"**. The peer derives a different
+`client_handshake_traffic_secret` than this client does.
+
+**What is already ruled out for that derivation:** the LABELS are RFC 8446's own (`c hs traffic`, `s hs traffic`,
+`c ap traffic`, `s ap traffic`) and the key schedule is verified against **RFC 8448's published vectors** in CI. So
+the difference is in the **transcript** -- the bytes hashed, not the hashing -- and the reference to compare against
+is not the RFC text but **a known-good implementation of it**:
+
+> the Swift client interoperates with this very peer, so its transcript path is what our C99 one should match,
+> message for message.
+
+**That is the next task, and it is a comparison rather than a hypothesis:** record the handshake messages this
+client appends to its transcript (their type byte, three-octet length and body, and nothing else -- QUIC carries
+handshake messages with no record layer) and compare them, byte for byte, with the same exchange's transcript from
+an implementation that completes it with the same peer.
+
+**This is the tenth measurement in this interop investigation, and it is the first that points at the TLS layer
+rather than at QUIC, HTTP/3 or the harness** -- which is where nine rounds of counting finally arrived. Four of
+those ten readings were overturned by later measurements, including three of my own deductions, which is why every
+step here is a counter or a log line rather than an argument.
+
+86 CTest tests green in debug, release and ASan/UBSan.
