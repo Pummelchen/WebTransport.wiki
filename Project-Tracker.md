@@ -2810,3 +2810,31 @@ Recording that is the honest answer; inventing a scenario to match a number woul
 
 42 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass.
+
+## Addendum: the release checks land in the package check, and find a real gap (WT-133)
+
+**WT-133** (P2, c99, tests, docs, package) -- the last two Swift scenarios are mirrored and the round found a
+defect that only a packaging assertion could find. `ed8c834`:
+
+- `release-products` asks that a package expose its production CLI products and not its spikes. The C99
+  mirror is the **install tree**, because that is what a release artifact is here: `CMakeLists.txt` now
+  installs `wt-client-c99`, `wt-server-c99` and `wt-conformance-c99`, naming the three targets rather than
+  installing a `bin/` directory wholesale. `wt-api-sample` exists to keep the documented public API compiling
+  and is not a tool; no test binary is a product at all.
+- `release-script-stale-spikes` asks that a release not carry stale spike binaries. The C99 mirror is the same
+  install tree: `scripts/check-package.sh` fails if anything matching `test_*`, `*spike*` or `*sample*` is in
+  it, and names what it found.
+
+**The gap: the install rules installed the libraries and the headers and NOT the tools.** The three CLIs were
+products of the BUILD and not of the PACKAGE, so an installed release had no runnable program in it. No
+protocol scenario could have seen that -- every one of the forty-two passes either way -- and the check that
+found it is three lines of `find`. That is the argument for mirroring a suite by what it ASKS rather than by
+what it is named.
+
+The check is also exact about its own claim: it configures with the tests ON and builds only the tool and
+library targets, so "no test binary is installed" is a statement about the install rules rather than about a
+build that never had any. Its first run failed on the static archive not being built and printed the exact
+target rather than installing short.
+
+42 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass, `check-package.sh` reporting both its consumer and its product-list claim.
