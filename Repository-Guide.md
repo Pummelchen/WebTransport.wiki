@@ -23,7 +23,7 @@
 | `Swift/*.sh` | API compatibility, release, interoperability, manifest-sync, and soak workflows. |
 | `Swift/interop-docker/` | Containerized third-party peers used by `run-docker-interop.sh`. |
 | `.github/workflows/swift-ci.yml` | Build, DocC, API, release, test, and conformance CI. |
-| `C99/` | The portable C99 port. `C99/include/webtransport/`, `C99/src/core/`, `C99/src/crypto/`, `C99/src/quic/`, `C99/tests/` and `C99/apps/` hold Phases 0 to 2 of `C99/IMPLEMENTATION_PLAN.md`: a working build, a tested core, the QUIC wire core, and QUIC packet protection, with no TLS, HTTP/3 or WebTransport code yet. `C99/tests/vectors/` holds the generated RFC vectors and the scripts that extract them. |
+| `C99/` | The portable C99 port. `C99/include/webtransport/` and `C99/src/` hold Phases 0 to 8 of `C99/IMPLEMENTATION_PLAN.md` in one directory per layer -- `core/`, `crypto/`, `tls/`, `quic/`, `http3/`, `webtransport/` and the consumer-facing `api/` -- with `C99/tests/` beside them and the CLI applications still to come in Phase 9. `C99/tests/vectors/` holds the generated RFC vectors and the scripts that extract them, which `C99/scripts/check-vectors.sh` re-derives in CI. |
 | `.github/workflows/c99-ci.yml` | C99 build, unit tests, sanitizer tests, package consumer and CLI smoke on macOS and Debian. |
 
 ## Choose the owning module

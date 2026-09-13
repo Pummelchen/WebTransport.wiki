@@ -987,3 +987,33 @@ and the docs half aborted on an anchor that did not exist, so `86a36ba` claims t
 while containing only code. The follow-up `2110193` has the documentation. The lesson is the one this session
 has already learned twice: **verify an anchor before a scripted edit writes anything, and commit docs
 separately from code when a script does both.**
+
+## Addendum: the public API's first substantive part (WT-87)
+
+**WT-87** (P3, c99, api, tests) -- **CLOSED** on `main` at `4230e65` (the fortieth part): the public session
+handle. `include/webtransport/api/session.h` is the first header a consumer of the C99 library builds
+against, and it is worth recording which of its choices are contracts rather than code, because each is the
+expensive-to-change kind.
+
+`wt_session_t` is opaque, so the layout can move between releases without breaking anyone. Construction and
+destruction are paired and BOTH take the allocator: an object made from a pool must return to that pool, and a
+`destroy` that guessed would either leak or corrupt. The error surface is sanitized by construction and not by
+discipline -- `wt_session_error_t` is a status plus a `uint64_t` code with no room for a string, so a peer's
+text cannot reach a log even by accident, while the peer's application code does reach the caller, because the
+rule that a refusal keeps the peer's code holds at this layer too.
+
+The consumer's state enum is mapped from the internal machine with a full `switch` rather than a cast. The cast
+would have worked today; it would also have renumbered the published contract the day the internal enum
+changed, and nothing would have failed to build. With `-Wswitch-enum` the omission is a compile error, and the
+test asserts the mapping.
+
+Both bounds in this part belong to this endpoint, and both are refusals rather than adjustments: an authority
+or path too long for the handle's copy is `WT_ERR_LIMIT` instead of being truncated (a truncated authority
+names a DIFFERENT session), and a capsule value over `max_capsule_bytes` is refused with the H3 excessive-load
+code, which is a statement about this endpoint's buffer rather than about the peer's encoding. The test's own
+first draft got the varint spelling wrong twice -- it read "length 63" as a one-byte prefix and expected a
+two-byte prefix for 64 -- which is the same MSB-first lesson this tracker has recorded before, and the reason
+the malformed-input corpus rather than a hand-written list is the real coverage.
+
+65 suites, 79,083 checks, green in debug, release and ASan/UBSan; `check-vectors.sh` and `check-package.sh`
+clean.

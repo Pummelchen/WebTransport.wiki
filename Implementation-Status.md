@@ -60,7 +60,7 @@ The repository-root package exports the high-level `WebTransport` product, six l
 
 ## Planned ports
 
-`C99/` now contains a working, tested implementation of the QUIC wire core and of QUIC's cryptographic packet protection, on top of a build system and a conformance suite of its own; "planned" no longer describes it, and the detail is in *The portable C99 implementation in this repository* below. What it still has no code for is TLS, the QUIC connection runtime, HTTP/3, QPACK and the WebTransport session, so no WebTransport session can be established yet.
+`C99/` now contains a working, tested implementation of the QUIC wire core, QUIC's cryptographic packet protection, the TLS 1.3 handshake, the QUIC connection runtime, the HTTP/3 core, QPACK and the draft-16 WebTransport session layer, on top of a build system and a conformance suite of its own; "planned" no longer describes it, and the detail is in *The portable C99 implementation in this repository* below. What it still has no code for is the application layer that drives those modules -- the public API is part way in and the CLI tools are not started -- so no WebTransport session can be established yet.
 
 The two trees are **independent ports**, not layers of one another: they share no files, and each has its own application names (`wt-client-c99` versus `wt-client`). Work on one does not depend on the other.
 
@@ -135,8 +135,8 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phases 0 to 4 are complete and Phase 5, the HTTP/3 core, is next**
-on `main`, the latest at `f07b592`.
+fourteen phases. **Phases 0 to 7 are complete and Phase 8, the public consumer API, is under way**
+on `main`.
 Phase 0 is the CMake
 project -- a static and a shared library, the three CLI tools, ten core modules
 (checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
@@ -154,7 +154,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 38 test files and 76,048 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 65 test files and 79,083 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
