@@ -6122,3 +6122,44 @@ pumped path does not" is exactly the shape of a real defect, and it is one test 
 **State:** `main` at `91e7025`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,720
 checks; 26 of 26 draft-16 matrix rows exercised; both interop directions complete a whole session with the message
 exchange.
+
+## Addendum: WT-162 closed -- the reset crosses a real handshake, and the defect was the TEST's parameters (WT-162, WT-163)
+
+**WT-162 CLOSED** at `51b3bd0`, and it was **not** a product defect: the test harness's parameter list lacked
+**`initial_max_stream_data_bidi_remote`**. That is the credit for a stream the *peer* opens -- the one a request
+stream and a WebTransport data stream both use -- so the peer legitimately closed the connection with
+`FLOW_CONTROL_ERROR` (RFC 9000 section 4.1) when the four bytes arrived, and every frame after that was ignored
+because `visit_frame` skips a closed connection. The reset was never going to be applied.
+
+**That omission is the same one the LIBRARY's builder had**, fixed in WT-145: `build_parameters` in
+`test_runtime_session_pair.c` rolls its own list instead of calling `wt_quic_transport_parameters_build`, so it kept
+a defect the library had already lost. That is the whole argument for the library owning those parameters, and it
+now has a second example.
+
+**What the tests assert, each claim where it belongs:**
+
+* `test_a_reliable_stream_reset_crosses_the_connection` (runtime pair) -- the end to end: both ends advertise the
+  extension, a real handshake completes, four bytes go out, the reset follows, and the **peer** reads back
+  `peer_reliable_size == 4`, `peer_error_code == 0x0b` and a receive half ended by a RESET_STREAM_AT. A frame with
+  the wrong fields cannot produce that, which is why the connection test stopped duplicating it.
+* `test_the_reliable_stream_reset_is_sent_and_applied` (connection) -- the send path's contract: the gate when the
+  peer did not advertise the extension, the refusal of a commitment past the end of the stream, and that the packet
+  the send path produced carries a STREAM frame with the four bytes -- read off the wire by **peeking** it and
+  opening it with the connection's own keys, so the server's own receive still finds it.
+
+**The method that found it is worth naming**, because it was not cleverness: the failures said "the peer read the
+packets, its driver saw frames, the four bytes were applied, and the reset was not", and the *connection's own
+counters* (`frames_walked` incremented, the handler never called, nothing discarded) narrowed it to "the frame was
+walked and ignored", which is exactly the guard `visit_frame` has for a closed connection. Then the close state's
+error code named the rule. Four measurements, each one a number the code already kept.
+
+**WT-163** (P3, c99, tests) -- **NEW.** One flake was seen while the suite ran six times: `test_runtime_session_pair`
+failed once and then passed four consecutive full runs. It binds loopback sockets and shares the machine with the
+rest of the suite, so a timing assumption is the first thing to look at -- but a flaky test in a suite that gates
+every commit is a defect of its own, and a flake that is shrugged off is a flake that hides a real failure later.
+
+**WT-160** (P2, c99, conformance, quality), **WT-146** (P3, quiche), **WT-157** (P3, diagnostics documentation),
+**WT-155** (P3, client reporting) -- all still OPEN.
+
+**State:** `main` at `51b3bd0`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,732
+checks; 26 of 26 draft-16 matrix rows; both interop directions complete a whole session with the message exchange.
