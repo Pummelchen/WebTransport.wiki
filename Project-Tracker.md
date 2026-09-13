@@ -4673,3 +4673,43 @@ criterion is doing exactly what it was written for -- every one of those was inv
 both ends of the same code.
 
 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the peer's TLS never leaves SERVER_EXPECT_FINISHED (WT-135, WT-143)
+
+**WT-135** (P1, c99, tls, interop) -- the peer's FULL log, unfiltered this time, names the exact stall point:
+
+```
+DEBUG Network path ('127.0.0.1', 44944) discovered
+DEBUG QuicConnectionState.FIRSTFLIGHT -> QuicConnectionState.CONNECTED
+INFO  Negotiated protocol version 0x00000001 (VERSION_1)
+DEBUG TLS State.SERVER_EXPECT_CLIENT_HELLO -> State.SERVER_EXPECT_FINISHED
+DEBUG Buffering QUIC event until connection is set: ProtocolNegotiated(alpn_protocol='h3')
+DEBUG Registered handler for event EventType.SESSION_REQUEST
+INFO  Accepting incoming connection
+DEBUG WebTransport protocol handler initialized (client=False)
+... and then nothing but "Decryption key is not available" and CRYPTO retransmissions
+```
+
+**The peer's TLS machine enters `SERVER_EXPECT_FINISHED` and never leaves it.** It is waiting for the client's
+Finished, and the packets carrying it are the ones it says it cannot decrypt. So the whole interop stall reduces to
+one sentence: **this client's Finished never arrives in a form the peer accepts**, and everything downstream (no
+application keys, no HTTP/3 frames, no request) follows from it.
+
+That also reconciles the evidence that looked contradictory: our client DID decrypt the peer's
+EncryptedExtensions/Certificate/CertificateVerify/Finished (the transcript recorded `08 0b 0f 14`), so the peer's
+**write** protection and our **read** keys agree -- while our **write** protection and the peer's read keys do not.
+The asymmetry is the whole defect, and it is why the pair cannot see it.
+
+**WT-143** (P2, c99, quic, tls) -- **OPEN, found on the way, and it is the right shape to be the cause:** the QUIC
+handshake protects Handshake and 1-RTT packets with **`connection->config.aead`**, a value the CALLERS hardcode to
+`WT_AEAD_AES_128_GCM` (`apps/support/session_loop.c`, `apps/conformance/scenario_session.c`), rather than with the
+cipher suite the TLS handshake NEGOTIATED -- which RFC 9001 section 5.2 requires ("the cipher suite is the one
+negotiated"). It happens not to bite today only because this client's ClientHello offers exactly ONE suite
+(`WT_TLS_CIPHER_SUITE`) and the hardcoded value matches it; the moment it offers a second, the two ends of this
+tree would still agree and a peer would not. Recorded as its own task rather than folded into this one: a latent
+defect that a single-suite ClientHello hides is exactly the kind that survives a whole port.
+
+**Next:** find the asymmetry between our write protection and the peer's read protection for the Handshake epoch --
+the AEAD (WT-143), the `quic key` derivation input, or the handshake secret fed in -- with the peer's
+`SERVER_EXPECT_FINISHED` as the fixed point to explain. This is the first round where the target is one packet
+rather than one layer.
