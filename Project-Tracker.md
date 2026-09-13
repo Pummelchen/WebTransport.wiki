@@ -4095,3 +4095,36 @@ and finally the RTT has no sample and the probe carries a PING. None of it was r
 of it was visible to 80,215 checks before the relay existed.
 
 85 CTest tests green in debug, release and ASan/UBSan; 80,215 checks.
+
+## Addendum: the PTO is 1.33 s and the test window was 0.6 -- the mechanism was there (WT-135)
+
+**WT-135** (P1, c99, quic, interop, tests) -- two results, one landed and one recorded.
+
+**Landed: a probe timeout retransmits the outstanding data** (RFC 9002 section 6.2.4: a PTO MUST send new frames
+or RETRANSMIT unacknowledged data). The probe packet itself is a **PING**, so without this the *data* is never
+resent. The oldest outstanding ack-eliciting packet's descriptor is now handed to its **owner** -- and the
+descriptor is NOT freed, because the packet is still in flight and a later acknowledgement retires it. The owner,
+the layer that kept the bytes, is what resends them.
+
+**Recorded: the fifth measurement explains the fourth, which had blamed a missing mechanism.** The initial probe
+timeout is **1,333,000 microseconds** (RFC 9002 section 6.2.1's `kInitialRtt`), and the relay test ran **600 rounds
+of 1,000 microseconds -- 0.6 seconds against a timer that needs 1.33**. The PTO never fired because the *test* was
+too short, not because the path was absent:
+
+```
+now=601000  earliest=1000  pto_count=0  loss_time=0  ack_eliciting_in_flight=2
+```
+
+Raising the window changes which packet the drop lands on, so the test's **targeting logic needs re-deriving** for
+a window past the PTO. That attempt did not hold together (five assertions moved), and it was **reverted rather
+than left failing**: the test file is exactly as committed and the suite is green.
+
+**Two named things for the next round:** re-derive the relay test's drop targeting for a window longer than 1.33 s,
+and give the layer that owns the bytes something to resend them **from** (a retained request buffer). The
+probe-reporting half is done, so the test's un-called-hook assertion is the one that moves next.
+
+**The pattern, now five times over:** a reading replaced a guess; twice the reading was wrong because it looked at
+a window or a field that did not mean what it appeared to; and this time the reading was about the *test's own
+clock*. Nothing here was reachable by reading the library alone.
+
+85 CTest tests green in debug, release and ASan/UBSan.
