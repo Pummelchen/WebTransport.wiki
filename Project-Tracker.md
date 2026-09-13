@@ -1705,6 +1705,30 @@ anchors** -- and when an edit removes a region, the boundaries and the replaceme
 The file deserves a rewrite into two small, self-contained tests (handshake, then exchange) rather than a
 further patch.
 
+**Update (`0f91a54`): attempted and REVERTED, with the design and the edit list recorded.** WT-113's design is
+settled and small -- one `wt_runtime_session_limits_t` passed to `wt_runtime_session_start_client`/`_server`,
+applied by the driver (`apply_advertised`), and the callers stop calling `wt_quic_connection_set_max_data` and
+`wt_quic_connection_set_max_streams` by hand -- and the pairing it creates is exactly what WT-110's root cause
+needs: an endpoint that advertises a limit and grants nothing closes its own connection on the first stream
+frame, presenting as a peer that says nothing.
+
+It was implemented and then reverted, because a public-signature change reaches FOUR call sites --
+`tests/unit/test_runtime_session_pair.c`, `tests/unit/test_runtime_session.c`,
+`apps/wt-conformance-c99/scenario_session.c` and `apps/support/session_loop.c` -- and scripted edits to those
+call sites began passing arguments in the wrong positions. The compiler caught every one; chasing them one at a
+time at the end of a long session is how a working tree becomes a half-changed one. The tree is back to the last
+verified state (80 CTest tests, green in debug, release and ASan+UBSan) and nothing half-changed was committed.
+
+**The rule this phase has now earned three times, in three shapes** (the release segfault of WT-120, the test
+file nibbled by anchors of WT-117, and this): a change that reaches several call sites is made in ONE focused
+pass, with the exact edit list written down first and all three build configurations in the loop -- not bolted
+onto the end of another round. The edit list for the next attempt is the four files above plus the header and
+`src/runtime/session.c`.
+
+**The manual grants also remain, and they are correct for now:** `grant_receive_room` in the pair test and
+`grant_receive_room` in the conformance scenario apply what those callers advertise, by hand, and both are
+asserted. That is the state WT-113 exists to remove.
+
 ## WT-113 (P3, c99, runtime, quic) -- OPEN
 
 **Pair the advertised transport parameters with the local grants.** The session driver cannot see the
