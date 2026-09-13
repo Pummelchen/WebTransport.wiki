@@ -642,3 +642,30 @@ One C detail worth keeping: **an enum member may not share a name with a macro.*
 already `#define`d, so the first version of the error enum was macro-replaced before the compiler saw it and
 the header failed to parse in every translation unit that included it -- a whole-tree build failure from one
 line, caught immediately but worth remembering as a layout rule for this header.
+
+## Addendum: QPACK's decoder stream instructions (Phase 6, eighth part)
+
+**Phase 6's eighth part is on `main` at `5ea48dd`**: `src/http3/qpack_decoder_stream.c` applies RFC 9204
+section 4.4's section acknowledgement, stream cancellation and insert count increment, and writes them. The
+suite count is 52 and the check count 78,566.
+
+The section's two error rules are both about instructions that would otherwise be no-ops: an increment of
+zero says nothing (QPACK_DECODER_STREAM_ERROR), and an increment that would take the acknowledged count past
+the number of insertions cannot describe a decoder that processed them.
+
+**The correction this part produced matters more than the instruction parsing, and it changed a part that
+was already committed.** A truncated instruction was being reported as QPACK_*_STREAM_ERROR in both stream
+modules. But an instruction whose bytes have not all arrived is INCOMPLETE, not malformed -- RFC 9204 section
+2.2 delivers instructions on a stream, in pieces, and waiting for the rest is the correct response. Only a
+malformed instruction is the peer's fault; the caller that sees the stream END with an instruction half-read
+is what reports the error. Both modules now return `WT_ERR_TRUNCATED` with no error code for that case, and
+both tests assert the distinction.
+
+That is worth recording as a general rule for the parts left: a parser that reports "malformed" for "not
+yet" turns an ordinary network split into a connection error, and the stream-shaped protocols here (QPACK
+instructions, HTTP/3 frames, the WebTransport session layer) all deliver their units in pieces. The
+packet-shaped layer is the one place where "not all here" really is malformed, because a packet is a datagram.
+
+A smaller note: the first version of the truncation test used `0x80` as its vector, which is a COMPLETE
+section acknowledgement of section zero -- the seven-bit prefix holds the whole value. `0x7f` is the
+instruction whose prefix is full and whose continuation is missing.
