@@ -1547,15 +1547,22 @@ reading the tracker rather than by reading a packet capture.
 
 **WT-110** (P2, c99, http3, runtime) -- **OPEN**: **the HTTP/3 layer is never asked about a frame on a live
 connection.** Measured in `test_runtime_session_pair`: the client's extended CONNECT goes out, the server reads
-packets, and a counter incremented at the top of the chained HTTP/3 handler stays at **zero**. The diagnosis is
-that the connection CONSUMES STREAM frames into its own stream state (`wt_quic_stream_on_data` and friends) and
-does not hand them to the frame handler, so `wt_http3_driver_on_quic_frame` -- which was written against the
-frame-handler seam and passes its own unit tests because those call it directly -- never sees a STREAM frame on
-a real connection. The inbound path therefore needs a **stream-data seam**: the session feeds the connection's
-received stream bytes into the driver, rather than the driver expecting frames. Next step: read the connection's
-stream state after `wt_quic_connection_receive` (or add a receive-side callback) and route that data to
-`wt_http3_driver_on_uni_stream_data` / `wt_http3_driver_on_stream_bytes`. Until then Phase 9's "CLI tools run
-local packet sessions" criterion cannot be met, and the test asserts only the outbound half.
+packets, and a counter incremented at the top of the chained HTTP/3 handler stays at **zero**. **The diagnosis has been refined twice since it was written, and the refinement is the useful part.** The first
+reading was that the connection CONSUMES STREAM frames into its own stream state and never hands them to the
+handler. Reading `connection.c` showed that is wrong: STREAM frames DO reach `deliver_to_handler`, after
+`ensure_peer_stream` has created the stream, so a handler-driven design is the right one after all.
+
+The sharper measurement (`a0bd4e6`) is that on the SERVER,
+`wt_quic_connection_stream(&server.connection, request_stream_id)` is **NULL**: the server never created the
+stream, so the frame never reached its frame walk. That moves the question to the CLIENT's half -- whether
+`wt_quic_connection_send_stream` queued a frame that the flush then sent, and whether the resulting packet was
+sent at all. **Next step:** instrument the client (a frame-descriptor count after `send_stream`, and the packets
+sent by `flush`) rather than the server. Until it is answered, Phase 9's "CLI tools run local packet sessions"
+criterion cannot be met, and the test asserts only the outbound half.
+
+This is recorded as a two-step refinement rather than one wrong answer because the cost of a wrong diagnosis is
+a wasted round: the first reading pointed at the HTTP/3 driver (which was already right), and the second points
+at the send path (which is where the evidence actually is).
 
 **WT-111** (P3, c99, runtime, tls, tests) -- **FIXED** on `main` at `d4f892e` (the sixtieth part): three real
 defects found by wiring HTTP/3 to a live session.
