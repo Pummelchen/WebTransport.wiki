@@ -27,6 +27,12 @@ and verified against its `SHA256SUMS`, and both 40-scenario conformance suites w
 downloads from the tagged checkout -- `passed=40 failed=0 total=40` for each. From a directory that holds only the
 assets the suites report `passed=38 failed=2`, because two scenarios read `Package.swift` and
 `Swift/build-release-apple-silicon.sh` from the working directory to assert source-tree properties (`WT-186`).
+
+> **Corrected after the release.** The `passed=38 failed=2` figure above is what the 1.3.8 binaries printed, and it
+> is kept as the record of what was verified at that tag. From `main` at `787f26c` those two scenarios are instead
+> reported as **skipped with their reason**, so the run reads `passed=38 failed=0 skipped=2` and exits **3** —
+> nothing failed, something was not attempted. An incomplete run is no longer spelled the same way as a broken
+> one. See [[Implementation Status|Implementation-Status]] and [[Known Limitations|Known-Limitations]].
 `./Swift/build-release-apple-silicon.sh` reproduces the artifacts: it builds both products twice from a clean tree
 and compares normalized Mach-O hashes (the linker's UUID zeroed, since it differs per link and carries nothing),
 so the published sums can be rebuilt from source.

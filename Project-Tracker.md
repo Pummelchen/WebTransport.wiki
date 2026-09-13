@@ -4,7 +4,8 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8 (handover note at the end of this page). Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8, with `WT-185`, `WT-186` and `WT-192` closed afterwards and
+`WT-191` filed (the handover note and the closing addendum are both at the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -74,6 +75,12 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 | WT-73 | closed at `261c4e2` | P1 | c99, security, docs | `wt_quic_unprotect_frames` returned `WT_ERR_PROTOCOL` when an AEAD tag did not verify, while `status.h` defines `WT_ERR_AUTHENTICATION` for exactly that case and says it is deliberately not `WT_ERR_PROTOCOL`, because the packet is well formed and simply was not produced by the holder of the key. Two documented contracts disagreed, and the connection runtime is where that bites: a caller cannot choose between discarding a datagram and closing a connection when both arrive as the same error. | **Fixed** on `main` at `261c4e2`. The function returns `WT_ERR_AUTHENTICATION`, its header says the choice of remedy is the caller's (RFC 9001 section 5.3 discards), and `wt_quic_packet_read` passes it through. The five Phase 2 expectations that pinned the old value were wrong and were the reason the defect survived: a test can hold a defect in place. |
 | WT-79 | closed at `6496ad6` | P2 | c99, transport | RFC 9000 section 14.1's datagram-size rule is not implemented, in either half. A CLIENT must expand the payload of every UDP datagram carrying an Initial packet to at least 1200 bytes, and a SERVER must discard an Initial packet carried in a datagram smaller than that. The runtime does neither: its Initial packets are only as large as the frames in them (the handshake test's ClientHello datagram is 207 bytes), and a server reads an Initial packet out of any datagram that holds one. The two halves have to land together, because enforcing the server's discard without the client's padding would refuse the runtime's own handshake. | **CLOSED at `6496ad6`** -- both halves landed there and the row was never updated (see the addendum "WT-79 was already done"). The Note below is the history of the four attempts, kept because it records how the entanglement was found. **New, found while looking for the next Phase 4 rule to enforce** (`ef89b92`). It matters beyond tidiness: the 1200-byte floor is what makes the handshake's anti-amplification budget meaningful, since a server's response is bounded by three times what it received. Exit criterion: a client pads its Initial datagrams to at least 1200 bytes through the existing padding path (WT-72's helper is the same idea at a smaller scale), a server discards an Initial packet in a smaller datagram and counts it, the handshake test still completes with padded datagrams, and a test sends an undersized Initial to a server and requires the discard. **A first attempt (`ef89b92` working tree, reverted) wrote both halves and compiled, but the test binary then took more than 60 seconds where it had taken under one: THE FLOOR MAKES EVERY HAND-BUILT INITIAL PACKET IN THE EXISTING TESTS SUBJECT TO IT.** `test_discards` sends Initial packets to a SERVER on purpose -- to have them refused for the address or the connection ID -- and the floor now refuses them first, so each following `wt_udp_wait` expires its full two-second timeout instead of returning immediately. The next attempt must give those packets the floor too (they are meant to test a different refusal) and re-check the loss tests, where 1200-byte Initial packets are ten to the initial congestion window. **A SECOND ATTEMPT MEASURED THE TWO HALVES SEPARATELY, and the finding changed the shape of the task: with the CLIENT PADDING ALONE -- no server discard, so nothing can be refused for its size -- `test_quic_connection` still fails 76 of 401 checks** ("processing nothing more: want 1, got 0" and "processing two datagrams in all: want 2, got 1" among them), while `test_quic_handshake` passes unchanged. So the entanglement is not only the server-side discard: the existing connection tests' expectations depend on the sizes the client sends, and WHERE has to be measured rather than reasoned about (run the test binary with a progress line per function, or bisect by returning the padding to one space at a time). The next attempt should instrument first, and treat "which existing expectations depend on packet size" as the real question. **PARKED after a fourth attempt** (`829d300` working tree, reverted). The fourth attempt fixed the cause the third one exposed -- the padding was aimed at the floor by arithmetic, so the rebuilt packet came out two bytes above the path's maximum and every Initial packet a client sent was refused, which is also what made the earlier attempts look like hangs: nothing arrived, so every wait in the suite expired its full timeout. With the padding measured instead (pad, rebuild, adjust until the packet is between the floor and the ceiling), `test_quic_handshake` still passes its 240 checks and `test_quic_connection` still does not finish, so a fifth unknown remains in the connection tests. **Decision: park this row.** It is an anti-amplification hardening rule, not a prerequisite -- the handshake completes and interoperates without it, and no other task depends on it -- and four sessions' remaining budgets have now gone into it. The next session should spend its budget on `WT-78` (the stream layer), which the phase and everything after it actually needs, and return to this row only with a session that can instrument the connection tests properly (per-test progress output, or bisecting the suite). |
 | WT-80 | closed at `0d927c7` | P1 | c99, transport | Landing the receive-side rule that a first frame CREATES a stream (RFC 9000 section 3.2) exposed a SENDER bug: `stream_id_allowed` allowed this endpoint to send on a stream the peer had opened UNIDIRECTIONALLY, and a unidirectional stream carries data one way -- the peer's (section 2.1). `test_quic_handshake.c` had been sending on stream 3, the server's own unidirectional stream, as if it were the client's. A third finding: inserting stream-count grants into the handshake test moves a later MAX_STREAMS block's expectations, because the counts have to be granted BEFORE the STREAM frame that needs them. | **Closed** on `main` at `0d927c7` (the twenty-fourth part re-landed): `stream_id_allowed` returns whether a peer's stream is bidirectional, the handshake test asserts the refusal instead of sending on stream 3, and its grants moved ahead of the frame that needs them. 38/38 suites pass, 75,820 checks. Committed from a fresh clone because this working copy's git object store became unreadable (pack read timeouts, 99% disk) -- the tree was recovered into a clean checkout, rebuilt and pushed from there. |
+
+| WT-185 | closed at `b1b48bb` | P2 | swift, ci, tests | The listener-ceiling test failed three times in CI with a bare `POSIXErrorCode` — `ENETDOWN` (50) twice and `ENOTCONN` (57) once — in the macOS SwiftPM job and the TSan job, and never locally. | **CLOSED** on `main` at `b1b48bb`. The row was filed with a narrower record than the evidence supports: it named **one** code (`ENETDOWN`) and **two** occurrences, where the CI logs show **two codes and three occurrences** across two different jobs. The cause was not the test — `InteroperableQUICHelpers.waitForReady` rethrew `NetworkConnection.State.failed(error)` verbatim, so a transient transport condition reached `connectSession`/`acceptSession` callers as a raw framework error. `WebTransportNetworkRuntimeError.connectionEstablishmentFailed(role:domain:code:)` now names it, `isTransientEstablishmentFailure` answers whether a fresh connection can clear it, and the test retries only that case, bounded, with one accept waiter per round. A new unit test pins that `timeout` — the signature of the issue #23 defect the file guards — is **not** retryable. |
+| WT-186 | closed at `22d4ec2` | P3 | swift, tools, docs | The conformance runner had no "skipped" notion, so `release-products` and `release-script-stale-spikes` — which read `Package.swift` and `Swift/build-release-apple-silicon.sh` from the working directory — reported as FAILED outside a checkout (`passed=38 failed=2`). | **CLOSED** on `main` at `22d4ec2` (code half; the documentation half closed at `52d7449`). `WebTransportCLIConformanceStatus` adds the third state; a scenario declares the `repositoryFiles` it reads and is skipped with its reason when none is present; the summary counts it separately and the run exits **3** when nothing failed but something was not attempted. Verified end to end on the built binaries: `passed=40 failed=0 skipped=0 total=40` exit 0 inside a checkout, `passed=38 failed=0 skipped=2 total=40` exit 3 outside one. Mirrors the C99 report's `WT_CLI_RESULT_UNSUPPORTED`. |
+| WT-191 | open | P2 | swift, tests, ci | `pkcs12WithRSAIdentityStillResolvesAfterTheExceptionBoundary` fails on the development host with `OSStatus -26276`, deterministically and in isolation. | **New, found while verifying WT-185, and unrelated to it.** Proven pre-existing: the identical failure reproduces on a clean `0bb6c95` worktree with no working-tree changes, and both fixture checksums match `Resources/README.md` exactly, so the bundles are intact. `SecPKCS12Import` refuses a **LibreSSL 3.3.6**-generated RSA bundle on macOS 26.6.2 here while the CI `macos-26` runners accept it, and the same bundles are RC2-40-CBC, which a Homebrew OpenSSL 3.x also declines to read. Whether the difference is the macOS build or this host's Security state is not established. Consequence: on this host the Swift suite is **307 of 308** and **286 of 287** under TSan; every other test passes. |
+
+| WT-192 | closed at `b1b48bb` | P2 | swift, transport, tests | `isTransientNotConnected` could never return true for the error the runtime actually receives, so the `ENOTCONN` retry in `openBidirectionalStream` was dead code. | **New, found while fixing `WT-185`, and it is the same misunderstanding.** The predicate tested `error as? POSIXError` and then `(error as NSError).domain == NSPOSIXErrorDomain`, but `NWError.posix(.ENOTCONN)` is neither: it bridges under the domain `"Network.NWError"`. Every real failure therefore took the "not transient" branch. **Measured, not assumed** — the first version of the `WT-185` predicate had the identical flaw and was proven inert by a test that builds a real `NWError` and watches it bridge. The predicate now unwraps the `NWError` case first, and `transientNotConnectedRecognisesRealFrameworkErrors` pins it against the error types the framework really delivers. Closed in the same commit as `WT-185`, because separating them would have left the same trap in place one function away. |
 
 ## Addendum: C99 flow control on receive (WT-81)
 
@@ -7635,6 +7642,11 @@ conformance suites passing on those downloads from the tagged checkout, and Swif
 
 ### Open work, in the order the next session should take it
 
+**Items 1 and 2 are closed** — see the addendum at the end of this page. `WT-185` closed at `b1b48bb` and
+`WT-186` at `22d4ec2`, both on `main` and pushed. The list below is kept as it was written, because it records
+what the handing-over session believed; the addendum records what the next one found, including that the
+`WT-185` entry understated its own evidence.
+
 1. **`WT-185` -- the ENETDOWN flake, now REPEATED and therefore actionable (P3 -> P2).**
    `listenerServesMoreSequentialSessionsThanTheDefaultCeiling` failed twice in one session with
    `POSIXErrorCode(rawValue: 50)` ("Network is down"): once on the tag's first CI attempt (run 34755613646) and
@@ -7686,3 +7698,92 @@ at it). Docker is required for the interop scripts and for the Debian/Ubuntu cro
 `wt-interop-*` are built by the scripts themselves. Every commit in this repository is made with
 `-c user.name="Pummelchen" -c user.email="0xa0b1@gmail.com"`, and the push is always to `main` (the wiki to
 `master`) -- never a branch, per the standing instruction.
+
+## Addendum: the two self-contained rows are closed, and a host failure is recorded (WT-185, WT-186, WT-191)
+
+This is the next session, on a different machine (`/Users/node3/Downloads/WebTransport`, macOS 26.6.2, Xcode 26.6,
+Swift 6.3.3). It took the two rows the handover put first, because they are the two that need no infrastructure.
+
+**`WT-185` CLOSED at `b1b48bb`.** The handover recorded one errno and two occurrences. The CI logs hold **two
+errnos and three occurrences**, and the row is corrected in place rather than quietly:
+
+| Run | Job | Error | Duration |
+| --- | --- | --- | --- |
+| `34755613646` attempt 1 (tag `13d29fd`) | macOS 26 / SwiftPM | `POSIXErrorCode(rawValue: 50)` ENETDOWN | 16.740 s |
+| `34755388133` (`4190fbc`) | Thread Sanitizer | `POSIXErrorCode(rawValue: 57)` **ENOTCONN** | 7.233 s |
+| `34757623858` attempt 1 (`0bb6c95`) | Thread Sanitizer | `POSIXErrorCode(rawValue: 50)` ENETDOWN | 8.706 s |
+
+Three consequences followed from that table. It is not a TSan-only condition — the tag's failure was in the
+**plain macOS job**. It is not one errno, so a fix that special-cased `ENETDOWN` would have missed `ENOTCONN`.
+And it is not primarily a test problem: **`waitForReady` rethrew `NetworkConnection.State.failed(error)`
+verbatim**, so a transient local-stack condition reached `connectSession` and `acceptSession` callers as a bare
+`POSIXErrorCode`, with nothing to distinguish "try again" from "that address is wrong". That is the defect the
+row was groping for, and it is in the library rather than the test.
+
+The fix names the condition (`connectionEstablishmentFailed(role:domain:code:)`, keeping the framework's domain
+and code whole) and adds `isTransientEstablishmentFailure` over a *class* of POSIX codes. The test then retries
+only that named case, bounded, and a new test pins that `timeout` is **not** retryable — because issue #23, the
+defect that file exists to catch, presents as a timeout, so the retry cannot swallow it.
+
+**Not reproduced locally, and that is stated rather than glossed.** Forty runs of the test under Thread Sanitizer
+with four CPU load loops produced zero failures. The fix rests on the code path plus the CI error shape, not on a
+reproduction, because the only way a bare `POSIXErrorCode` reaches that test is the two raw rethrows that were
+found.
+
+**One design correction worth recording**, found by reading the connection queue rather than by a failing test:
+the first version opened a **fresh accept per attempt** and cancelled the previous one.
+`InteroperableQUICConnectionQueue` removes a cancelled waiter asynchronously
+(`withTaskCancellationHandler` → `Task { removeWaiter(id) }`), and `releaseIfAbandoned` *releases* a connection
+that wins that race rather than serving it — so a retry could lose the very connection it was waiting for. One
+accept waiter now serves the whole round.
+
+**The audit caught the fix being inert, and that is the most important thing on this page.** An independent
+adversarial review asked whether a real `NWError` bridges to `NSPOSIXErrorDomain`. It does not:
+`NWError.posix(.ENETDOWN)` bridges to `NSError` under the domain **`"Network.NWError"`**, so a predicate reading
+the bridged domain would never match a real failure. The retry would have done nothing, the CI flake would have
+returned exactly as it was, and the suite would have stayed green while saying otherwise — the worst shape a fix
+can take. The translation now unwraps the `NWError` case and reports the condition under the POSIX domain it
+actually is, and `posixNetworkErrorsAreNormalisedFromTheFrameworkError` pins the bridging, with the measurement
+itself as its first assertion so a change in the framework's bridging fails a test instead of silently disarming
+the fix.
+
+**`WT-192`**, found by that same question and closed with it: `isTransientNotConnected` had the identical flaw, so
+the `ENOTCONN` retry in `openBidirectionalStream` was dead code — the predicate was false for every error the
+runtime actually receives. The two are one misunderstanding repeated, which is why they closed together rather
+than one function apart.
+
+The audit also found four smaller things, all corrected rather than argued with: the accept waiter's budget did
+not cover the retry window, so a late transient could still fail a round the retry had recovered from; the skip
+heuristic accepted any `Package.swift` as evidence of *this* checkout, so it now requires a marker only this
+package declares; `WebTransportErrorSurface.publicDescription` collapsed the new case into the generic line, so
+the named conditions now reach the sanitized public surface without their identifiers; and three comments
+overclaimed — C99's report was said to use the same tokens (it uses `passed`/`failed`/`unsupported` where Swift
+prints `PASS`/`FAIL`/`SKIP`), the translation was said to keep raw framework errors out of the public API
+entirely (other paths still surface them), and the establishment description said the endpoint was never reached
+although the server role is reached. None of those was load-bearing, and all of them were claims the code did not
+support — which is the category this page exists to keep short.
+
+**`WT-186` CLOSED at `22d4ec2`** (the code half; the documentation half was already closed at `52d7449`). A result
+is three states rather than a boolean; a scenario declares the repository files it reads and is skipped with its
+reason when none is present; the summary reports `passed/failed/skipped`; `--json` gains a top-level `skipped` and
+a per-scenario `status`; and `--help` documents the exit statuses. The exit status follows the C99 report:
+**1** when anything failed, **3** when nothing failed but something was not attempted, else 0. Verified on the
+built binaries — `passed=40 failed=0 skipped=0 total=40` exit 0 inside a checkout, `passed=38 failed=0 skipped=2
+total=40` exit 3 outside one — and inside a checkout nothing changes.
+
+**`WT-191` FILED, and it is why the local suite is not fully green.**
+`pkcs12WithRSAIdentityStillResolvesAfterTheExceptionBoundary` was seen failing while `WT-185` was verified. It is
+**not** a flake and **not** caused by this work: it fails deterministically in isolation, reproduces identically
+on a clean `0bb6c95` worktree, and both fixture checksums match `Resources/README.md`. `SecPKCS12Import` returns
+`OSStatus -26276` for a LibreSSL 3.3.6 RSA bundle on this host while CI accepts it. Every other test passes:
+**307 of 308**, and **286 of 287** under TSan. Recorded rather than fixed, because the cause is not established
+and the row is host-specific.
+
+**Environment facts for the next session.** This host reaches the repository at
+`/Users/node3/Downloads/WebTransport` and the wiki at `/Users/node3/Downloads/_wt-wiki`, and the C99 tree is
+untouched by this work (0 changed files under `C99/`). The three other LAN nodes answer as `nodeN@nodeN`
+(8 cores, 8 GB, macOS 26.6.2) with node2 holding VMware Fusion, and the Intel VPS `deltasona` — Debian 13 trixie,
+x86_64, 8 cores, 15 GB, Docker 26.1.5 — is reachable by key. That matters because the handover called the two
+remaining Definition-of-Done criteria infrastructure-bound: the VPS is the **Debian** host the plan names, and
+node2 is a candidate Windows runner. Neither was used in this session, which stayed inside the two self-contained
+rows by decision.
