@@ -2576,3 +2576,23 @@ reverted and the scenario reported `unsupported` with the measurement -> the fix
 all three configurations in the loop (this round). That is the phase's rule working as intended, end to end.
 
 84 CTest tests, green in debug, release and ASan/UBSan; all six check scripts pass.
+
+## Addendum: the datagram calls are one pass, not three edits (WT-134, third step)
+
+**WT-134** (P2, c99, build, docs) -- **third step OPEN, scoped**: the platform header now names four of the five
+operating-system differences and is verified on POSIX, where behaviour is unchanged (`911e46a`). The fifth is the
+datagram call itself.
+
+An attempt to carry it into the header (`wt_udp_platform_send_message` / `wt_udp_platform_receive_message` over a
+single `wt_udp_platform_message_t`) was **reverted in this round**, and the reason is the useful part: the wrappers
+land in the header before their callers are converted, and `-Werror` refuses a static function nothing calls. So
+the conversion has to reach all three call sites -- `wt_udp_send`, `wt_udp_receive`, `wt_udp_peek` -- in one
+focused pass, exactly like the settings rule (`WT-137`). A half-converted build is not a checkpoint, it is a
+broken tree.
+
+`docs/PORTABILITY.md` now says so where the plan is read, next to the call-site count, so the next attempt starts
+from the inventory rather than from the discovery. The remaining WT-134 work is unchanged: `WSAStartup`
+ownership, the Windows `peek` shape (a listener must hold the datagram it looked at), a CMake branch linking
+`ws2_32`, and the FreeBSD/Windows CI legs -- no job until one can pass.
+
+Tree clean and green at `01d7634`: 84 CTest tests, debug, release and ASan/UBSan, all six check scripts.
