@@ -3466,3 +3466,31 @@ turns a timing-dependent refusal into a deterministic one, and read the check th
 The capture harness from last round is one command.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up after the measurement.
+
+## Addendum: the client discards most of what it sees, which is a key problem and not a parser one (WT-135)
+
+**WT-135** (P1, c99, interop) -- the oracle reports discarded packets now, and the two are different failures with
+different fixes:
+
+```
+run 1: seen=6 discarded=2
+run 2: seen=3 discarded=3
+```
+
+The receive loop **discards** a packet it cannot act on -- a key level this endpoint does not have yet, an
+unauthenticated packet, a 0-RTT or Retry packet, a too-short Initial -- and **refuses** one it can decrypt but
+will not accept. Run 2 discarded **everything** it saw.
+
+**That is the shape of a client that has not installed the Handshake keys the peer's packets need**, which moves
+the question away from "which parser check fires" and onto "does this endpoint's own handshake advance":
+`process_packet` on the peer's Initial must deliver the ServerHello to the TLS layer, and the TLS layer must
+derive the Handshake secrets. If it does not, the peer's Handshake packets are correctly discarded, the peer
+retransmits forever (its log says exactly that: `Duplicate CRYPTO data received for epoch Epoch.INITIAL`), and
+the client's `WT_ERR_PROTOCOL` refusals are the Initial-epoch packets whose CRYPTO it is re-processing.
+
+**Next, and it is one field rather than one guess:** report whether keys are installed per packet-number space
+(and, if the runtime knows it, the TLS handshake state), which says in one line whether the client is stuck
+before or after the ServerHello. The peer's "duplicate CRYPTO for epoch INITIAL" line is the corroboration: the
+client is re-sending Initial CRYPTO because it never processed what came back.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up after the measurement.
