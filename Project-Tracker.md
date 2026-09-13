@@ -4,8 +4,9 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8, with `WT-185`, `WT-186` and `WT-192` closed afterwards and
-`WT-191` filed (the handover note and the closing addendum are both at the end of this page). Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8, with `WT-185`, `WT-186`, `WT-192`, `WT-193` and `WT-194`
+closed afterwards and `WT-191`, `WT-195` and `WT-196` filed (the handover note and the two closing addenda are at
+the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -81,6 +82,11 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 | WT-191 | open | P2 | swift, tests, ci | `pkcs12WithRSAIdentityStillResolvesAfterTheExceptionBoundary` fails on the development host with `OSStatus -26276`, deterministically and in isolation. | **New, found while verifying WT-185, and unrelated to it.** Proven pre-existing: the identical failure reproduces on a clean `0bb6c95` worktree with no working-tree changes, and both fixture checksums match `Resources/README.md` exactly, so the bundles are intact. `SecPKCS12Import` refuses a **LibreSSL 3.3.6**-generated RSA bundle on macOS 26.6.2 here while the CI `macos-26` runners accept it, and the same bundles are RC2-40-CBC, which a Homebrew OpenSSL 3.x also declines to read. Whether the difference is the macOS build or this host's Security state is not established. Consequence: on this host the Swift suite is **307 of 308** and **286 of 287** under TSan; every other test passes. |
 
 | WT-192 | closed at `b1b48bb` | P2 | swift, transport, tests | `isTransientNotConnected` could never return true for the error the runtime actually receives, so the `ENOTCONN` retry in `openBidirectionalStream` was dead code. | **New, found while fixing `WT-185`, and it is the same misunderstanding.** The predicate tested `error as? POSIXError` and then `(error as NSError).domain == NSPOSIXErrorDomain`, but `NWError.posix(.ENOTCONN)` is neither: it bridges under the domain `"Network.NWError"`. Every real failure therefore took the "not transient" branch. **Measured, not assumed** — the first version of the `WT-185` predicate had the identical flaw and was proven inert by a test that builds a real `NWError` and watches it bridge. The predicate now unwraps the `NWError` case first, and `transientNotConnectedRecognisesRealFrameworkErrors` pins it against the error types the framework really delivers. Closed in the same commit as `WT-185`, because separating them would have left the same trap in place one function away. |
+
+| WT-193 | closed at `df6d03d` | P1 | c99, cli, security | `--trust system` is the C99 client's own default, and the session loop ignored the option: whatever `--trust` said, the client took the loopback development bypass. The report still printed `"trust":"system"`. | **CLOSED** on `main` at `df6d03d`. Found while setting up the VPS matrix: the client "verified" a routable peer's certificate against a default authority of `"localhost"`, which is a loopback name, so the trust layer's own guard against using the bypass for a real endpoint was satisfied by a default rather than by the peer's identity. The mode is now carried to the TLS policy and `--authority` names the identity the certificate must prove. `wt_cli_trust` is the new case that cannot pass unless the option is honoured, because the two modes must disagree about a self-signed leaf. |
+| WT-194 | closed at `0d14d1c` | P0 | c99, quic, security | **A remotely-triggerable SIGSEGV.** PING, CRYPTO, NEW_TOKEN, DATA_BLOCKED and STREAMS_BLOCKED were dispatched to `handle_path_challenge`, which reads `frame->as.path_challenge.data`; for those kinds that union member holds the previous frame's bytes, so a non-NULL garbage pointer passed the null check and was memcpy'd from. | **CLOSED** on `main` at `0d14d1c`. Not theoretical: the C99 client segfaulted against quinn, quiche and h3 on the VPS matrix, and all three send a PING, while pywebtransport (which did not) completed. AddressSanitizer named it: memcpy from `0x2e` in `wt_writer_put` under the PATH_RESPONSE encode. The five kinds now go to `deliver_to_handler` with DATAGRAM. The regression test sends DATA_BLOCKED then PING in ONE packet, because a PING alone leaves the union zeroed and passes with the defect in place; reverting the fix alone makes `test_quic_connection` SEGFAULT. |
+| WT-195 | open | P2 | c99, tools, tests | The plan's Phase 11 names `C99/scripts/run-vps-third-party-interop.sh` and it does not exist: the seven proofs were run by hand on the VPS through `ssh`. | **New, found by doing it.** The manual run is recorded in the addendum with its exact commands, so the script is a transcription rather than a rediscovery. Until it exists the matrix is not reproducible from the repository, which is the same gap `run-container-interop.sh` closed for the container matrix. |
+| WT-196 | open | P1 | infra, interop | The VPS interop peers are on a certificate that expires **18 September 2026**, and their certificate files no longer exist on the host. | **New, found while running the matrix.** All five containers mount `/etc/letsencrypt`, which is a symlink to `/var/minecraftai/web/letsencrypt` — a path that no longer exists — so the peers hold their certificates only in memory from startup and **cannot be restarted or renewed**: a restart fails on a missing `fullchain.pem`. The leaf is `CN=pummelchen.91.99.176.243.nip.io`, issued 20 June 2026, expiring 18 September 2026, so the whole environment goes dark in days. Rebuilding it needs the certificate restored (or new peers provisioned) before any further VPS matrix work. |
 
 ## Addendum: C99 flow control on receive (WT-81)
 
@@ -7787,3 +7793,60 @@ x86_64, 8 cores, 15 GB, Docker 26.1.5 — is reachable by key. That matters beca
 remaining Definition-of-Done criteria infrastructure-bound: the VPS is the **Debian** host the plan names, and
 node2 is a candidate Windows runner. Neither was used in this session, which stayed inside the two self-contained
 rows by decision.
+
+## Addendum: the VPS matrix is reachable, and running it found a remote crash (WT-135, WT-193, WT-194)
+
+The handover called `WT-135` infrastructure-bound. It is not: the five peers were **already built and running** on
+the VPS when this session looked, under `/opt/wt-interop`, as containers `wt-py`, `wt-quinn`, `wt-quiche`,
+`wt-h3` and `wt-erlang` on ports 54001/54002/54003/54005/54007, up four weeks, fronted by a Let's Encrypt
+certificate for `pummelchen.91.99.176.243.nip.io`. The handover did not know that, and neither did this session
+until it checked — which is the argument for checking before believing an infrastructure claim.
+
+The C99 tree was cloned and built on the VPS itself, which is also the **Debian 13 / GCC 14.2** leg the plan
+names: **97 of 97 CTest tests pass there**, debug, release and (with clang) ASan+UBSan.
+
+**Two defects came out of the first real run, and one of them was a remote crash.**
+
+`WT-193` — `--trust system` was accepted, echoed in the report, and ignored; the client always took the loopback
+development bypass. Fixing it first was necessary, and it is what makes the rest meaningful: every proof below
+was run with `--trust system --authority pummelchen.91.99.176.243.nip.io`, so the certificate chain is validated
+against the platform store and the name is checked.
+
+`WT-194` — **P0, a remotely-triggerable SIGSEGV.** With trust working, the client segfaulted against quinn,
+quiche and h3 with no output at all, and completed against pywebtransport. AddressSanitizer named the cause in
+one run: `memcpy` from address `0x2e` in `wt_writer_put`, under `handle_path_challenge` →
+`wt_quic_frame_encode`'s PATH_RESPONSE branch. Five frame kinds that are not PATH_CHALLENGE — PING, CRYPTO,
+NEW_TOKEN, DATA_BLOCKED, STREAMS_BLOCKED — shared its `case` label, and the decoder reuses one
+`wt_quic_frame_t` across a packet's frames, so a PING read the previous frame's union bytes as a pointer. Three
+of the five peers send a PING; the one that did not is the one that worked. That is a defect no amount of
+container-only interop would have found, because the repository's own container peers happen not to trip it.
+
+**Where the matrix stands, measured after both fixes:**
+
+| Implementation | Proof | Result |
+| --- | --- | --- |
+| pywebtransport / aioquic | stream | **pass** — 25 bytes echoed |
+| web-transport-quinn | stream | **pass** — 16 bytes (was SIGSEGV) |
+| web-transport-quiche | stream | **pass** — 17 bytes (was SIGSEGV) |
+| hyperium/h3-webtransport | datagram | **pass** — 15 bytes (was SIGSEGV) |
+| web-transport-quinn | datagram | blocked — the peer does not advertise QUIC DATAGRAM |
+| erlang-webtransport | stream | blocked — the peer serves a **leaf-only** chain |
+| erlang-webtransport | datagram | blocked — same |
+
+Four of seven, up from three, and three of those four previously crashed the client. Neither remaining blocker is
+a defect in this tree, and both are recorded rather than papered over: `openssl s_client -quic -alpn h3` shows
+pywebtransport returning `Verify return code: 0 (ok)` and erlang returning `num=20:unable to get local issuer
+certificate` for the *same* leaf, so erlang is serving no intermediate; and the quinn peer's source echoes
+datagrams it receives but never sets `max_datagram_frame_size`, so our client correctly declines to send one.
+
+**Two rows are owed because of what the run exposed.** `WT-195`: the plan's Phase 11 names
+`C99/scripts/run-vps-third-party-interop.sh` and it does not exist — the seven proofs above were driven by hand
+over `ssh`, so the matrix is not yet reproducible from the repository. And `WT-196`, which is urgent: those five
+peers are running on a certificate that **expires 18 September 2026**, their `/etc/letsencrypt` mount points at a
+directory that no longer exists, and they therefore **cannot be restarted or renewed**. The environment that
+finally made this criterion reachable will go dark within days unless the certificates are restored first.
+
+**What this session did not do, and why.** It did not write the Phase 11 runner, did not close the three blocked
+proofs, and did not attempt `WT-134` (Wine/FreeBSD). It stopped at two fixes and an honest four-of-seven because
+the crash was worth more than the matrix completion, and because the next VPS step — rebuilding peers — is gated
+on `WT-196`.
