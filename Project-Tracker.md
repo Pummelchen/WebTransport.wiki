@@ -2596,3 +2596,38 @@ ownership, the Windows `peek` shape (a listener must hold the datagram it looked
 `ws2_32`, and the FreeBSD/Windows CI legs -- no job until one can pass.
 
 Tree clean and green at `01d7634`: 84 CTest tests, debug, release and ASan/UBSan, all six check scripts.
+
+## Addendum: the conformance report reaches thirty scenarios (WT-133, breadth)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN, sixteen of thirty matched**: the Swift conformance
+suite's groups now have a counterpart where the C99 layer takes the same decision. Thirteen scenarios
+landed on `main` at `0fbe1d2`, all in process and without sockets, because the value of a control
+scenario is the CODE the peer would be sent and a code is a value the report can carry:
+
+- **GOAWAY** -- an identifier that increases is `H3_ID_ERROR` (RFC 9114 section 5.2), an identifier that
+  is not a client-initiated bidirectional stream id is the same error and leaves no GOAWAY in force
+  (section 7.2.6), the reject-at-or-above boundary (8 rejects 8 and 12, allows 4), and no new request
+  once one has arrived.
+- **The control stream** -- one per connection (`H3_STREAM_CREATION_ERROR`), SETTINGS first
+  (`H3_MISSING_SETTINGS`), a request frame never (`H3_FRAME_UNEXPECTED`), and a closure is
+  `H3_CLOSED_CRITICAL_STREAM` whether or not SETTINGS arrived.
+- **QPACK and framing** -- the static table's exact bound (99 resolves, 99 is past the end), a dynamic
+  capacity of zero admitting nothing, the session-stream predicate, and the datagram's quarter-id round
+  trip that a receiver routes on.
+
+The report goes from **seventeen scenarios to thirty, 0 failed, 0 unsupported**; the Swift suite has 40,
+so the remaining gap is its interop-matrix, release and multi-session groups.
+
+**The failure this round is worth keeping.** `check-cli-contract.sh` asserted `"total":17`, so it went red
+the instant the thirteenth scenario compiled -- the same rot as the unconditional `unsupported` grep that
+`WT-137` replaced. It now checks the summary as an **invariant**: the counts agree with each other and
+with the scenarios the report lists, nothing fails, and the total may GROW. A check that breaks when the
+work advances teaches people to edit the check rather than to trust it.
+
+**The documentation was three documents disagreeing about one number.** The DoD audit still said four
+criteria were met and that the matrix (`WT-132`) and the README score (`WT-136`) were missing, both long
+closed; the README carried three conformance bullets with three different counts, one of them still
+calling the reserved-SETTINGS scenario unsupported; and the unit-test count was 75/80,056 in the README,
+76/80,056 in this wiki and 78/80,052 in the plan. Everything is now measured in the round it is written:
+**six of nine criteria met, two partial, one not met**, thirty scenarios, 78 test files and 80,055 checks.
+`4266cdf` and `66dec46` on `main`.
