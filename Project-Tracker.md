@@ -3315,5 +3315,13 @@ invisible to every test in this tree -- a missing transport parameter (a peer re
 four times the flag (the harness looked broken), and now a handshake that exchanges packets without completing
 (it looked like a hang). The oracle is what turns the fourth into a cause.
 
+**The oracle landed** (`a9c631a`) and its first reading changes the diagnosis: the client records **ZERO receive
+errors** against the peer. So the server's six answers are not being REFUSED by a sink -- the handshake is
+STALLING, not failing, which is a different class of cause (a packet this endpoint silently ignores, a coalesced
+Initial+Handshake datagram, or a state machine waiting for something it should already have consumed). The CLI
+now carries `first_receive_error` and `receive_errors` out of the runtime session into both outputs, because a
+tool whose only failure word is "timeout" cannot tell "the peer never answered" from "the peer answered with
+something this endpoint refused" from "the peer answered and this endpoint did not consume it".
+
 The container was stopped after the measurement. 85 CTest tests, 80,172 checks, green in all three
 configurations.
