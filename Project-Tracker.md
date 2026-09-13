@@ -3028,3 +3028,35 @@ distinction between counting a suite and mirroring one.
 five-implementation interop matrix, WT-135, which needs a host).** The matrix is 25 of 25 draft-16 requirements
 exercised and 6 rows describing the lower layers. 85 CTest tests green in debug, release and ASan/UBSan; all six
 check scripts pass.
+
+## Addendum: the Windows branch is compiled now -- and that found a defect (WT-134)
+
+**WT-134** (P2, c99, build, docs) -- the CI criterion is still partial, but the Windows leg stopped being a
+document and became something a compiler checks. `00c6e56`:
+
+- **`scripts/check-windows-platform.sh`** compiles `tests/windows/platform_probe.c` -- a translation unit that
+  names all six of the `_WIN32` branch's operations and the datagram structure -- with **mingw-w64** and the
+  same warnings-as-errors the POSIX build uses. No cross-compiler means `unsupported` with that reason, like the
+  IPv6 scenario, rather than a red check on a machine that could not have run it. CI installs one on both legs
+  (macOS `brew`, Debian `gcc-mingw-w64-x86-64`) and runs it.
+- **It found a real defect on its first run.** `FIONBIO` does not fit a signed `long` on Windows
+  (`0x8004667E` is above `LONG_MAX`), so passing it to `ioctlsocket` is a sign-conversion error; the cast the
+  platform's own headers expect is now there. That is the difference between an inventory and a compiler, and it
+  is the whole argument for checking a branch rather than describing it.
+- **The socket LIFETIME owns `WSAStartup`**: `wt_udp_platform_acquire` is called before the socket is made and
+  released in `wt_udp_close`, counted by **open sockets**, so the last close releases Winsock and a failed open
+  releases it too. POSIX has the same two calls as no-ops, so `udp.c` names one lifetime instead of carrying an
+  `#if`.
+- **The public handle is `intptr_t`**, with `WT_UDP_INVALID_FD` as `(intptr_t)-1` -- POSIX's `-1` and Windows'
+  `INVALID_SOCKET` both -- because a `SOCKET` is pointer-sized and an `int` field would truncate it silently.
+  `CMake` links `ws2_32`, guarded by `TARGET` so either library may be built alone.
+
+**A correction to the previous round, recorded because the document said otherwise:** "the socket is ONE
+header" was too strong. The **operations** are there; the **address layer** is not. `struct sockaddr_storage`,
+`socklen_t`, `inet_pton`, `ntohs` and the `AF_INET*` constants are about **forty uses still spelled POSIX in
+`udp.c`**, and `udp.c` does not even compile for Windows yet (`<arpa/inet.h>`). The cross-compile is what made
+that visible, and the address layer is the next step. The CI leg comes **after** it rather than before, because
+a job that cannot pass teaches people to ignore CI.
+
+85 CTest tests green in debug, release and ASan/UBSan; `check-portability`, `check-matrix`, `check-vectors`,
+`check-package` and the new `check-windows-platform` all pass.
