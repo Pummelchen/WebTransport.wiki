@@ -688,3 +688,32 @@ rather than against the implementation's own output, and the second time the bit
 was the issue (the earlier one was the flag mask in the integer primitive). The rule those two share: RFC
 9204's bit figures are drawn MSB-first, and anything that reads a figure's bit positions has to say so out
 loud in a comment, because both readings look plausible in code.
+
+## Addendum: QPACK's field section decoder (Phase 6, tenth part)
+
+**Phase 6's tenth part is on `main` at `a1afa89`**: `src/http3/qpack_field_section.c` resolves one field line
+at a time against the static table, the dynamic table and the section's prefix. The suite count is 54 and the
+check count 78,668.
+
+Four points worth recording:
+
+- **The index arithmetic is the part that needs adversarial tests.** `Base - Index - 1` for a dynamic
+  reference and `Base + Index` for a post-base one are the only two places the directions live, and a sign
+  error resolves to a DIFFERENT but perfectly valid entry -- a wrong header field, not a parse failure, and
+  nothing later in the exchange can detect it. The tests assert both directions with neighbouring indices at
+  the same Base (0 and 1) rather than one index that would pass either way, plus an index AT the Base and an
+  entry the table never held.
+- **Two failures are kept apart.** A reference the tables cannot resolve is
+  QPACK_DECOMPRESSION_FAILED; a scratch buffer the caller did not make large enough is `WT_ERR_LIMIT` with no
+  error code, because it says nothing about the peer. Conflating them would make this endpoint close a
+  connection over its own buffer size.
+- **A resolved field must be plain bytes**, and this is the layer that knows it: an inline Huffman name or
+  value is decoded into the caller's scratch here rather than handed up coded.
+- **A gap is now explicit rather than implied.** `wt_qpack_string_encode` writes only plain strings, so this
+  build cannot yet WRITE a Huffman-coded string into a field line. The test builds that line by hand from
+  section 4.5.3's figure, because a test that used the encoder would be testing a line the encoder cannot
+  produce. The encoder-side Huffman string is remaining work, recorded rather than hidden.
+
+That last point is the pattern for what is left in Phase 6: the decoder side is now complete enough to read
+a section, and the encoder side -- Huffman strings on the way out, the section encoder, the reference
+tracking that decides what may be evicted -- is what the remaining parts have to build.
