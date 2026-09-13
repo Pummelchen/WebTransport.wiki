@@ -2964,3 +2964,35 @@ check scripts pass.
 caller, the decision landed without an append path, and the end-to-end exercise closed it -- with the matrix
 row arriving only with the exercise, because a matrix row is a claim about what is exercised end to end, not
 about what is compiled.
+
+## Addendum: the datagram calls join the platform header (WT-134, step 1 complete)
+
+**WT-134** (P2, c99, build, docs) -- **step 1 CLOSED** at `12da440`. `src/runtime/udp_platform.h` now names
+**all five** platform differences, and the socket is one header: closing, non-blocking mode, waiting for
+readability, the error number, and the **datagram calls themselves** through `wt_udp_platform_message_t` with
+`wt_udp_platform_send_message` and `wt_udp_platform_receive_message`. All three call sites went over in one
+pass, because a partial conversion does not compile: `-Werror` rejects a wrapper nothing calls.
+
+**The flags are the differences, named rather than implied:**
+
+- `PEEK` -- leave the datagram in the queue (POSIX `MSG_PEEK`);
+- `FULL_LENGTH` -- report the datagram's **own** length rather than the copied one (POSIX `MSG_TRUNC` as an
+  input flag). The Windows branch **cannot** honour it, because a peek there cannot see past the buffer, and
+  the header says so in the structure's comment instead of leaving it to be discovered -- which is exactly
+  what `PORTABILITY.md` step 3 is about;
+- `TRUNCATED` -- reported: the datagram was longer than the buffer, which is what keeps a caller from parsing
+  the prefix of a packet (WT-36).
+
+**Two mistakes earlier rounds made are recorded in the file, because each cost a round and neither is a fact
+about Windows:** the message structure must be defined **after** the handle type it names (the first attempt
+compiled to `unknown type name wt_udp_handle_t`), and the two calls cannot carry a non-`static` prototype above
+a `static` definition (`static declaration follows non-static declaration`). Both are facts about C, and both
+would have been found in one build if the pass had been done in one go -- which is why the two earlier attempts
+were reverted rather than patched.
+
+What is left of WT-134 is narrower now: the public `int fd` field a Windows port must widen to `SOCKET`,
+`WSAStartup` ownership, the CMake branch that links `ws2_32`, and the FreeBSD and Windows CI legs -- and still
+no job until one can pass.
+
+85 CTest tests green in debug, release and ASan/UBSan; all six check scripts pass, `check-portability.sh`
+reporting that every POSIX-only name the library uses is in the inventory.
