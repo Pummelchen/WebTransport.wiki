@@ -5975,3 +5975,39 @@ section 3.1 requires of both roles.
 **State:** `main` at `17d2959`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,506
 checks. Both interop directions work: pywebtransport and quinn against our client, and pywebtransport's client
 against our server (session accepted, its message received, the server's answer delivered).
+
+## Addendum: the driver states its own refusals (WT-159, WT-160)
+
+**WT-159's first half closed** at `177b332`. Last round's fix put the translation from an HTTP/3 error to an
+application close in the **app boundary**, which worked and was in the wrong place: the HTTP/3 error code belongs to
+the driver, and a translation written in each caller is one a caller will forget -- the same shape as the four
+connection-ID and stream-routing defects this interop work kept finding in *boundaries* rather than in rules.
+
+`wt_http3_driver_bind_connection` binds a driver to the connection its refusals belong to, and
+`wt_http3_driver_on_quic_frame` states the refusal itself: an HTTP/3 error becomes
+`wt_quic_connection_refuse_application`, which the QUIC layer turns into a CONNECTION_CLOSE of type 0x1d carrying
+the HTTP/3 code; a refusal WITHOUT an HTTP/3 error (a caller's own bound) leaves the connection's default in force.
+`side_on_frame` in both tools is back to three lines that route a frame and return its status.
+
+**Tests, split where the layers are:** `test_http3_driver_streams` asserts the driver's half for a frame cut off by
+FIN -- the recorded `H3_FRAME_ERROR` and the APPLICATION hint left on the bound connection --
+and `test_an_http3_refusal_is_an_application_close` in `test_quic_connection` asserts the other half, where the hint
+is consumed into the close state and the encoder emits the application form with no frame-type field.
+
+**WT-160** (P2, c99, conformance, tests) -- **NEW, and it is what stands between WT-159 and an end-to-end scenario.**
+`scenario_session.c` stands a whole two-endpoint session up inline: sockets, certificates, transport parameters,
+both runtimes, both drivers and the HTTP/3 exchange, in one ~200-line function. A scenario that drives a *refusal*
+end to end -- a peer sends a frame that ends at FIN, and the test asserts what THAT peer is told -- cannot be
+written without a second copy of it. Factoring the pair setup into a helper is the work; the assertion itself is
+then a few lines. Named because it is the third time this session that "the setup is inline and therefore
+unreusable" has decided what could be tested.
+
+**WT-159** (P2, c99, tests, conformance) -- **OPEN, narrowed to the end-to-end scenario above.** The chain itself is
+now library-owned and covered at both halves.
+
+**WT-149** (P2, c99, quic, transport, tests) -- still OPEN: the empty `reset_stream_at` transport parameter draft-16
+section 3.1 requires of both roles. **WT-146** (P3): quiche does not complete the handshake. **WT-157** (P3):
+document the gated diagnostics on one page.
+
+**State:** `main` at `177b332`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,510
+checks. Both interop directions work.
