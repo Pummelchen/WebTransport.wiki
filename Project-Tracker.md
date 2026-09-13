@@ -6080,3 +6080,45 @@ never parsed, and that test's intent needs deciding first.
 **State:** `main` at `2229883`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,561
 checks; **26 of 26** draft-16 matrix rows exercised, all 46 named symbols present; 46 conformance scenarios pass;
 both interop directions work, and quinn -- which understands this parameter -- completed a session with it.
+
+## Addendum: WT-161 closed -- the reliable reset can be sent, gated on what the peer advertised (WT-161, WT-162)
+
+**WT-161 CLOSED** at `91e7025`. Draft-16 section 3.1 says WebTransport over HTTP/3 "relies on the RESET_STREAM_AT
+frame", and it says why: a WebTransport stream carries its session prefix first, so a reset that dropped the prefix
+leaves the peer with a stream it cannot attribute to a session. This tree could **decode** the frame and did nothing
+else with it -- no stream semantics, no way to send one -- so last round's newly advertised `reset_stream_at`
+parameter had nothing to gate.
+
+**The stream machine now has the extension's rules**, because they are facts about the stream rather than about the
+frame: a Reliable Size past the Final Size is a `FRAME_ENCODING_ERROR`; a frame that **raises** the reliable size is
+**ignored** (a peer may promise less, never more); and a changed application error code or final size is a
+`STREAM_STATE_ERROR`. `peer_reliable_size` and `peer_reset_at` record what the application may rely on.
+
+**And it can be sent**: `wt_quic_connection_reset_stream_at`, returning `WT_ERR_STATE` when the peer never advertised
+the extension -- a frame the peer cannot read is not a fallback to one it can -- and `WT_ERR_INVALID_ARGUMENT` for a
+commitment past the end of the stream. That check comes **before** the reset for the same reason it exists: the test
+caught the first version ending the send half and *then* refusing, which leaves a stream reset by a frame that was
+never sent.
+
+**Tests.** `test_the_reliable_stream_reset_rules` covers the receive rules with frames injected whole -- including
+the two malformed ones written **by hand**, because the encoder rightly refuses to produce a frame its own decoder
+must reject, which is itself a fact worth knowing about this tree's layering.
+`test_the_reliable_stream_reset_is_sent_and_applied` covers the send path's contract (the gate, both refusals, and
+that a valid call goes out), and `test_a_reliable_stream_reset_crosses_the_connection` drives it across a real
+handshake in the runtime pair -- which is also where the pair's parameters now advertise the extension, as both
+roles must.
+
+**WT-162** (P2, c99, quic, tests) -- **NEW, and it is the honest gap in the above.** In the runtime pair the frame
+crosses (the peer reads the packets, its driver sees frames, and the four bytes ARE applied to the stream), but the
+peer's stream shows **no reset** -- while the same frame injected raw is applied correctly by the receive rules. So
+the difference is in what the send path puts on the wire or in how the runtime delivers that packet, and the next
+step is to log the frame the sender built. Recorded rather than guessed at, because "the raw path works and the
+pumped path does not" is exactly the shape of a real defect, and it is one test away from being named.
+
+**WT-160** (P2, c99, conformance, quality) -- still OPEN: `scenario_session.c`'s inline pair setup, which
+`test_runtime_session_pair.c` already has factored. **WT-146** (P3): quiche never completes the handshake. **WT-157**
+(P3): document the four gated diagnostics on one page. **WT-155** (P3): client-side reporting parity.
+
+**State:** `main` at `91e7025`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,720
+checks; 26 of 26 draft-16 matrix rows exercised; both interop directions complete a whole session with the message
+exchange.
