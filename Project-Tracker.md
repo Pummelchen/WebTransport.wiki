@@ -2864,3 +2864,37 @@ scripts pass. What is left for this criterion is an honest MAPPING rather than m
 entries (its 0-RTT settings case, its QPACK post-Base case, its stream buffering and reset cases, its error
 mapping, and its library smoke matrix) have behaviour covered by the unit suites here without a
 scenario-level counterpart, and the next round audits that one by one instead of assuming either way.
+
+## Addendum: the mapping audit found a real feature gap, not a documentation one (WT-133, WT-138)
+
+**WT-133's mapping audit** -- the plan's criterion says "all Swift-equivalent conformance tests pass in C99",
+and the honest way to answer it is to walk the Swift suite scenario by scenario rather than to compare
+totals. That walk found one **real feature gap**:
+
+| Swift scenario | Where the C99 coverage is |
+| --- | --- |
+| `qpack-dynamic-base-postbase` | `tests/unit/test_qpack_field_section.c` -- the two directions of a relative index are tested hard there, which is where a sign error would resolve to a different valid entry |
+| `stream-reset-stop-sending`, `stream-buffering` | the QUIC layer's reset/stop-sending frames and the split-prefix scenario; "incomplete is not malformed" is asserted on a stream |
+| `error-mapping`, `flow-receive-violation-close` | `flow-control-matrix` and `interop-malformed-flow-matrix`: the draft's own codes, including `WT_WEBTRANSPORT_FLOW_CONTROL_ERROR` |
+| `library-smoke-matrix`, `demo` | `multi-session-isolation`, the close/drain matrix, and the two-process CLI session tests (scripts, not scenarios) |
+| `session-invalid-id` | the prefix and GOAWAY `H3_ID_ERROR` rows, plus the framing suites |
+| **`protocol-structured-fields`** | **NOTHING. `include/`, `src/` and `tests/` did not mention a selected protocol anywhere.** |
+
+**WT-138** (P2, c99, protocol, tests) -- **OPEN, codec half CLOSED** at `bef1300`. Draft-16 section 3.2
+negotiates a sub-protocol through the `wt-protocol` field: a Structured Fields **list** in the request and a
+single string **item** in the response. `src/webtransport/protocol.c` now carries that codec with
+`test_webtransport_protocol` (61 checks), asserting exactly the places two implementations could disagree: the
+token's excluded bytes (quote, backslash, comma -- each one would decide a different protocol on the other
+side), a repeat refused rather than deduplicated, a list past the fixed table refused as `WT_ERR_LIMIT` from
+either direction, and the **selection rule** -- the first token the client offered that the server supports,
+so both ends compute the same answer instead of the server scanning its own list. An escape sequence is
+refused rather than decoded, because it could only decode to a byte the token rules reject.
+
+**What is still open, stated plainly:** the request policy does not consult the codec yet, so the Swift
+scenario is mirrored at the field-section level and not at the session level, and the compliance matrix has
+**no row for it** -- a matrix row is a claim about what is exercised end to end, and this is not yet. The next
+step is the wiring: `wt-protocol` in the request policy, the selected token in the response, and a scenario
+that negotiates one.
+
+85 CTest tests, 79 unit suites, 80,116 checks, green in debug, release and ASan/UBSan; all six check scripts
+pass.
