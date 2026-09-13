@@ -6551,3 +6551,27 @@ own pairs and an acknowledgement-owed signal.
 
 **State:** `main` at `088b659`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 81,531 checks; 52 of 52
 conformance scenarios; the Windows compile and link checks; all three containerized peers unchanged.
+
+## Addendum: two tasks the key update makes visible (WT-168, WT-169)
+
+**WT-168** (P3, c99, quic, interop) -- **NEW, and it is the other half of the Retry work.** `WT-166` taught the
+CLIENT to accept and answer a Retry; nothing in this tree can SEND one. A server that wants to validate a client's
+address before doing any work (RFC 9000 section 8.1.2, and the reason quiche's server retries) has no API for it:
+`wt_quic_retry_packet_encode` and `wt_quic_retry_integrity_tag` exist, the token a server would hand out has no
+builder and no validation on the return path, and `wt_quic_transport_parameters_build` has no way to add the
+`retry_source_connection_id` a server that retried MUST send (RFC 9000 section 7.3). Exit criterion: a server can
+answer an Initial with a Retry carrying a token it can validate when the same client comes back with it, the
+resulting connection carries `original_destination_connection_id` and `retry_source_connection_id` that the
+client's own checks accept (the ones `WT-166` added), and a third-party client completes a session through it.
+
+**WT-169** (P2, c99, quic, security) -- **NEW, and it is the obligation the lifecycle now makes reachable.** RFC
+9001 section 6.6 requires an endpoint to count the packets it protects with one key set and to initiate a key
+update BEFORE the AEAD's confidentiality or integrity limit, or to close the connection if it cannot. Nothing in
+this tree counts them: `wt_quic_connection_initiate_key_update` exists and is correct, but only a caller that
+chooses to call it ever rotates, so a long-lived WebTransport session sits on one traffic secret for its whole
+life. The limits are large for AES-GCM (about 2^23 packets, section B.1) and unreachable in a test that sends
+hundreds, which is exactly why this is recorded rather than left to be discovered by a connection that runs for a
+week. Exit criterion: a per-key packet count, an update initiated automatically as the count approaches the
+suite's limit with the exact bound derived from RFC 9001 appendix B rather than guessed, a connection that cannot
+update (no confirmation in time) closing with the code the section names instead of exceeding the limit, and a
+test that drives the threshold down far enough to see all three.
