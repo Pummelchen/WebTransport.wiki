@@ -449,3 +449,24 @@ opposite. The failing check was in the test, not the code -- which is the direct
 is worth noting that the two role-dependent rules are exactly the two the test got wrong, so the table
 would have been written correctly by reading the sections in order and incorrectly by pattern-matching from
 the other six.
+
+## Addendum: the request stream's frame order (Phase 5, sixth part)
+
+**Phase 5's sixth part is on `main` at `9bbe679`**: `include/webtransport/http3/request.h` is RFC 9114
+section 4.1's shape for the request direction -- HEADERS, DATA*, HEADERS? -- with the section's own sentence
+enforced: anything that is not the next frame in that shape, and anything after the trailing HEADERS, is
+H3_FRAME_UNEXPECTED. The suite count is 44 and the check count 76,731.
+
+Two decisions are recorded because both are cases where the obvious implementation is the wrong one.
+
+- **The response direction is deliberately absent.** A server may send zero or more informational (1xx)
+  responses before the final one, and whether a HEADERS frame is informational can only be known from its
+  decoded `:status` -- which needs QPACK. A machine that guessed from frame order would report a legal pair
+  of responses as a duplicate, so the response half lands with QPACK, where it can be right.
+- **An end before the request's HEADERS is not a malformed sequence.** Section 4.1 has the server abort its
+  own RESPONSE stream with H3_REQUEST_INCOMPLETE, which is a STREAM error; the machine reports it as one,
+  because a caller that closed the connection over it would be turning its own decision into the peer's
+  fault. The distinction between the two kinds of error is the thing this part exists to keep straight.
+
+The request direction is the half that needs no QPACK, which is why it could be done now: a client never
+sends 1xx, so nothing about its stream depends on a decoded field.
