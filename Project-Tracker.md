@@ -7224,3 +7224,45 @@ Four tests drive that contract, all in `test_runtime_session_pair`:
 The pair harness keeps its four configurations on the pair now instead of in the arming function's frame, so a
 restart uses the same ones rather than a second description of the same connection. 82,490 checks over 82 programs;
 91 CTest tests; the Clang Static Analyzer and cppcheck still clean.
+
+## Addendum: WT-179 CLOSED -- a datagram for another session was delivered, and the documentation said it must not be (WT-179)
+
+**WT-179 CLOSED** at `878bdcd`, and it is the first defect the tracker's own record did not know about: it was
+found by a FRESH pass over the Swift suite's Phase 13 file, which is what the "all Swift-equivalent conformance
+tests pass in C99" criterion rests on. The audit that established that criterion ran around round 133, and its
+method was to map each Swift file to a C99 counterpart by topic. Doing it again found something the mapping
+missed: `WebTransportPhase13Tests.swift` covers ingress that arrives before a session is accepted, and the C99
+tools' handling of it turned out to disagree with the C99 library's own documented rule.
+
+**The defect.** `docs/PUBLIC-API.md` states the routing rule in one sentence: "`session_id` is checked against the
+quarter stream ID of every datagram and the session ID in every WebTransport stream prefix ... a stream or
+datagram naming another session is refused with HTTP/3's identifier error, never delivered to the wrong session
+and never dropped silently." `wt_session_on_datagram` implements exactly that, with a test. The CLI
+(`apps/support/session_loop.c`) did NOT: its datagram handler parsed the draft's framing and then appended the
+payload, without ever comparing the quarter stream ID with its own session. The comment above the code claimed the
+ID "is checked against the session"; only the parse was there. So a datagram naming a session this endpoint does
+not have was counted as a received message -- the tool a user runs mis-attributed data that the library refuses.
+
+**The fix.** The quarter stream ID is compared with this endpoint's CONNECT stream's, and 0 before the stream is
+known -- which is not a hole: a single-session tool serves the CONNECT stream it started, and a datagram that
+legitimately arrives BEFORE the CONNECT has been processed names that same session, so the early-ingress case
+(the one the Swift runtime buffers for) keeps working while a foreign ID does not. The refusal is
+`wt_quic_connection_refuse_application(H3_ID_ERROR)`: the library's own answer, an application close, rather than
+a silent drop.
+
+**The measurement.** A second hostile act, `datagram-for-another-session` (the peer sends a WebTransport datagram
+whose quarter stream ID names session 4 while the client serves session 0) and CTest's `wt_cli_hostile_datagram`:
+the client exits non-zero with `closeKind` 2 and `closeSentErrorCode` 264, and -- the point of the act --
+**`receivedBytes` 0**. Both sides are asserted, as with the first act. The hostile-peer mode now keeps its acts in
+a table with their expected answers so a new act cannot be added without stating what it expects, and
+`check-cli-hostile.sh` takes the act and switches its assertions the same way.
+
+**What this says about the audit.** The mapping was right about topics and wrong about one behaviour, which is
+the failure mode of a topic-level audit: "the layer differs and the behaviour does not" is a claim that has to be
+re-checked against the layer that actually runs, not against the file that shares its name. The three Swift
+hardening files (`WebTransportHardeningTests`, `WebTransportInteropHardeningTests`,
+`WebTransportRuntimeHardeningTests`) are the next candidates for the same treatment, and the isolation scenario's
+"drop a datagram for a session that is not there" assertion is exactly what the CLI was missing while the
+conformance tool was not -- the tool a user runs is the one that has to be checked.
+
+92 CTest tests; 82,490 checks over 82 programs; the analyzer and cppcheck still clean.
