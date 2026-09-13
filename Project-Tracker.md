@@ -6044,3 +6044,39 @@ the four gated diagnostics on one page. **WT-155** (P3): client-side reporting p
 
 **State:** `main` at `15c1a1a`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,543
 checks; 46 conformance scenarios pass; both interop directions work.
+
+## Addendum: WT-149 closed -- the extension draft-16 requires of both roles is advertised (WT-149, WT-161)
+
+**WT-149 CLOSED** at `2229883`. Draft-16 section 3.1 lists the reliable-stream-reset extension for **both** roles: "a
+WebTransport endpoint ... sends an empty `reset_stream_at` transport parameter". This tree implements the
+`RESET_STREAM_AT` frame but never advertised the extension, so the one parameter that says it can **receive** one was
+missing -- and a WebTransport stream is exactly where it matters, because the session prefix is the first thing on
+the stream and a reset that dropped it would leave the peer with a stream it cannot attribute to a session at all.
+
+* `WT_QUIC_TP_RESET_STREAM_AT` (`0x17f7586d2cb570`, from draft-ietf-quic-reliable-stream-reset, whose text the
+  tracker round confirmed rather than guessed) is sent with an **empty** value by both roles. It is a flag rather
+  than a number, which the encoding says: the value is zero bytes long.
+* `wt_quic_transport_parameters_check` refuses a **non-empty** value with `TRANSPORT_PARAMETER_ERROR` naming the
+  parameter -- the rule the extension's own draft states for an implementation that understands it, because a value
+  nobody reads is a negotiation nobody can rely on.
+* `wt_quic_peer_limits_t` records the peer's support as `reset_stream_at`: presence is the whole parameter, so a
+  sender that used the frame without it would be relying on an extension the peer never advertised.
+
+**The compliance matrix gained its row**, which is the part worth noting: the requirement was in the draft's section
+3.1 list and in **no** row of the matrix, so the "26 of 26" was 25 of 25 for a requirement nobody had counted. The
+matrix measures what it measures; the audit that walks a draft section by section is what finds the rows that were
+never written.
+
+**WT-161** (P3, c99, quic, tests) -- **NEW, and a direct consequence.** The `RESET_STREAM_AT` frame may only be sent
+to a peer that advertised the parameter, and the connection now knows whether it did
+(`peer_limits.reset_stream_at`). The send path does not consult it. Gating it is a few lines; it is a task rather
+than part of this commit because the existing RESET_STREAM_AT test sends the frame to a peer whose parameters were
+never parsed, and that test's intent needs deciding first.
+
+**WT-160** (P2, c99, conformance, quality) -- still OPEN: `scenario_session.c`'s inline pair setup, which
+`test_runtime_session_pair.c` already has factored. **WT-146** (P3): quiche never completes the handshake. **WT-157**
+(P3): document the four gated diagnostics on one page. **WT-155** (P3): client-side reporting parity.
+
+**State:** `main` at `2229883`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,561
+checks; **26 of 26** draft-16 matrix rows exercised, all 46 named symbols present; 46 conformance scenarios pass;
+both interop directions work, and quinn -- which understands this parameter -- completed a session with it.
