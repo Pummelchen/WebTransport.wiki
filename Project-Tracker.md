@@ -1644,6 +1644,37 @@ WT-113 below. Two lessons join this tracker's list: **read the error SPACE befor
 (0x03 is flow control, not stream limit -- the table is worth opening), and **an endpoint that grants nothing
 receives nothing**, the receive-side twin of "one number, one owner" (WT-108, WT-112).
 
+## Addendum: a whole WebTransport exchange crosses a real connection (WT-118)
+
+**WT-118** (P2, c99, http3, quic, tests) -- **CLOSED** on `main` at `e5277f3` (the sixty-fourth part): **the
+exchange is complete.** `test_runtime_session_pair` is now two self-contained tests -- one for the TLS 1.3
+handshake inside QUIC, one for the exchange -- and the exchange runs end to end over loopback: the client's
+extended CONNECT, the server's decode of it off the wire, the draft-16 validator's acceptance, the server's
+response, and the client's decode of that with **`:status 200`**. 99 checks in the suite, all green.
+
+**The last library fix, and it is the one that mattered.** The driver returned early for ANY stream "we opened",
+on the reasoning that such a stream carries only the peer's answer "which the connection's own stream state
+owns" -- and that early return was exactly where the response died: the connection delivered the frame, the
+chain called this layer, and it said there was nothing to route. A UNIDIRECTIONAL stream this endpoint opened
+is the case where nothing can come back; a BIDIRECTIONAL one carries the other direction of the same exchange,
+with its own HEADERS frames (RFC 9114 section 4.1). Three fixes together close the response path: WT-110's
+receive grants (an endpoint that grants nothing receives nothing), WT-116's tracked-stream routing (a duplicate
+request-stream registration aborted the routing), and this one (a locally-opened bidirectional stream's inbound
+frames).
+
+**And WT-117 is closed by the same commit:** the test file is rewritten WHOLE as two readable tests rather than
+patched further. The rule it earned stays in the phase and here: it had been edited by scripted
+find-and-replace seven times and two of those edits landed blocks in the wrong place -- one cost a round of
+library diagnosis, one cost the file's integrity. **A test whose ORDER is its subject is edited by hand or
+rewritten, never nibbled by anchors.**
+
+With this, Phase 9's library side is done: a session can be established, a CONNECT accepted, and a response
+delivered over a real connection. What remains for the phase's completion criteria is the TOOLS' loop --
+`--listen`/`--connect` driving `wt_runtime_session_*` and `wt_http3_driver_start_session`, the
+`--exchange stream|datagram` message exchange, and the scenario output that turns the conformance tool's two
+`unsupported` session entries into real ones.
+
+77 CTest tests (75 unit suites, 79,904 checks, plus the sample), green in debug, release and ASan/UBSan.
 ## Addendum: the response routing bug, and where WT-115 stands (WT-116)
 
 **WT-116** (P2, c99, http3, tests) -- **FIXED** on `main` at `757ae71` (the sixty-third part): **a real library
