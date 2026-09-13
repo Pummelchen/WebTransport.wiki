@@ -4,35 +4,45 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8) is tagged on commit `13d29fd`, dated 13 September 2026. The code audit for the 1.3 series was performed by Claude Opus 5.
+[WebTransport Swift 1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8) was published on 13 September 2026 from the tag `1.3.8`, on commit `13d29fd`. The code audit for the 1.3 series was performed by Claude Opus 5.
 
-**CI status, stated exactly.** The workflow run for the release commit is
-[queued](https://github.com/Pummelchen/WebTransport/actions/runs/34734361916) on GitHub's
-runner backlog; the same backlog is why the run for the issue #24 commit never completed.
-The release was therefore verified LOCALLY with the CI job's own flags and steps rather
-than by a green run: both package entry points build with `-warnings-as-errors
--strict-concurrency=complete -require-explicit-sendable`, `swift test` passes **300
-tests**, `Swift/check-api-compatibility.sh` is clean, and
-`Swift/build-release-apple-silicon.sh` produced byte-identical artifacts across two clean
-arm64 builds. When the queued job finishes, this page must be updated with its result
-rather than left implying a green run.
+**CI status, stated exactly.** The tagged revision is **green**:
+[Swift CI run 34755613646](https://github.com/Pummelchen/WebTransport/actions/runs/34755613646), dispatched on the
+tag itself, passes the macOS 26 package job, the peer-input fuzz job under AddressSanitizer and the in-process
+suite under Thread Sanitizer. It went green on a second attempt: the first failed
+`listenerServesMoreSequentialSessionsThanTheDefaultCeiling` with a `Network is down` (ENETDOWN) from the runner,
+which reproduced neither on this machine nor on rerun and is filed as `WT-185`. The earlier push-triggered run for
+`13d29fd`, [34734361916](https://github.com/Pummelchen/WebTransport/actions/runs/34734361916), was **cancelled by
+the workflow's own concurrency group** when later commits reached `main` -- it never ran, which is why the tag was
+dispatched by hand rather than cited.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `9b2c284842e0ce1f00dde9124b2bcdc5c4830cdcd2e28ea47ad190caf9534027` |
-| `WebTransportServer` | macOS arm64 | `d8abe2c349edd2f4afe86d65ef0841b5fa8c675cb17537cb7eaf61b3094e0ae5` |
-| `SHA256SUMS` | Checksum manifest | To be included with the release |
+| `WebTransportClient` | macOS arm64 | `f6de934c1a854569709523c8451fa359d320e8e2ff40461574d82b680e2138dd` |
+| `WebTransportServer` | macOS arm64 | `fdd026fae9542c426cb4aacd78b9af850b6ad24ae721cdac3f90df675a08b7f7` |
+| `SHA256SUMS` | Checksum manifest | Published with the release; `shasum -a 256 -c SHA256SUMS` verifies both binaries |
 
-The two sums above are the reproducibility check's own output, from two independent clean
-builds of the tagged commit; the published assets must be verified against `SHA256SUMS`
-after they are uploaded, and the conformance suites rerun against the downloaded binaries,
-before this page describes them as verified.
+Those sums are the published assets' own: the three files were downloaded back from the release after publication
+and verified against its `SHA256SUMS`, and both 40-scenario conformance suites were then run against those
+downloads from the tagged checkout -- `passed=40 failed=0 total=40` for each. From a directory that holds only the
+assets the suites report `passed=38 failed=2`, because two scenarios read `Package.swift` and
+`Swift/build-release-apple-silicon.sh` from the working directory to assert source-tree properties (`WT-186`).
+`./Swift/build-release-apple-silicon.sh` reproduces the artifacts: it builds both products twice from a clean tree
+and compares normalized Mach-O hashes (the linker's UUID zeroed, since it differs per link and carries nothing),
+so the published sums can be rebuilt from source.
 
 Both binaries are thin arm64 Mach-O and run natively on every Apple Silicon Mac,
 M1 and later. They are ad-hoc signed rather than Developer ID signed and are not
-notarized, so Gatekeeper quarantines them on first run; clear the attribute with
-`xattr -d com.apple.quarantine` after checking the sums. No Intel or universal
-binary is published.
+notarized, so Gatekeeper quarantines them on first run; a release upload does not carry a
+file's executable bit, so `chmod +x` before clearing the attribute with `xattr -d
+com.apple.quarantine`. No Intel or universal binary is published.
+
+### Interoperability evidence for this release
+
+The containerized five-implementation matrix was last run against **1.3.5**; it has not been rerun for 1.3.8.
+1.3.8 changes no wire encoding, so the 1.3.5 evidence stands for the encoding, and the remote matrix of
+16 August 2026 (7/7 across five implementations) remains the standing interop claim. The release page states the
+same revision boundary rather than implying per-release interoperability evidence.
 
 ### Previous releases
 

@@ -4,7 +4,7 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.7. Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8. Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -16,7 +16,7 @@ repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
 This is the **only** project tracker for the repository. If a second list of tasks
 ever appears elsewhere, this page wins and the other one should be folded into it.
 
-**Current release: [1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7)**, published 13 September 2026 from commit `3df28f2`. It is a defect-fix release for issue #23: `maxConcurrentConnections` was handed to `NetworkListener.newConnectionLimit`, which caps a listener's whole life rather than its concurrency, so a server stopped accepting permanently once it had served that many sessions in total (`WT-84`). Nothing in this list is a blocker for it; the open items below are future work.
+**Current release: [1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8)**, published 13 September 2026 from commit `13d29fd`, with Swift CI green on the tagged revision, both conformance suites passing on the published binaries, and reproducible artifacts verified against their published checksums. It is a defect-fix release for issue #24: a peer that FINs an inbound stream before writing a byte was reported as an internal truncation rather than as the peer behaviour it is (`WT-101`). Nothing in this list is a blocker for it; the open items below are future work.
 
 - A row leaves **Open work** when the change is merged to `main` and the
   documentation is updated, and moves to **Resolved**.
@@ -1308,31 +1308,46 @@ refused. The check now covers both, and the test asserts the refusal with the fr
 
 71 CTest tests (70 unit suites, 79,540 checks, plus the sample), green in debug, release and ASan/UBSan.
 
-## Addendum: WebTransport Swift 1.3.8 is tagged (WT-101)
+## Addendum: WebTransport Swift 1.3.8 is published, with a green run of the tag (WT-101)
 
-**WT-101** (P2, swift, release, ci) -- **OPEN**: the publish-and-confirm steps for 1.3.8, which are the parts a
-tag alone does not do.
+**WT-101** (P2, swift, release, ci) -- **CLOSED** on `main`; the release is public at
+[releases/tag/1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8). The tag alone was not the
+release; these were the publish-and-confirm steps, and all four are done.
 
 Done on the tagged commit `13d29fd` (13 September 2026): the changelog and README carry 1.3.8, both package
 entry points build with the CI job's own flags (`-warnings-as-errors -strict-concurrency=complete
 -require-explicit-sendable`), `swift test` passes **300 tests** (up from 297: the three regression tests for the
 issue #24 fix), `Swift/check-api-compatibility.sh` is clean, and `Swift/build-release-apple-silicon.sh` produced
-byte-identical artifacts across two independent clean arm64 builds --
-`WebTransportClient 9b2c2848…`, `WebTransportServer d8abe2c3…`.
+reproducible artifacts across two independent clean arm64 builds.
 
-Still open, and listed here rather than only on the release page so it cannot be lost:
+Then the four steps this addendum was written to track:
 
-1. **Confirm the queued CI run** for `13d29fd` (the Swift CI job is on GitHub's runner backlog, the same
-   backlog that starved the issue #24 commit's run). The release page states the local verification exactly and
-   must be updated with the run's result once it exists -- a release note that implies a green run it does not
-   have is the kind of claim this project exists to avoid.
-2. **Upload the release assets** (`WebTransportClient`, `WebTransportServer`, `SHA256SUMS`) to the GitHub
-   release for the tag.
-3. **Verify the published assets** against `SHA256SUMS` and rerun both 40-scenario conformance suites against
-   the downloaded binaries, then update the release page's wording from "to be included" to verified.
-4. **The containerized interop matrix** has not been rerun for 1.3.8; 1.3.8 changes no wire encoding, so the
-   1.3.5 evidence stands for the encoding, but the release page should say which revision the evidence belongs
-   to rather than implying it is per-release.
+1. **The CI run is green, and it is a run of the tagged revision.**
+   [Run 34755613646](https://github.com/Pummelchen/WebTransport/actions/runs/34755613646) was dispatched on the
+   tag because the push-triggered run for `13d29fd`
+   ([34734361916](https://github.com/Pummelchen/WebTransport/actions/runs/34734361916)) was **cancelled by the
+   workflow's own concurrency group** when later commits reached `main` -- not starved by a runner backlog, which
+   is what this row said before the run was read. All three jobs pass: macOS 26 / Swift 6.3.3, the peer-input fuzz
+   job under ASan and the in-process suite under TSan. The run is green on a second attempt; the first failed
+   `listenerServesMoreSequentialSessionsThanTheDefaultCeiling` with a runner-side `Network is down` (ENETDOWN),
+   which is `WT-185`.
+2. **The assets are uploaded** -- `WebTransportClient`, `WebTransportServer` and `SHA256SUMS` -- built from a
+   worktree at the tag rather than from `main`, so the binaries match the tagged source even though later commits
+   had landed. Published sums: `WebTransportClient f6de934c…`, `WebTransportServer fdd026fa…`. They differ from
+   the `9b2c2848…`/`d8abe2c3…` this row recorded earlier because a raw Mach-O hash carries the linker's UUID;
+   only the *normalized* hash (UUID zeroed) is stable across builds, which is what the script compares and what
+   makes the reproducibility claim the right shape.
+3. **The published assets are verified.** Downloaded back from the release, `shasum -a 256 -c SHA256SUMS` passes
+   for both, and both 40-scenario conformance suites were run against the downloads from the tagged checkout:
+   `passed=40 failed=0 total=40` each. That check found a real gap -- `release-products` and
+   `release-script-stale-spikes` read `Package.swift` and `Swift/build-release-apple-silicon.sh` from the working
+   directory, so from a directory holding only the assets the suite reports `passed=38 failed=2`, and the README's
+   own download-and-run instructions therefore reported two failures. The README now says to `chmod +x` (a release
+   upload does not carry the mode) and which two scenarios need a checkout; making them report "not in a
+   checkout" rather than fail is `WT-186`.
+4. **The interop boundary is stated.** The release page says the containerized five-implementation matrix was last
+   run against **1.3.5** and was not rerun for 1.3.8, which changes no wire encoding, rather than implying that
+   interop evidence is per-release.
 
 ## Addendum: the driver as a connection's frame handler (WT-102)
 
@@ -7413,3 +7428,64 @@ stream that arrives before its session is known is refused with `H3_ID_ERROR` ra
 the overflow has no `WT_BUFFERED_STREAM_REJECTED` reset. Its code is in place (WT-181), the reset machinery it
 needs is in place (WT-182, which resets with a code of its choosing), and the hostile-CLIENT mode that would
 exercise both halves still has to be written.
+
+## Addendum: the 1.3.8 release round and the four things its verification turned up (WT-101, WT-184, WT-185, WT-186, WT-187)
+
+`WT-101` (above) closed the 1.3.8 release, and running the release checks rather than trusting them found four
+things worth their numbers. Two are fixed here, two are filed.
+
+**WT-184** (P3, c99, tests, process) -- **CLOSED** at `785b384`. The Clang Static Analyzer gate added in `WT-176`
+is clean on macOS and was **red on both Linux legs** of `c99-ci.yml`: seven `core.NonNullParamChecker` findings
+-- "null pointer passed to 2nd parameter expecting 'nonnull'" -- at `src/http3/qpack.c:37,38,56`,
+`src/http3/qpack_dynamic.c:83,84`, `src/quic/protection.c:404` and `src/tls/handshake.c:705`. The difference is
+the C library and not the code: only glibc declares `memcpy` and `memcmp`'s pointer parameters nonnull, so the
+Linux analyzer sees an attribute the macOS one has no reason to model. All seven are a NULL with a **zero**
+length -- an input each of those entry points checks for and accepts -- handed to a call that is a no-op at that
+length. Each call is now guarded by the length the pointer is used with, which is the idiom the tree's other
+copies already used (`core/buffer.c`, `connection_id.c`, `datagram.c`); no behaviour changes, because
+a zero-length comparison is equal and a zero-length copy moves nothing. The four paths had **no test**, which is
+why nothing else had caught it, so fourteen checks were added: an empty dynamic-table entry with a NULL name and
+value, NULL name and value lookups in the static table, a Retry with neither an ODCID nor a payload, and the
+empty certificate chain RFC 8446 section 4.4.2 defines. Reproduced before and after in a Debian container
+(`clang 19.1.7`): the pre-fix worktree reports exactly those seven findings over 93 sources, the fixed tree
+reports none, and macOS is unchanged. 83 programs, 91,326 checks, green in the debug, release and sanitizer trees.
+
+**WT-187** (P3, c99, build, ci) -- **CLOSED** at `cd30a12`. Closing WT-184 let the Linux job past the analyzer for
+the first time in this series, and the next step failed: **the Windows platform branch had never actually been
+compiled on Linux**. `check-windows-platform.sh` looked for OpenSSL headers in Homebrew's prefixes and then in
+`/usr/include`, and a runner with `libssl-dev` installed matched the last one -- so the mingw cross-compile was
+handed `-I /usr/include`. Include paths are searched before the target's own system directories, so
+`#include <stdint.h>` resolved to the host's glibc header and then wanted `bits/libc-header-start.h`, which a
+Windows target does not have. It would have failed this way the first time it ran; the analyzer's red upstream is
+why it had not. Fixed in the two places the problem lives: the CI job now unpacks the pinned Windows OpenSSL
+**before** the compile step as well as before the link step, so the compile check uses the target's own headers,
+and the script's host fallback searches with `-idirafter` instead of `-I` -- appending the directory after every
+target directory, so only OpenSSL's headers come from the host and the standard ones stay the target's. Debian
+and Ubuntu split those headers across `/usr/include` and the multiarch directory, so both are appended. The
+script prints which headers it used, because "compiled against a host OpenSSL" and "against a Windows one" are
+different claims and only the output can tell them apart. Verified in an `ubuntu:24.04` container: with the
+target headers, 75 library sources and 104 test and app sources compile and the link step produces 89 PE32+
+executables and one shared library; without them, the host fallback compiles the same 75 and 104.
+
+**WT-185** (P3, swift, ci, tests) -- **NEW, filed**. `listenerServesMoreSequentialSessionsThanTheDefaultCeiling`
+failed the first CI attempt of the 1.3.8 tag with `POSIXErrorCode(rawValue: 50): Network is down` (ENETDOWN)
+after 16.7 seconds, then passed on rerun and has passed on every local run. ENETDOWN is the runner's network
+stack rather than anything the library asks of it, and this is the longest network loop in the suite -- 20
+sequential sessions against the default ceiling of 16 -- running in parallel with everything else. Recorded
+because a test that fails for a reason the library cannot reproduce is exactly the suspicion this page exists to
+keep. If it recurs, the shape to look at is whether the loop's listeners are torn down faster than the runner
+tolerates, and a second recurrence is the case for making it serial or retrying it on that specific errno.
+
+**WT-186** (P3, swift, tools, docs) -- **NEW, filed, documentation half closed** at `52d7449`. The published
+binaries' `--scenario all` cannot pass outside a checkout, and the README's own download-and-run instructions
+ended in that failure. `release-products` reads `Package.swift` and `release-script-stale-spikes` reads
+`Swift/build-release-apple-silicon.sh`, both from the current working directory, so from a directory holding only
+the two assets the suite reports `passed=38 failed=2` -- a missing file rather than a skip. The same pass found
+that a release upload does not carry a file's executable mode, so the downloaded binaries were not runnable at
+all until `chmod +x`. The documentation half is closed: the README and the release page now say to `chmod +x`,
+name the two scenarios that need a checkout, and give the `passed=38 failed=2` shape so a reader recognises it
+instead of reading it as a broken binary, and `Known-Limitations` records it. The code half is the skip notion
+the runner lacks: a scenario should be able to declare that it needs the repository, the summary should count it
+as skipped with its reason, and the suite should not say "failed" for a scenario it could not attempt -- the
+shape the C99 checks already use for a missing tool. It touches the suite's output contract, which several Swift
+tests assert.
