@@ -6235,3 +6235,29 @@ value: mutate the input that produces the state and confirm the row goes red.
 
 **State:** `main` at `c28cc33`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80,732 checks; 48 of 48
 conformance scenarios pass (46 before, plus the two on-the-wire rows); 26 of 26 draft-16 matrix rows.
+
+## Addendum: WT-160 closed and WT-159's last gap closed (see above); WT-164 filed
+
+**WT-164** (P1, c99, http3, webtransport, tests) -- **NEW, found while closing WT-160 and not covered by any open
+task.** Draft-16 section 5 puts the session's control messages on the **CONNECT stream** as capsules -- drain and
+close, and the four flow-control capsules that grant credit (`MAX_DATA`, `MAX_STREAM_DATA`, `MAX_STREAMS_BIDI`,
+`MAX_STREAMS_UNI`) -- and this tree has the codec (`webtransport/capsule.h`, with a round-trip and malformed-input
+suite) but **no wiring**: the HTTP/3 driver parses every byte of the CONNECT stream as an HTTP/3 frame from the
+first byte to FIN, and nothing in the runtime or either CLI ever calls `wt_webtransport_capsule_decode` on bytes a
+peer sent on that stream.
+
+What that costs is silent rather than loud, which is why it survived: a flow-control capsule's type
+(`0x190b4d3d` and its neighbours) is an eight-byte varint that is an *unknown* HTTP/3 frame type, so the driver
+reads the capsule's **length** field as a frame length and **skips** the capsule -- the peer's credit is dropped on
+the floor and a session that needs it stalls at its initial limit instead of reporting anything. A capsule whose
+length field is shorter than its payload desynchronises the frame parser instead, and FIN then reports the
+truncated-stream refusal of WT-158 (an application close with `H3_FRAME_ERROR`) for a peer that did nothing wrong.
+An earlier draft of the definition text filed this under **WT-156**, whose closure named the data-stream prefix
+instead; the capsule half was never done, and the interop runs have not seen it because the peers tested so far
+either send no capsules after the response or send them where the framing happens to resynchronise.
+
+**Exit criterion:** a capsule a peer sends on the CONNECT stream is decoded by the session that owns the stream, in
+both directions -- a `MAX_DATA` capsule raises the send limit that the endpoint actually enforces, a drain turns new
+streams off, a close ends the session with the peer's code, and a capsule the framing cannot make sense of is a
+named refusal rather than a dropped credit. Asserted end to end through a real connection, and with the tree's own
+client sending the flow-control capsule a correct peer would send.
