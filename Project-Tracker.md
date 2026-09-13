@@ -2838,3 +2838,29 @@ target rather than installing short.
 
 42 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass, `check-package.sh` reporting both its consumer and its product-list claim.
+
+## Addendum: the flow-control matrix, and an assertion that was the thing at fault (WT-133)
+
+**WT-133** (P2, c99, tests, docs): `d4f8efe` mirrors the Swift suite's **Flow Control** group, whose three
+rules were not in this report at all -- **seven cases, 7 of 7 holding**:
+
+- the first `MAX_DATA` capsule **establishes** the limit; there is no default;
+- a **repeated** `MAX_DATA` is refused as `WT_FLOW_CONTROL_ERROR`, and so is a **decrease** -- a repeat is what
+  a peer sends when it is confused about what it already granted, and accepting it would hide the confusion;
+  an **increase** is accepted, and neither refusal moves the limit;
+- stream limits follow the same rule with each direction counted separately;
+- an **explicit zero** is a limit rather than an absence: the allowance is zero and a one-byte send is
+  refused, so a session that read zero as "unlimited" would be caught here;
+- one session's disabled flow control does **not** loosen another's limit.
+
+**One case failed on its first run, and the assertion was the thing that was wrong**, not the library: it
+expected the allowance to be zero after a *refused* record. A refused record spends nothing, so the allowance
+it was measured against is still there -- that is what makes a refusal a refusal rather than a partial send.
+The row now asserts exactly that and then that a record of the remaining two bytes succeeds and takes the
+allowance to zero, which is a sharper statement than the one that failed.
+
+43 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass. What is left for this criterion is an honest MAPPING rather than more scenarios: several Swift
+entries (its 0-RTT settings case, its QPACK post-Base case, its stream buffering and reset cases, its error
+mapping, and its library smoke matrix) have behaviour covered by the unit suites here without a
+scenario-level counterpart, and the next round audits that one by one instead of assuming either way.
