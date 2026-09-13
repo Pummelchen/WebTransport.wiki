@@ -2266,3 +2266,25 @@ rounds (crash, revert, revert, counter) and the counter was the only one that pr
 
 82 CTest tests (78 unit suites, 80,044 checks, plus the API sample and both CLI session modes), green in debug,
 release and ASan/UBSan.
+
+## Addendum: the CLI tools' process contract, and the --help bug it found (WT-131)
+
+**WT-131** (P3, c99, cli, tests) -- **CLOSED** on `main` at `8484cc3` (the seventy-third part): Phase 10's "CLI
+process behavior" group, in the part scripts actually depend on. `scripts/check-cli-contract.sh` checks the
+contract without a peer, which is what makes it fast enough to run on every build: an unsupported mode exits
+**2** and names what it refused, no mode exits 2, `--help` exits **0** and prints usage, and a client that cannot
+reach anybody exits **non-zero** while reporting `"established":false` and never `"status":"ok"`.
+
+**It found a real bug on its first run -- and it is the kind only a contract test finds.** `--help` was rejected
+as an **UNKNOWN FLAG** by the options parser, because the tools handled `--help` in a loop that ran *after*
+parsing had already failed. The parser now owns `--help`, `-h` and `--version`, and the tools answer them BEFORE
+the mode and address are checked: **asking what a tool does is not asking it to do anything.** The parser's unit
+suite covers the three flags, including that `--help` alone parses with no mode at all.
+
+The lesson generalises past this item: a unit test can be green for every function in a program while the program
+is unusable, because the thing a person types is not a function call. That is Phase 10's malformed-input spirit
+aimed at the tools rather than the wire -- **feed the program the command lines a person actually types, and
+check what the PROCESS does.**
+
+83 CTest tests (78 unit suites, 80,056 checks, plus the API sample, both CLI session modes and the contract),
+green in debug, release and ASan/UBSan.
