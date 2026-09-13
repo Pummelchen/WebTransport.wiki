@@ -4963,3 +4963,34 @@ BYTES rather than its message list.
 derivation whose two inputs are both checkable in the tree. The peer's `SERVER_EXPECT_FINISHED` is still the fact
 any answer has to explain -- and it is explained by exactly this: the peer cannot derive our keys because we did not
 derive theirs.
+
+## Addendum: every INPUT to the derivation is checked -- the transcript hash is the last one (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the differential test said the two `client_handshake_traffic_secret` values
+differ, and this round walked the two inputs it can have. Both are wired correctly:
+
+- **ECDHE**: `derive_after_server_hello` takes the share the ServerHello's extensions produced
+  (`wt_tls_key_share_server(extension, &share)` at the caller, not the client's own), and computes the shared secret
+  from `client->private_key` and `share->key` -- the right two keys, in the right order, through the RFC 7748
+  primitive the tree already tests against that RFC's vectors;
+- **the Early Secret**: `wt_tls13_early_secret` uses a string of `Hash.length` zero bytes as the input keying
+  material when there is no PSK, which is RFC 8446 section 7.1's own rule and RFC 8448's trace -- the comment there
+  even records that an *empty* IKM would be a different HMAC key, which is the exact mistake available at that line
+  and is not made;
+- the **transcript's contents** are the RFC's message list (`01 02 08 0b 0f 14 14`), and `append` refuses a message
+  whose framing disagrees, so no record header can be in it.
+
+**So the last unchecked input is the transcript HASH for `ClientHello...ServerHello`** -- not which messages went in
+(checked), but which BYTES they were. That is a comparison, not a reading, and it is now cheap: dump the two
+messages this client hashed (public data, both directions are messages it sent or received) and compute SHA-256 over
+their concatenation independently, then compare with this client's `wt_tls13_transcript_hash` at the same point.
+
+**If the hashes agree**, then the derivation code and the inputs are all correct and the difference is in the
+handshake secret derivation between them (`wt_tls13_handshake_secret`, the HKDF-Extract of the ECDHE into the early
+secret), which is one function with a published vector for exactly this step; if they disagree, the bytes hashed are
+the difference and the diff names the message.
+
+**Where this stands:** fifteen measurements, four of my own that were wrong, and every layer from the socket to the
+HTTP/3 request cleared except one 32-byte value whose inputs have each been checked by reading and whose *bytes* now
+have to be compared by computing. That is the last step this investigation can take without an independent
+implementation of the whole handshake -- and RFC 8448's trace is one, for a handshake with the same shape.
