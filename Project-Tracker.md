@@ -138,3 +138,13 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   PROTOCOL_VIOLATION and CONNECTION_ID_LIMIT_ERROR for the cases RFC 9000 section 19.15 and 5.1.1 name).
   Still open from `WT-70`: RETIRE_CONNECTION_ID, and actually USING an issued ID when the connection
   migrates.
+
+- **WT-83** (P3, c99, transport): the decoder's refusal of a NEW_CONNECTION_ID whose `retire_prior_to` is
+  above its sequence (RFC 9000 section 19.15's FRAME_ENCODING_ERROR) is NOT covered by a test, because the
+  frame ENCODER refuses to produce such a frame -- this library refuses to encode what it would refuse to
+  decode -- so the packet has to be written by hand, as the malformed-input corpus does for other frames.
+  Exit criterion: a hand-built NEW_CONNECTION_ID with `retire_prior_to > sequence` closes the connection
+  with FRAME_ENCODING_ERROR, alongside the same case in the malformed corpus.
+
+  Also recorded: the commit for part 33 was pushed while one suite failed, because the shell gate matched
+  "tests passed", which prints even when tests fail; the gate now checks for zero failures.
