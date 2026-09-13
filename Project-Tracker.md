@@ -6651,3 +6651,73 @@ is deliberate and documented; what is missing is a caller that uses it -- the CL
 issue a spare ID at all, so a real peer that retires one is talking to an endpoint that will run out. Exit
 criterion: a session keeps one spare ID issued and, when the peer retires one, issues its replacement through the
 handler, with a test that drives a retire and sees the new ID arrive.
+
+## Addendum: WT-170 CLOSED -- the connection's own frames are sent again, and the table held two bugs (WT-170, WT-172, WT-173)
+
+**WT-170 CLOSED** at `e6a8cc5` for CONTROL-FRAME RETRANSMISSION. RFC 9000 section 13.3 sends a frame's
+INFORMATION again rather than the packet that carried it, and the frames that carry the connection's own state
+had no owner that could do it: `wt_quic_connection_send_frame` handed every frame to `send_one_frame` with
+`has_descriptor = 0`, so a lost MAX_DATA, MAX_STREAMS, NEW_CONNECTION_ID, RETIRE_CONNECTION_ID, HANDSHAKE_DONE,
+RESET_STREAM or STOP_SENDING was simply gone. The comment in that path even justified it by naming
+HANDSHAKE_DONE as a frame whose loss is acceptable -- which is not what section 13.3 says about it
+("The HANDSHAKE_DONE frame MUST be retransmitted until it is acknowledged"), and it was never true of a
+RETIRE_CONNECTION_ID, whose only content is the obligation itself.
+
+What landed: `send_one_frame` is split, and `send_encoded_frame` is what actually sends and accounts for a
+descriptor; `send_control_frame` encodes a frame ONCE into an eight-slot table (`WT_QUIC_CONTROL_FRAMES_MAX`,
+with a 64-byte wire bound), the packet's descriptor names the slot through the `WT_QUIC_CONTROL_STREAM_ID`
+sentinel (stream IDs are below 2^62, so the value cannot collide with one), `on_lost` sends those bytes again
+as a new packet and KEEPS the slot because the re-sent packet answers the same obligation, and `handle_ack`
+releases the descriptor and the slot together -- the only place that can, because an acknowledged packet is
+never declared lost. The bytes are kept rather than the frame struct for a reason worth stating: a MAX_DATA
+limit that has moved on must be re-sent as it was, and for a retire there is nothing left to re-derive from.
+
+TWO BUGS THE WORK EXPOSED, both latent because no test had ever sent more than a handful of retransmittable
+packets:
+
+- **The descriptor table leaked.** `handle_ack` never released a retransmission descriptor. `on_lost` releases
+  one and an acknowledged packet never reaches `on_lost`, so the 16-slot table filled at sixteen
+  retransmittable packets net of losses, after which every send that needed one was refused with
+  `WT_ERR_LIMIT`: a session that stops after sixteen messages and names nothing. Fixed, with
+  `test_a_retransmission_descriptor_is_released_on_acknowledgement` sending and acknowledging twenty.
+- **Ack-eliciting was the handler's job, and the handler is optional.** `visit->ack_eliciting` was set in
+  `deliver_to_handler`, so for a connection with no handler installed -- and for the frames the connection
+  handles itself -- MAX_DATA, MAX_STREAMS, NEW_CONNECTION_ID, RETIRE_CONNECTION_ID and HANDSHAKE_DONE packets
+  were never ack-eliciting, against section 13.2.1's "All frames other than ACK, PADDING, and CONNECTION_CLOSE
+  are considered ack-eliciting." A sender could not learn that its control frame had arrived, so a re-sent one
+  would be re-sent for ever. Moved to `visit_frame`, where the rule belongs to the frame's KIND, and OR-ed
+  rather than assigned: a first version CLEARED the flag for PADDING and broke a padded Initial, whose trailing
+  PADDING frames must not undo the CRYPTO frame's claim.
+- The routing was then narrowed BY KIND in a single predicate rather than by each sender remembering, which is
+  where the section 13.3 reading now lives: PING and PADDING "contain no information" (and a probe timeout
+  already replaces a PING, so a slot for one would let a probe evict a MAX_DATA), an ACK is replaced rather
+  than repeated, a CONNECTION_CLOSE is section 10's business, a DATAGRAM is never retransmitted at all
+  (RFC 9221 section 5.2), a PATH_RESPONSE "is sent just once" while a PATH_CHALLENGE must carry a DIFFERENT
+  payload each time, and CRYPTO and STREAM bytes belong to the layers that own them. The first version of the
+  routing was a blanket rewrite of the send sites and would have kept an ACK -- a slot that no acknowledgement
+  could ever release -- so the predicate is not tidiness, it is the difference between a table that drains and
+  one that silts up. `test_only_retransmittable_frames_keep_a_slot` sends thirty such frames over a table of
+  eight slots and asserts that none was crowded out, and that a MAX_DATA afterwards is still retained; forcing
+  the predicate to keep everything makes it fail with 22 unretained frames.
+
+Four tests and 58 new checks; `test_quic_connection` is 2,147 checks and the tree is 82,018 over 80 programs.
+
+**WT-172** (P3, c99, quic) -- **NEW, observed while deciding what "the connection's own frames" means.** Nothing
+in this tree implements PATH VALIDATION or MIGRATION: `PATH_CHALLENGE` and `PATH_RESPONSE` exist, are parsed,
+and can be sent by a caller, but the connection never originates a challenge, never validates a path, never
+runs a liveness test (RFC 9000 sections 8.2, 9 and 10.1.1) and never changes the address it sends to. Those two
+kinds are excluded from the retransmission table by that reasoning, and the reasoning should not have to be
+re-derived: the exclusion is now the only place the gap is visible. Exit criterion: a path validation the
+connection drives itself -- challenge, matching response, timer, failure -- with a test per outcome, plus a
+named decision about whether migration is in scope for this tree at all.
+
+**WT-173** (P4, c99, quic) -- **NEW, latent.** A retained frame's slot is released by an ACKNOWLEDGEMENT, which
+is the right rule for a frame in flight, and it is the only rule: if such a frame were ever held in a packet
+number space whose keys are discarded, no acknowledgement could arrive and the slot would stay in use for the
+life of the connection. It is unreachable today, because no frame kind that the table retains may legally
+travel in the Initial or Handshake space (section 12.5), so the guard to add is a conditional one. Related and
+worth stating in the same row: `control_frames_unretained` is a public field, so a consumer CAN see that a
+retransmission obligation was dropped -- and no tool in this repository reports it. Exit criterion: slot
+release follows a key-space discard, with a test, or the invariant is written down where a future sender of a
+caller-supplied frame will read it; and the unretained count reaches the CLI report so a session can be seen
+to have given up an obligation.
