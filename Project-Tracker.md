@@ -103,3 +103,8 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   limit and the connection's, and the RFC's error code is chosen by asking each limit in turn.
 - Outstanding in the tracker file itself: the phase-4 row above does not name parts 25 and 26 (this
   addendum does), because two anchor-based edits to that row failed and appending is what works here.
+
+- **Part 27** (`d5ea4c0`): the receive limits are raised as the data arrives -- MAX_DATA and MAX_STREAM_DATA
+  for the next window -- which is RFC 9000 section 4.1's rule applied where arrival is consumption, because
+  this runtime hands each frame's bytes to the caller's handler immediately. The test is end to end: the
+  peer sends exactly what was granted, and reads the grant the connection sent by itself.
