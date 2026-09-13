@@ -2477,3 +2477,31 @@ difference, then the CMake branch and the job. Nothing lands unverified: the POS
 three configurations at every step, and the Windows path will be verified on a Windows runner or not claimed.
 
 84 CTest tests, green in debug, release and ASan/UBSan; all six check scripts pass.
+
+## Addendum: the platform header, with POSIX behaviour unchanged (WT-134, second step)
+
+**WT-134** (P2, c99, build, docs) -- **second step CLOSED** on `main` at `911e46a`; the datagram calls and the CI
+legs remain open. The inventory's first item was a private header naming the platform differences so that `udp.c`
+stops spelling POSIX in a dozen places, and it is in: `src/runtime/udp_platform.h` defines the handle type and
+four operations --
+
+- `wt_udp_platform_close`
+- `wt_udp_platform_set_nonblocking`
+- `wt_udp_platform_wait_readable`
+- `wt_udp_platform_last_error`
+
+-- with a POSIX branch that is what this project builds and a `_WIN32` branch written from the inventory
+(`closesocket`, `ioctlsocket(FIONBIO)`, `WSAPoll`, `WSAGetLastError`). **The Windows branch is NOT verified, and
+the header says so in its first paragraph:** nothing in this repository builds it, and a port that claims to be
+finished before it has been compiled once is exactly the failure this project refuses.
+
+The POSIX path is unchanged in behaviour and green in debug, release and ASan+UBSan -- the only claim a change
+like this can make from a machine that is not Windows. Two things are deliberately left unabstracted and are named
+in the inventory:
+
+1. **the datagram calls** (`recvmsg`/`sendmsg` with `struct iovec`; the Windows form is `WSABUF` with
+   `WSARecvFrom`/`WSASendTo`), which is the largest remaining piece; and
+2. **the public `int fd` field**, which a Windows port must widen to `SOCKET` -- a PUBLIC change, and therefore
+   one to make deliberately rather than in passing.
+
+84 CTest tests, green in debug, release and ASan/UBSan; all six check scripts pass.
