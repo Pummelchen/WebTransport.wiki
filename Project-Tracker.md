@@ -4295,3 +4295,33 @@ and the correct insertion point rather than from the mistake.
 **Worth recording about the shape:** this round's first real finding was again from a tool rather than from reading
 -- the peer's DEBUG log -- and the round's only mis-step was a patch placement, caught by the compiler rather than
 by a test failing later.
+
+## Addendum: the timing hypothesis is refuted -- the peer's HTTP/3 layer sees nothing either way (WT-135)
+
+**WT-135** (P1, c99, cli, http3, interop) -- the experiment ran and the answer is no, which is a result:
+
+```
+(with the client waiting for HANDSHAKE_DONE before it sends its CONNECT)
+"established":true  "connectAccepted":false  "receivedBytes":0  "resends":0  "probes":0
+```
+
+**Waiting for confirmation changes nothing.** So the stall is not "the request arrives before the peer can read
+it": whenever we send it, the peer's HTTP/3 layer does not react. The verbose peer's log said the same from its own
+side -- ALPN negotiated, the WebTransport handler initialised, and not one HTTP/3 event after it.
+
+That leaves three candidates, and they are now the whole of the question:
+
+1. **our 1-RTT packets are not decrypted by the peer** -- the handshake completed on both ends, so the application
+   secrets should match, and a mismatch would be a key-derivation difference rather than a timing one;
+2. **our HTTP/3 frames are malformed** in a way aioquic drops without an event (its HTTP/3 layer would normally log
+   a frame-level error, and it logged none);
+3. **we never send the request at all** after the handshake -- the earlier capture showed the burst going out
+   *before* confirmation, and this run's job was to change when it goes, not whether.
+
+**The experiment was reverted**: it changes behaviour (a client need not wait for confirmation), it does not fix
+the interop, and the tree is exactly as committed with 85 CTest tests green in all three configurations.
+
+**Next, and it is a measurement either way:** capture this exchange again to see whether anything leaves the client
+after the handshake, and -- if it does -- decode it with this tree's own HTTP/3 frame and QPACK decoders rather than
+with a capture. The two answers are different work: "nothing is sent" is a client-flow question, "something
+malformed is sent" is a codec question, and the verbose peer says the peer is not the obstacle.
