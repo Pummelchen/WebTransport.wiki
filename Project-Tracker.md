@@ -3862,3 +3862,33 @@ one: the finding is that this tree has no test for the obligations that only mat
 is precisely the class of environment the interop criterion exists to reach.
 
 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: both suspects cleared by reading, and the structural gap confirmed (WT-135)
+
+**WT-135** (P1, c99, interop) -- last round named two candidate places for the silence after `HANDSHAKE_DONE`.
+Reading them **clears both**, which is worth as much as finding one:
+
+- **receive**: `wt_quic_ack_record(&connection->spaces[space].received, packet.packet_number, ack_eliciting)` is
+  called for every decrypted packet, and `connection->received_at[space] = now` is stamped right after -- so an
+  ack-eliciting 1-RTT packet DOES set `ack_pending` and DOES start the acknowledgement delay.
+- **send**: `send_one_frame` registers every packet with `wt_quic_loss_on_sent`, including `in_flight = 1` and the
+  packet's number space -- so a sent 1-RTT frame IS outstanding and the PTO has something to fire on.
+
+With the timer path already read as correct (`on_timeout` forces expired acknowledgements per space and arms the
+PTO per space), that leaves a conclusion of a different kind: **the mechanism is written, the interop peer is the
+first environment that exercises it, and this tree has no way to test it.**
+
+**That is the structural gap, stated plainly:** every test in this repository runs over loopback with no loss --
+the pair harness uses two real sockets, the connection suite uses two real connections, and the interop harness
+loses nothing on purpose. So the obligations that only matter when a packet is LOST or DELAYED (an
+acknowledgement of an ack-eliciting 1-RTT packet; a PTO retransmission of unacknowledged 1-RTT stream data) have
+**never been asserted anywhere**, and the first environment that could show them up is a third-party peer that
+read our packets before it had the keys to read them.
+
+**The next task is therefore a harness, not a fix:** a relay between two sockets that can DROP one datagram (and
+delay one), so that "the peer lost our packet and we retransmitted it" is a test the tree can run. Everything
+after that -- whether the application space really arms the PTO in that case -- is a question that harness can
+then answer with a counter instead of a capture.
+
+85 CTest tests green in debug, release and ASan/UBSan; nothing in the tree changed this round, and the record is
+the result.
