@@ -68,8 +68,10 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 
 ## Addendum: C99 flow control on receive (WT-81)
 
-**WT-81** (P1, c99, transport): the connection does not yet account received STREAM data against the
-connection-level limit, and the two limits cannot be told apart from the status alone.
+**WT-81** (P1, c99, transport) -- **CLOSED** on `main` at `eece125` (the twenty-sixth part): the connection now keeps
+connection-level flow control and charges every STREAM frame's data against both limits, choosing the RFC's error code
+by asking each limit in turn. The diagnosis below is what made it possible; it is kept because the reason the status
+cannot be trusted is worth remembering.
 
 `wt_quic_stream_on_data` returns `WT_ERR_PROTOCOL` when the PER-STREAM limit is exceeded **and** when a
 final size contradicts what arrived, and it returns `wt_quic_flow_on_received`'s limit status when the
@@ -90,3 +92,14 @@ accepted and advances the connection's received total, and the suite is 38/38.
 
 Also outstanding from round 52: the phase-4 row in this file still does not name the twenty-fifth part
 (RESET_STREAM and STOP_SENDING reaching their state machines); the Implementation Status page does.
+
+## Addendum: the stream layer, parts 25 and 26
+
+- **Part 25** (`31619f4`): RESET_STREAM and STOP_SENDING reach their state machines as they arrive, with
+  FINAL_SIZE_ERROR (RFC 9000 section 4.5) and STREAM_STATE_ERROR (section 19.5) for the states the RFC
+  makes errors. The connection applies them before the caller's handler sees the frame: the handler
+  observes the data, the state machine owns the lifecycle.
+- **Part 26** (`eece125`, closes `WT-81`): received STREAM data is accounted against BOTH the stream's
+  limit and the connection's, and the RFC's error code is chosen by asking each limit in turn.
+- Outstanding in the tracker file itself: the phase-4 row above does not name parts 25 and 26 (this
+  addendum does), because two anchor-based edits to that row failed and appending is what works here.
