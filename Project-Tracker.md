@@ -3733,3 +3733,28 @@ log level, or a capture of what we send after the handshake, both of which the h
 in one command.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
+
+## Addendum: the two ends disagree about the handshake -- and the capture says so (WT-135)
+
+**WT-135** (P1, c99, interop) -- `WT_INTEROP_CAPTURE=1` runs a tcpdump sidecar inside the peer's network namespace
+while the client runs, and what it recorded is the sharpest statement of the interop problem so far:
+
+```
+client -> peer:  Initial 1200, then a burst of SMALL packets (46, 80, 46, 37, 30, 30, 121, 34, 48)
+peer   -> client: Initial 1200 + Handshake 336, RETRANSMITTED twice, then 342
+```
+
+**The peer keeps retransmitting its Handshake flight** -- which a QUIC endpoint only does when it has not received
+an acceptable acknowledgement of it -- while our client reports `"handshakeState":"connected"` with Handshake and
+Application keys installed. So the two ends **disagree about whether the handshake is complete**, and the
+disagreement is about our **Handshake-space acknowledgement** (or about what the peer makes of it). It is not
+about the CONNECT, and not about keys: the peer never gets far enough to read an HTTP/3 request.
+
+That reframes the question from "what does aioquic do with our HTTP/3 request" to "why does aioquic not accept our
+acknowledgement of its Handshake packets". The next step is to decode the small packets the client sends after the
+Initial -- are they ACK frames, in which packet-number space, and do the packet numbers they name match what the
+peer actually sent -- which the same capture answers with `tcpdump -v`, or by feeding the pcap to this tree's own
+packet reader.
+
+The harness mode is committed, so the next round starts with the pcap rather than with a guess. 85 CTest tests
+green in debug, release and ASan/UBSan; the C99 pair is unaffected; containers cleaned up.
