@@ -1324,3 +1324,28 @@ Still open, and listed here rather than only on the release page so it cannot be
 4. **The containerized interop matrix** has not been rerun for 1.3.8; 1.3.8 changes no wire encoding, so the
    1.3.5 evidence stands for the encoding, but the release page should say which revision the evidence belongs
    to rather than implying it is per-release.
+
+## Addendum: the driver as a connection's frame handler (WT-102)
+
+**WT-102** (P3, c99, http3, quic, tests) -- **CLOSED** on `main` at `efec542` (the fifty-second part):
+`wt_http3_driver_on_quic_frame` has the shape `wt_quic_connection_set_handlers` wants, so the driver is
+installable directly and a caller stops writing routing code. It routes four things, and each has to be at this
+layer rather than in the connection: a STREAM frame on a peer-initiated unidirectional stream (reassemble the
+type prefix, then send the bytes either to the frame sink or to the session, depending on a type only the
+HTTP/3 layer knows), a STREAM frame on a peer-initiated bidirectional stream (a request stream), a DATAGRAM's
+payload handed over uninterpreted, and NOTHING for a frame on a stream this endpoint opened -- the peer's answer
+on a stream we started belongs to the connection's own stream state, and routing it here would put two layers
+on one answer.
+
+The routing is decided by the peer's stream ID bits rather than a flag the caller passes, because RFC 9000
+section 2.1 already encodes both answers there. The test found that from the other direction and is worth
+recording: its first draft called stream 3 a "client-initiated" stream, and 3 has the low bit SET, so it is
+server-initiated -- the driver correctly treated it as its own and refused to route it. Reading the identifier
+instead of trusting a comment is what made the mistake visible.
+
+One build-level note for the next person: a `switch` was the natural shape for this router and
+`-Wswitch-enum` refused it, because the warning wants every enumerator named and the handler acts on two of
+twenty-odd frame kinds. The if-chain that replaced it carries the reason in the code -- naming twenty-one no-op
+cases would make the two that matter harder to find, which is the opposite of what the warning is for.
+
+71 CTest tests (70 unit suites, 79,558 checks, plus the sample), green in debug, release and ASan/UBSan.
