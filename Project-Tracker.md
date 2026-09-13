@@ -6974,3 +6974,37 @@ have since been split by meaning (WT-144, WT-155) -- `closeCode`/`closeFrameType
 the fields that carry the answer rather than the field the prose named.
 
 90 CTest tests; the check count is unchanged at 82,293 over 82 programs.
+
+## Addendum: WT-173 CLOSED -- the retire loop is bounded, and the counter that lied about it (WT-173)
+
+**WT-173 CLOSED** at `2a57ac7`. RFC 9000 section 5.1.2 makes a RETIRE_CONNECTION_ID a REQUEST for another
+connection ID, and WT-171 gave that request an owner: the session keeps one spare issued and replaces it when the
+peer retires one. What was missing was a bound. A peer that retires every ID as it arrives could make this endpoint
+issue one replacement per round trip for the life of the connection, and each NEW_CONNECTION_ID is a frame the peer
+pays nothing for -- an amplifier with the peer holding the trigger.
+
+`WT_RUNTIME_SPARE_ID_INTERVAL` bounds replacements to one every four seconds (three times RFC 9002 section 6.2.1's
+initial probe timeout). Three properties of the policy are deliberate and worth stating:
+
+- **The FIRST replacement is free.** A peer that retires a spare once is doing exactly what section 5.1.2
+  recommends ("Endpoints SHOULD retire connection IDs when they are no longer actively using either the local or
+  destination address"), and a bound that refused it would break the flow the policy exists to serve. The rate
+  limit applies from the second replacement on.
+- **A rate-limited retire stays PENDING rather than being dropped.** It is answered when the interval passes, so a
+  peer that retires once and is refused is not left without a spare for ever -- the bound delays the answer, it
+  does not withdraw it.
+- **The refusal is counted once per REQUEST, not once per pump round.** The first version counted every round, so
+  a single retire produced THIRTY rate-limited refusals, which is a number that would have sent the next reader
+  looking for thirty retires. Telling "a new request arrived" from "the replacement is still missing" needs an
+  EVENT count and not a state count, so the connection now counts the RETIRE_CONNECTION_ID frames it has received
+  (`wt_quic_connection_retires_received`, a diagnostic worth having on its own) and the session remembers the last
+  one it answered for.
+
+**Evidence.** `test_a_retire_flood_is_rate_limited` drives the whole shape end to end over the pair: the first
+replacement arrives at once, the second is refused and counted leaving the peer with no spare, and past the
+interval the pending request is answered again. Removing the bound fails four of its assertions, so the test is
+measuring the policy and not the plumbing. 82,350 checks over 82 programs; 90 CTest tests.
+
+With this, the send side has the ceiling the Known-Limitations page used to say it lacked: the durable C99 work
+still open is the interop matrix (`WT-153`: the server direction covers one peer) and the environmental items
+(`WT-134`, `WT-101`), plus the recorded 0-RTT/resumption scope decision (`WT-71`).
