@@ -2236,3 +2236,33 @@ assembly path -- the pending-table bound, the classifier's status, and `on_strea
 read which one fires on the second frame. This is the third time this phase has recorded the same rule in a new
 shape, and it is perhaps the most reliable thing this project has learned: **a frame path is changed with a
 counter in it, not with a theory about it.**
+
+## Addendum: the split bidirectional prefix, found by its counter (WT-130 closed)
+
+**WT-130** (P3, c99, http3, tests) -- **CLOSED** on `main` at `8765fcf`: WT-120's last open edge is done, and the
+method is the part worth keeping.
+
+The prescribed next step was "a counter at each refusal, read on the second frame", and the first instrumented run
+said everything at once:
+
+    DIAGBIDI id=0 have=0 copied=1  classified=8 kind=0 consumed=0   <- first frame: TRUNCATED, so it is held
+    DIAGBIDI second=9 stream_bytes=0                                <- second frame: refused, and NO assembly line
+
+**No assembly line for the second frame meant the assembly never ran**, and the reason is the design's blind spot:
+a **CONTINUATION frame has a non-zero offset**, and the assembly's condition was "offset zero". The very frame
+that would have completed the prefix fell through to the HTTP/3 request path, where its middle bytes were read as
+a stream's first and refused with `WT_ERR_LIMIT`. The held-bytes lookup now comes first, so a stream with held
+bytes is assembled whatever the frame's offset says.
+
+The test covers both outcomes of the assembly: a WebTransport prefix split across frames delivers exactly its
+payload once and releases the pending entry, and a REQUEST split the same way **replays** the held bytes so the
+request path sees the stream's first bytes rather than the middle of them. All three build configurations are
+green.
+
+**The rule, in its final form.** Two of the three configurations were green through EVERY wrong version of this
+change, which is why the lesson is about counters rather than about configurations alone: **the configurations say
+whether a change is SAFE; the counter says whether it is RIGHT.** This item took three attempts across four
+rounds (crash, revert, revert, counter) and the counter was the only one that produced a fact instead of a theory.
+
+82 CTest tests (78 unit suites, 80,044 checks, plus the API sample and both CLI session modes), green in debug,
+release and ASan/UBSan.
