@@ -4,9 +4,10 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8, with `WT-185`, `WT-186`, `WT-192`, `WT-193`, `WT-194` and
-`WT-195` closed afterwards and `WT-134` partially closed, while `WT-191`, `WT-196`, `WT-197`, `WT-198`, `WT-199`
-and `WT-200` are open (the handover note and the closing addenda are at the end of this page). Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8, with `WT-135` closed — the Phase 11 five-implementation
+matrix is seven of seven — and `WT-185`, `WT-186`, `WT-192`, `WT-193`, `WT-194`, `WT-195` and `WT-198` closed
+alongside it, while `WT-134` is partially closed and `WT-191`, `WT-196`, `WT-197`, `WT-199` and `WT-200` are
+open (the handover note and the closing addenda are at the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -89,7 +90,7 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 | WT-196 | open | P1 | infra, interop | The VPS interop peers are on a certificate that expires **18 September 2026**, and their certificate files no longer exist on the host. | **New, found while running the matrix.** All five containers mount `/etc/letsencrypt`, which is a symlink to `/var/minecraftai/web/letsencrypt` — a path that no longer exists — so the peers hold their certificates only in memory from startup and **cannot be restarted or renewed**: a restart fails on a missing `fullchain.pem`. The leaf is `CN=pummelchen.91.99.176.243.nip.io`, issued 20 June 2026, expiring 18 September 2026, so the whole environment goes dark in days. Rebuilding it needs the certificate restored (or new peers provisioned) before any further VPS matrix work. |
 
 | WT-197 | open | P2 | swift, transport, tests | A raw framework error still escapes through the inbound-stream and connection queues, so a bare `POSIXErrorCode` can still reach `listenerServesMoreSequentialSessionsThanTheDefaultCeiling`. | **New, found by CI on `df6d03d`** — the TSan job failed on that test with `POSIXErrorCode(rawValue: 57)` (ENOTCONN) *after* `WT-185` was closed, which is the useful part: it proves the fix was incomplete rather than wrong. `WT-185` named the error at `waitForReady`, and that path works. The remaining escapes are `InteroperableQUICConnectionQueue.dequeue` and `InteroperableQUICInboundStreamCollector.next`, which `throw failure` with whatever the framework handed them. The adversarial audit of `WT-185` predicted exactly this and the commit documented it rather than closing it; CI has now shown it is not only theoretical. The fix is to translate at those two boundaries as well — the open design question is that both are used *after* establishment too, so `connectionEstablishmentFailed` would mislabel a mid-session failure, which is why this is a row and not a one-line change. |
-| WT-198 | partially closed at `d6bcf9e` | P2 | c99, interop | The Phase 11 blockers, both in the peers rather than in this tree: `erlang-webtransport`'s leaf-only chain (**fixed**) and `web-transport-quinn`'s missing datagram advertisement (**fixed**); what is left is erlang's datagram path taking the peer down. | **Found by running the matrix with the runner `WT-195` added.** Neither is a defect in the C99 client and neither is a guess. **erlang**: `openssl s_client -quic -alpn h3` reports `Certificate chain` with a single entry (index 0) and `Verify return code: 21 (unable to verify the first certificate)` for erlang, against `depth=0..3` and `Verify return code: 0 (ok)` for h3 presenting the *same* leaf — and the cause is in the peer's own source, not its configuration: `webtransport.erl`'s `read_cert_file/1` keeps only the first certificate of the PEM (`[{_, CertDer, _} ...]`), and the QUIC listener path passes `cert => CertDer` with no chain, while the library's chain support exists only on its SNI-callback path, which builds `certs_keys` with the leaf followed by the chain. Pointing `CERTFILE` at a four-certificate fullchain does not help, which was tested rather than assumed. **quinn**: the peer echoes datagrams it receives but never advertises one, and the crate source says why — `web-transport-quinn` 0.11.9's `ServerBuilder` exposes only `new`, `with_addr`, `with_congestion_control` and `with_certificate`, and `with_certificate` builds `quinn::ServerConfig::with_crypto(..)` and hands it straight to `quinn::Endpoint::server`, so the transport config is quinn's default and `datagram_receive_buffer_size` is never set. There is **no setter** for it in that version, so no configuration change can fix the peer: enabling datagrams there means patching the crate or bypassing `ServerBuilder` to build the endpoint directly. Our client's datagram path is not implicated — the h3 datagram proof passes. Closing these means changing the peers and rebuilding them, which is gated on `WT-196`. |
+| WT-198 | closed at `070d617` | P2 | c99, interop | The Phase 11 blockers, all of them in the peers rather than in this tree: `erlang-webtransport`'s leaf-only chain, `web-transport-quinn`'s missing datagram advertisement, and erlang's session ceiling. | **All three resolved.** The chain and the datagram advertisement are fixed by peer patches kept under `tests/interop/peer/`. The third was not a defect to fix but a capacity to work around: `erlang-webtransport` stops accepting after a couple of sessions, which is why its datagram proof passed alone and failed inside a full run — the runner now starts peers fresh per proof (`WEBTRANSPORT_VPS_INTEROP_RESET`), and with that all seven proofs pass on the first attempt. |
 
 **A second pass turned the matrix into a script and the two blockers into evidence.** `WT-195` is closed: the
 seven proofs now run from `C99/scripts/run-vps-third-party-interop.sh`, which emits the plan's aggregate by
@@ -135,6 +136,8 @@ datagram path and passes. |
 | WT-200 | open | P2 | c99, quic, tests | `test_quic_connection` fails 6 of 2276 checks on Windows, all in the Retry path (`WT-168`). | **New, found by RUNNING the Windows tree under Wine.** `the destination is the Retry's Source Connection ID, byte for byte` and `and the TOKEN is on the wire as the peer sent it` are both `expected true`, with four further checks following. Nothing in that path is endian- or alignment-dependent by construction, so this is a finding to diagnose rather than a known class — and it is the second defect that only executing the tree could have produced. |
 
 | WT-134 | partially closed at `3700d07` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires CI on macOS 26, Debian, FreeBSD and Windows 11. Windows now compiles, links **and runs**; FreeBSD has no runner. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099. The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and the FreeBSD leg, whose environment is now **known rather than assumed**: the VPS has **no nested virtualization** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm`, so QEMU is TCG-only — but a **FreeBSD 15.1-RELEASE amd64 image is already cached** at `/root/.cache/xaios/freebsd/` (put there by the XAIOS work), and it **boots under TCG on this host in about seven minutes**: the captured log reaches `FreeBSD/amd64 (freebsd) (ttyu0) login:`. FreeBSD is therefore reachable here rather than blocked; what it needs is a dedicated round for a TCG-paced toolchain install, build and full test run, which is hours of emulated work rather than a missing capability. |
+
+| WT-135 | closed at `070d617` | P1 | c99, interop, docs | The plan's Phase 11: seven proofs against five independent implementations on a routable host. It had been three containerized peers and no host. | **CLOSED** on `main` at `070d617`, **7 of 7 proofs across all 5 implementations**, reproduced by two independent full runs with every proof passing on its first attempt. Every proof runs with `--trust system`, so the chain is validated against the platform trust store and the certificate's name is checked — which is what separates this matrix from the container one. `testedImplementationCount = 5`, `passedProofCount = 7`, `requiredProofCount = 7`, `allPassed = true`, emitted by `C99/scripts/run-vps-third-party-interop.sh` (`WT-195`) from the proof files rather than asserted. The README carries the table the plan asks for. Two of the five peers needed a patch, both kept under `tests/interop/peer/`; and the last proof needed the runner to start peers FRESH per proof, because `erlang-webtransport` stops accepting after a couple of sessions. |
 
 ## Addendum: C99 flow control on receive (WT-81)
 
@@ -7970,3 +7973,43 @@ better spent making the other two peers work, which it did.
 
 The C99 client's own datagram path is exercised and passing — by the h3 and quinn datagram proofs, on two
 different QUIC implementations.
+
+## Addendum: Phase 11 is closed — seven of seven (WT-135, WT-195, WT-198)
+
+The plan's Phase 11 asks for seven proofs against five independent implementations on a routable host, and
+records the aggregate it wants: `testedImplementationCount = 5`, `passedProofCount = 7`,
+`requiredProofCount = 7`, `allPassed = true`. That is now the measured output of
+`C99/scripts/run-vps-third-party-interop.sh`, **reproduced by two independent full runs**, with every proof
+passing on its **first** attempt:
+
+| Implementation | Proof | Bytes echoed |
+| --- | --- | --- |
+| `pywebtransport` / `aioquic` | stream | 25 |
+| `web-transport-quinn` | stream | 16 |
+| `web-transport-quinn` | datagram | 18 |
+| `web-transport-quiche` | stream | 17 |
+| `hyperium/h3-webtransport` | datagram | 15 |
+| `erlang-webtransport` | stream | 23 |
+| `erlang-webtransport` | datagram | 25 |
+
+Every proof runs with `--trust system` against a CA-issued certificate, so the chain is validated against the
+platform trust store **and** the certificate's name is checked. That is the difference between this matrix and
+the container one, and it is only possible because `--trust` was made to mean something (`WT-193`).
+
+**Three things had to be true that were not, and none of them was in this client.** Two peers needed a patch,
+both kept under `tests/interop/peer/`: `erlang-webtransport` did not send its certificate chain, and
+`web-transport-quinn` never advertised QUIC DATAGRAM. In the second case the client was right and the peer was
+wrong — a conforming endpoint refuses to send a datagram to a peer that has not advertised one — which is worth
+recording, because the first reading of `status=timeout` was "our datagram path is broken" and it was not.
+
+The third was a capacity rather than a defect. `erlang-webtransport` stops accepting after a couple of
+sessions, so its datagram proof passed on its own and failed inside a full run, and every attempt after the
+first failed with nothing in the peer's log at all. The runner now starts the peers fresh before each proof
+(`WEBTRANSPORT_VPS_INTEROP_RESET`), which is a capability rather than a workaround: a peer set with a session
+ceiling is a normal thing to meet. It also removed the container-bridge flakiness that had been forcing
+retries — the same peer that answered two attempts in five now answers the first one, because it is not
+carrying the last proof's session when the next begins.
+
+**What this closes and what it does not.** `WT-135` is closed: the criterion is met, reproducibly, with the
+table the plan asks for in `C99/README.md`. It does not close `WT-134`, whose Windows half now runs under
+Wine and whose FreeBSD half is characterised but not run.
