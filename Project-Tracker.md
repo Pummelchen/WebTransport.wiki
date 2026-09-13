@@ -5118,3 +5118,15 @@ answer. The qlog is the receiver answering.
 **Where this stands:** eighteen measurements, five of my own that were wrong, three artefacts agreeing, and one
 question left that no amount of reading this tree can settle -- the peer has to say what it did with the packet.
 The harness for that is one line of configuration away.
+
+## Addendum: the qlog needs a flush, not a fix (WT-135)
+
+**WT-135** -- the qlog's directory is created by the peer script now (aioquic refuses a missing one, with the exact
+message this artefact is being added to read), and the run after that fix still produced no file. The likely reason
+is aioquic's own buffering -- it flushes per connection, and the peer container is removed the moment the client
+returns -- so the next run keeps the peer alive briefly after the client exits, or reads the peer's own log for an
+error, before the file can be trusted.
+
+Everything else is in place: the peer writes keylogs and qlogs, this client writes its secrets and its packets on
+request, and the three artefacts that agree (secrets, packets, derivations) have left one question -- *why* a
+correctly-keyed packet was not processed -- which only the receiver can answer.
