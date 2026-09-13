@@ -1542,3 +1542,39 @@ missing**, and it is the next transport gap after the HTTP/3 wiring. It is recor
 reading the tracker rather than by reading a packet capture.
 
 76 CTest tests (75 unit suites, 79,833 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: HTTP/3 joins the session -- three fixes and one open gap (WT-110, WT-111)
+
+**WT-110** (P2, c99, http3, runtime) -- **OPEN**: **the HTTP/3 layer is never asked about a frame on a live
+connection.** Measured in `test_runtime_session_pair`: the client's extended CONNECT goes out, the server reads
+packets, and a counter incremented at the top of the chained HTTP/3 handler stays at **zero**. The diagnosis is
+that the connection CONSUMES STREAM frames into its own stream state (`wt_quic_stream_on_data` and friends) and
+does not hand them to the frame handler, so `wt_http3_driver_on_quic_frame` -- which was written against the
+frame-handler seam and passes its own unit tests because those call it directly -- never sees a STREAM frame on
+a real connection. The inbound path therefore needs a **stream-data seam**: the session feeds the connection's
+received stream bytes into the driver, rather than the driver expecting frames. Next step: read the connection's
+stream state after `wt_quic_connection_receive` (or add a receive-side callback) and route that data to
+`wt_http3_driver_on_uni_stream_data` / `wt_http3_driver_on_stream_bytes`. Until then Phase 9's "CLI tools run
+local packet sessions" criterion cannot be met, and the test asserts only the outbound half.
+
+**WT-111** (P3, c99, runtime, tls, tests) -- **FIXED** on `main` at `d4f892e` (the sixtieth part): three real
+defects found by wiring HTTP/3 to a live session.
+
+1. **The peer's transport parameters were never applied to the connection.** The handshake carries them and
+   nothing turned them into limits, so the connection refused the unidirectional streams HTTP/3 must open before
+   it can send anything -- and the refusal arrived as a STATE error from an open call rather than as a missing
+   step. The session pump applies them once now, the moment the handshake has them. This is the kind of gap only
+   an integration test can find: both halves were correct and tested in isolation.
+2. **Opening a request stream was two calls in two machines.** The connection owns the stream ID and its flow
+   control; the endpoint owns the request ordering. A caller that did one without the other got a refusal at the
+   first send. `wt_http3_driver_open_request` does both and says why in its comment.
+3. **A server identity on a returning stack frame.** The handshake KEEPS the pointer it is given, so the first
+   version of the test's helper left the server signing with freed memory; the test aborted with **no output at
+   all**, which is a failure mode worth recognising. The identity lives in the pair structure now. Same class as
+   WT-108's "one number, one owner": a borrow whose owner is a stack frame is a borrow that expires.
+
+Also recorded: the pair test now grants stream limits on BOTH halves (its own `local_max_stream_data` for
+receiving and the peer's parameters for sending), because an endpoint that grants nothing receives nothing and
+that looks like a lost packet rather than a missing grant.
+
+76 CTest tests (75 unit suites, 79,872 checks, plus the sample), green in debug, release and ASan/UBSan.
