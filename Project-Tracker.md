@@ -6440,3 +6440,36 @@ mid-flight, and either tolerate it or record why refusing is better.
 **Also filed, unchanged and worth the same pass:** `wt-client-c99`/`wt-server-c99` still cannot send a Retry
 themselves (the parameter builder and the server path have no token), which is the other half of section 8.1.2
 and is not needed for any peer in this matrix.
+
+## Addendum: WT-167 CLOSED -- the same round, because a successful run's one stray error was a real hole (WT-167)
+
+**WT-167 CLOSED** at `5cbc112`. It was filed an hour earlier as "a loose end the success exposed" -- the quiche run
+completed while its report said `"firstReceiveError":"protocol","receiveErrors":1` -- and the instrumentation that
+found it was three probes deep, because the receive loop has six places that can fail and only one of them was
+guilty. The guilty line called `wt_quic_packet_read`, and the reason was in that function's own header decode: the
+long-header decoder refused **non-zero reserved bits** before the packet protection was checked.
+
+That is the wrong order, and RFC 9000 section 17.2 says so in as many words -- non-zero reserved bits are a
+connection error "after removing both packet and header protection" -- while both the fixed bit and the reserved
+bits are inside the AEAD's associated data, so RFC 9001 section 5.3's rule comes first: a packet that cannot be
+authenticated is DISCARDED. The packet that tripped it was quiche's answer to an Initial the Retry had already
+invalidated, protected with the retired keys, whose unmasked reserved bits are effectively random -- so **one in
+four** such packets was reported as a violation by the peer. The hole that opens is worse than the noise: an
+attacker who cannot forge a tag could still provoke a protocol error by injecting packets until the unmasked bits
+came out non-zero, which is the shape of a denial of service that needs no secret at all.
+
+The fix puts the rule where the section puts it. The decoders now REPORT the reserved bits
+(`reserved_bits_set`, both header forms) instead of refusing them; `wt_quic_packet_read` refuses them after the tag
+has verified, so nothing reaches a violation without a valid tag; and a header that cannot be parsed at all -- a
+cleared fixed bit, an impossible type -- is mapped to `WT_ERR_AUTHENTICATION`, which the receive loop already
+treats as an ordinary discard. The measured result: the quiche run is now CLEAN, with no receive error of any kind,
+and all three peers still complete the session.
+
+Two tests pin it, and both are load-bearing: a well-formed header with reserved bits set now PARSES and reports
+them (the decoder-level contract), and `test_a_header_that_cannot_be_parsed_is_not_a_violation` reads a short
+packet with the fixed bit clear and a garbage tag as WT_ERR_AUTHENTICATION. Disabling the mapping turns the second
+red with "want authentication, got protocol".
+
+**State:** `main` at `5cbc112`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 81,326 checks; 52 of 52
+conformance scenarios; all three containerized peers complete a session in the client direction and
+pywebtransport's client completes one against `wt-server-c99`.
