@@ -2410,3 +2410,37 @@ already met), 2 partial (WT-133 breadth, WT-134 CI legs), 1 not met (WT-135 inte
 
 84 CTest tests, green in debug, release and ASan/UBSan; all five check scripts pass (`check-matrix`,
 `score-matrix`, `check-vectors`, `check-package`, and the CLI contract test).
+
+## Addendum: seven refusal scenarios, twelve in the report (WT-133, second half)
+
+**WT-133** (P2, c99, cli, tests) -- **CLOSED** on `main` at `17efa77`: both halves are done. The first half was
+the tools over IPv6 (WF-133a, `efd80d0`); this is the breadth. The Swift conformance suites are half NEGATIVE --
+a request for the wrong path, a CONNECT for another protocol, a capsule over the bound, a stream for another
+session -- and the C99 tool had only the positive side. It now reports **twelve** scenarios, seven of them new,
+and every new one asserts the CODE the peer would be sent rather than merely that something failed:
+
+- a path this server does not serve is a **404**, compared exactly (a prefix match would let one host's request be
+  served as another's);
+- an extended CONNECT for another protocol is **NOT_WEBTRANSPORT**, and the caller answers it as an ordinary
+  request;
+- a server that never advertised **WT_ENABLED** refuses a session it could not have been expected to serve;
+- a capsule value over the bound is **WT_ERR_LIMIT** with **H3_EXCESSIVE_LOAD**;
+- a peer stream past the endpoint's bound is **WT_ERR_LIMIT with NO error code**, because the bound is this
+  endpoint's rather than the peer's mistake (the rule WT-99/WT-102 established);
+- an empty datagram is **WT_ERR_PROTOCOL** with **H3_MESSAGE_ERROR**, because a datagram IS the unit and has no
+  "incomplete";
+- and the positive edge this project earned the hard way: **half a prefix decides NOTHING**, and the whole one
+  classifies the stream (WT-130).
+
+They need no sockets -- a refusal is a decision rather than a session -- so they are cheap enough to run inside the
+report on every build, and the CLI contract test now asserts the **twelve-scenario summary with zero failures**.
+
+That is breadth in the direction the suites actually differ: the C99 tool already had the two hard end-to-end
+sessions (WT-123), and what it lacked was the long tail of negative cases a conformance suite exists to enumerate.
+The Swift suites have forty scenarios each; twelve is not forty, and the remaining difference is now a NUMBER
+rather than a gap in kind -- the list to mirror is the Swift suites' own scenario names.
+
+**Definition of Done:** **6 of 9 met, 2 partial (WT-134 CI legs; the remaining scenario breadth), 1 not met
+(WT-135 interop, needs a host).**
+
+84 CTest tests, green in debug, release and ASan/UBSan; all five check scripts pass.
