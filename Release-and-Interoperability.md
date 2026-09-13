@@ -4,16 +4,29 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) was published from commit `3df28f2` on 13 September 2026, with CI green across all three jobs. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
+[WebTransport Swift 1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8) is tagged on commit `13d29fd`, dated 13 September 2026. The code audit for the 1.3 series was performed by Claude Opus 5.
+
+**CI status, stated exactly.** The workflow run for the release commit is
+[queued](https://github.com/Pummelchen/WebTransport/actions/runs/34734361916) on GitHub's
+runner backlog; the same backlog is why the run for the issue #24 commit never completed.
+The release was therefore verified LOCALLY with the CI job's own flags and steps rather
+than by a green run: both package entry points build with `-warnings-as-errors
+-strict-concurrency=complete -require-explicit-sendable`, `swift test` passes **300
+tests**, `Swift/check-api-compatibility.sh` is clean, and
+`Swift/build-release-apple-silicon.sh` produced byte-identical artifacts across two clean
+arm64 builds. When the queued job finishes, this page must be updated with its result
+rather than left implying a green run.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `6c2075ec3c603a2b593d7d2d20d5b57362909141c1cee2b2385f653da8619dee` |
-| `WebTransportServer` | macOS arm64 | `cfd88a454753a5d05ec2c6396b5b77de15e617d304e400c6f83e5752d7a9e034` |
-| `SHA256SUMS` | Checksum manifest | Included with the release |
+| `WebTransportClient` | macOS arm64 | `9b2c284842e0ce1f00dde9124b2bcdc5c4830cdcd2e28ea47ad190caf9534027` |
+| `WebTransportServer` | macOS arm64 | `d8abe2c349edd2f4afe86d65ef0841b5fa8c675cb17537cb7eaf61b3094e0ae5` |
+| `SHA256SUMS` | Checksum manifest | To be included with the release |
 
-The published assets were downloaded after release, verified against `SHA256SUMS`,
-and run through both 40-scenario conformance suites.
+The two sums above are the reproducibility check's own output, from two independent clean
+builds of the tagged commit; the published assets must be verified against `SHA256SUMS`
+after they are uploaded, and the conformance suites rerun against the downloaded binaries,
+before this page describes them as verified.
 
 Both binaries are thin arm64 Mach-O and run natively on every Apple Silicon Mac,
 M1 and later. They are ad-hoc signed rather than Developer ID signed and are not
@@ -23,6 +36,8 @@ binary is published.
 
 ### Previous releases
 
+[1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) was published from commit `3df28f2` on 13 September 2026, with CI green across all three jobs, and artifact sums `6c2075ec…` and `cfd88a45…`.
+
 [1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) was published from commit `1643ed4` on 12 September 2026, with artifact sums `fa07a2a1…` and `956b08f7…`.
 
 [1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) was published from commit `b1c5625` on 16 August 2026, with artifact sums `90ceef67…` and `78c09f21…`.
@@ -31,6 +46,26 @@ binary is published.
 [1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) was published from commit `ac1c71c` on 15 August 2026, with artifact sums `d74e99f6…` and `1113bd10…`.
 [1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026, with artifact sums `f975de2c…` and `3dc8d2ca…`.
 [1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026, with artifact sums `9cbbbdb5…` and `0c22aec9…`.
+
+### What 1.3.8 changed
+
+A defect-fix release for issue #24. No wire-format changes, and nothing added to or removed
+from the public API.
+
+The runtime read the first chunk of a stream and dropped the `endOfStream` flag, so a peer
+that FINed an inbound stream without writing to it produced
+`QUICCodecError.truncated(needed: 1, available: 0)` -- a message that reads like an internal
+truncation rather than a peer that is not following the protocol. The framework's own
+behaviour was measured first: `receive(atMost:)` waits for a byte, and a stream the peer
+opens without writing to is not delivered to the inbound handler until its first byte
+arrives, so the interleaving the issue feared does not exist. An empty read does happen in
+exactly one case -- the peer FINs a stream with nothing on it -- and that case now raises
+`WebTransportNetworkRuntimeError.peerClosedStreamWithoutData(streamID:)` on the four reads
+whose protocol requires data, the request stream, an inbound WebTransport stream, the peer's
+HTTP/3 control stream and the CONNECT response. A read that returns no bytes while the
+stream is still open is waited out, so "nothing yet" and "the peer is done" cannot be
+confused. Three regression tests cover it, which is why the suite count moves from 297 to
+300.
 
 ### What 1.3.7 changed
 
