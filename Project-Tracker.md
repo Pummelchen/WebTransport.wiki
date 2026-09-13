@@ -4476,3 +4476,34 @@ carrying it -- with the peer's log as the oracle and this tree's own TLS suites 
 (`tests/interop/peer/`) is what made this visible, and it is one command.
 
 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the labels are right and the key schedule is RFC-tested, so the difference is upstream of them (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- "which handshake message can the peer not read" is now two questions, and one
+of them is already answered by the tree's own evidence.
+
+**What is ruled out:**
+
+- the **derivation labels** are RFC 8446's own: `src/tls/keyschedule.c` derives `c hs traffic`, `s hs traffic`,
+  `c ap traffic` and `s ap traffic` from the handshake and master secrets, with the pair treated as one (a failure
+  zeroes the first rather than leaving half a direction);
+- the **key schedule itself is verified against RFC 8448's published vectors** -- `tests/vectors/rfc8448_vectors.h`,
+  extracted from the RFC text and checked by `test_tls13_keyschedule` and `check-vectors.sh` in CI. So for the
+  transcript those vectors describe, this implementation derives exactly the secrets the RFC lists.
+
+**What that leaves:** if the secrets are right for a given transcript, and the peer still cannot decrypt our
+Handshake-level packets, then the **transcript this client hashes differs** from the one the peer hashes -- or our
+client's Finished is not sent at all, which the peer's endless "Scheduled CRYPTO data for retransmission" would look
+identical to from its side.
+
+**And both are consistent with everything measured so far:** the pair works because BOTH ends of it hash the same
+way; the interop peer hashes the RFC's way. That is precisely the class of defect the interop criterion exists to
+find, and it is the last thing standing between this tree and a session with a third-party implementation.
+
+**Next:** make the client say what the peer cannot. Two candidates, two measurements: (1) does the client send a
+Handshake-level packet after its ServerHello-derived secrets -- a capture with the packet lengths already suggests a
+burst, so the count of Handshake packets sent is the sharper question; (2) does the client's transcript hash match
+an independent computation over the same messages -- which the RFC 8448 vectors can be extended to cover for this
+handshake's own byte sequence.
+
+The tree is unchanged this round; the record is the result. 86 CTest tests green in debug, release and ASan/UBSan.
