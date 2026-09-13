@@ -1176,3 +1176,28 @@ explicitly, because "a caller's mistake reported as a peer-scale limit" is the k
 hour of debugging later.
 
 70 CTest tests (69 unit suites, 79,391 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the QPACK decode path at the HTTP/3 endpoint (WT-96)
+
+**WT-96** (P3, c99, http3, qpack, tests) -- **CLOSED** on `main` at `0950c98` (the forty-seventh part): the
+chain from a HEADERS frame to a decoded request. `wt_http3_endpoint_on_request_headers` applies the
+request-ordering rule, decodes the field section against decoder state the ENDPOINT owns (the dynamic table the
+peer's encoder stream fills, plus the insertion count), and hands back a `wt_http3_message_t`. Whether the
+decoded pseudo-headers are a WebTransport request stays `wt_webtransport_session_request_validate`'s judgement,
+which is why the endpoint needs to know nothing about `:protocol` -- the separation the test exercises by
+driving the decision through the draft-16 layer from the decoded message.
+
+Two rules here are the RFC's rather than conveniences. A field section's `MaxEntries` prefix is ENCODED AGAINST
+what this endpoint advertised, so the decoder capacity is set explicitly rather than assumed; a capacity below
+32 makes `MaxEntries` zero, and a section referencing a dynamic table that was never advertised is refused
+rather than read against the wrong indices. And a TRAILER may not carry pseudo-header fields (section 4.1): the
+message decoder has one request shape and one response shape and cannot tell a trailer from a request, so the
+endpoint -- the only layer that knows the first HEADERS from the second -- refuses them itself.
+
+The test also pinned a boundary the other way round, which is worth recording because the first draft got it
+wrong: a FIRST section carrying only regular fields has no request line, and the message layer refuses it with
+H3_MESSAGE_ERROR. The test now asserts that refusal instead of the hand-built section passing, which is the
+same lesson as WT-89 in a different layer -- a lower layer's judgement is only visible once something asks it a
+question the test did not think to ask.
+
+70 CTest tests (69 unit suites, 79,411 checks, plus the sample), green in debug, release and ASan/UBSan.
