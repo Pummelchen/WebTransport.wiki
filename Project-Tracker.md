@@ -911,3 +911,23 @@ Two details are recorded because each is a place where a state machine usually g
 With the request decision, the capsules and the lifecycle, the draft-16 session layer has its skeleton. What it
 still needs is the per-session accounting the draft requires -- the streams and datagrams a session carries,
 and the flow-control capsules that bound them -- and then Phase 8's public C API can expose it.
+
+## Addendum: the session's flow control (Phase 7, fourth part)
+
+**Phase 7's fourth part is on `main` at `d9ff982`**: the draft's flow-control capsules -- MAX_DATA,
+MAX_STREAM_DATA, MAX_STREAMS in both directions and the blocked signals -- are in the capsule module, with the
+connection-level limits allowed only to grow. The suite count is 62 and the check count 78,989.
+
+The rule worth the part is the monotonic one: a limit below one already granted would invalidate data sent
+against the old limit, so it is `WT_FLOW_CONTROL_ERROR` (the draft's own code) rather than a new limit. An
+implementation that simply stored it would accept a peer rewriting a promise this endpoint has already relied
+on, which is the flow-control equivalent of evicting a referenced QPACK entry -- and it belongs on the same
+list of "silent disagreement" failures this phase keeps producing.
+
+**The bug is the more useful record.** The writer emitted a *constant one-byte length* for every one-varint
+capsule, so a limit of 100000 -- a four-byte varint -- was described as one byte long and decoded as its first
+byte (8). Every small test value passed; the case that caught it used a limit large enough to need more than
+one byte. This is the second time in Phase 7 that a small-number case hid a size bug (the QPACK header prefix's
+constant flags were the first), and the pattern is worth stating plainly: **anywhere this tree writes a length,
+the length must be measured, never assumed** -- and the tests must include values that cross every varint
+boundary, not just convenient small ones.
