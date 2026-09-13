@@ -763,3 +763,25 @@ Two decisions, both about where a responsibility belongs:
 Phase 6's byte-level work is now complete: a section can be written and read end to end. What is left for the
 phase is the encoder's own bookkeeping -- the section-level reference tracking and the eviction decision it
 feeds -- which is the piece that turns "this build can read QPACK" into "this build can use QPACK".
+
+## Addendum: QPACK's encoder eviction bookkeeping (Phase 6, thirteenth part)
+
+**Phase 6's thirteenth part is on `main` at `5613ba8`**: `src/http3/qpack_encoder_state.c` remembers what each
+outstanding field section was written with, because RFC 9204 section 2.1.1 forbids evicting an entry an
+unacknowledged section might reference. The suite count is 56 and the check count 78,763.
+
+The arithmetic is one line -- `evictable_below` is the SMALLEST required insert count among the outstanding
+sections -- and that is exactly why it needs a test with more than one section. An implementation that took
+the largest, the first, or the last would pass a single-section test and fail this one, and what it would
+break is silent: an entry a section in flight still points at gets evicted and reused, and the peer decodes a
+different header field with both sides believing they agree. This is the fourth time in Phase 6 that the
+failure mode has been "two peers disagreeing quietly" rather than a parse error.
+
+Three smaller decisions are recorded in the code: a section that references nothing is not recorded at all
+(its prefix is zero and it cannot hold anything back); a second section on the same stream replaces the first
+(a stream carries one field section at a time); and an acknowledgement for a stream with no outstanding
+section is refused while a cancellation for one is accepted, because the first is this endpoint's own records
+disagreeing and the second is a peer exercising a right it has.
+
+QPACK is now usable in both directions at the byte level and the bookkeeping level. What remains for the phase
+is to wire it to the HTTP/3 header codec -- which is Phase 5's remaining work -- and that is the next part.
