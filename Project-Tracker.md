@@ -7494,3 +7494,68 @@ the runner lacks: a scenario should be able to declare that it needs the reposit
 as skipped with its reason, and the suite should not say "failed" for a scenario it could not attempt -- the
 shape the C99 checks already use for a missing tool. It touches the suite's output contract, which several Swift
 tests assert.
+
+## Addendum: WT-180 CLOSED -- section 4.6's stream half, and the STOP_SENDING guard that was inverted (WT-180, WT-188, WT-189)
+
+**WT-180** (P3, c99, webtransport, tools, tests) -- **CLOSED** at `ca53fee`. Draft-16 section 4.6, both halves under
+one owner now:
+
+> Clients can, however, send a SETTINGS frame, multiple WebTransport CONNECT requests, WebTransport data streams,
+> and WebTransport datagrams all within a single flight. As those can arrive out of order, a WebTransport server
+> can receive a stream or a datagram without a corresponding session. ... To handle this case, WebTransport
+> endpoints SHOULD buffer streams and datagrams until they can be associated with an established session. To avoid
+> resource exhaustion, endpoints MUST limit the number of buffered streams and datagrams.
+> ... When the number of buffered streams is exceeded, a stream MUST be closed by sending a RESET_STREAM and/or
+> STOP_SENDING with the WT_BUFFERED_STREAM_REJECTED error code.
+
+`wt_webtransport_buffered_t` (`webtransport/buffered.h`) is that rule's owner, because the reason is the same for a
+stream and a datagram: until the session ID is known there is no way to tell "mine, early" from "not mine", so
+everything is parked, bounded, and resolved when the ID becomes known -- the items naming this session delivered IN
+ARRIVAL ORDER, the rest dropped, because an item that arrived before the reference point existed was never an
+error. The bounds are the section's MUST and each has the answer the draft gives it: a STREAM over the bound is
+**rejected** (the status is the caller's instruction to reset, and `last_rejected_stream_id` names it), as is a
+stream whose own bytes do not fit the hold, because one delivered with its tail cut off would be a corrupt message
+rather than a short one; a DATAGRAM over the bound is **dropped and counted**, because a datagram is unreliable by
+definition (RFC 9221 section 5.2) and there is nothing to reject. The CLI's session loop parks and drains both
+halves through that object instead of its own four-datagram array, so the shipped tools follow the rule the library
+states.
+
+**What the rule needed from the layers below, and what that found.** The session a peer stream names is in its
+prefix, and the driver used to parse that ID and throw it away (`(void)session_id;`), which left a caller unable to
+ask "is this stream's session known yet" at all -- the question section 4.6 is entirely about.
+`wt_http3_driver_data_stream_session_id` keeps it, for a peer's bidirectional stream as before AND for a peer's
+unidirectional one, which was not even in the driver's data-stream table: section 6's reset could not have reached
+it either. `wt_http3_driver_reject_data_stream` sends the section's reset for one stream and applies the section's
+own "and/or": a `RESET_STREAM` when this endpoint has a send half on the stream, a `STOP_SENDING` when it has a
+receive half. Writing that distinction is what surfaced WT-188.
+
+**WT-188** (P2, c99, quic, tests) -- **CLOSED** at `ca53fee`, found by this round. `wt_quic_connection_stop_sending`
+had its direction test INVERTED: it refused a STOP_SENDING for the PEER's unidirectional stream -- the one case the
+frame exists for, since that is the stream this endpoint receives on -- and allowed one for a unidirectional stream
+this endpoint had opened, which RFC 9000 section 19.5 makes a `STREAM_STATE_ERROR` at the peer that receives it.
+Nothing had exercised it because the only senders in the tree were section 6's resets, which the library gates on
+a stream it can receive on (`has_receive_half`), so the bad branch was never reached and the good branch was
+refused. The guard now refuses exactly the streams RFC 9000 section 3.1's numbering makes send-only for this
+endpoint. P2 rather than P3 because the failure mode is a connection error at a conforming peer, and it was
+reachable from any future caller -- including section 6's own abort on a peer's unidirectional WebTransport
+stream, which is now correct rather than silently skipped.
+
+**WT-189** (P4, c99, tools, tests) -- **NEW, filed**: the rule is proven at the library and wire level and wired
+into the shipped tools, but no CLI ACT reaches the parking window deterministically. The window is between the
+client's data streams and its CONNECT, and this tree's client sends its CONNECT as the first thing it does, so
+there is nothing a hostile peer can do to hold it open; reaching it from the tools needs a hostile CLIENT mode
+that opens the CONNECT stream, sends a data stream on it, and only THEN writes the CONNECT HEADERS -- which is the
+same shape the Swift side's `early-stream` scenario would need. `test_runtime_session_pair` proves the behaviour
+end to end in the meantime, in that order, over a real pair.
+
+**Evidence.** `test_webtransport_buffered` (98 checks): the parking, both bounds, both bound answers, arrival
+order, a stream arriving in pieces, a NULL drain, a failing callback. `test_runtime_session_pair`: a real pair
+where the client opens `WT_WEBTRANSPORT_BUFFERED_STREAMS_MAX` early unidirectional streams plus one over the
+bound, and then a bidirectional one -- asserting each early stream's session ID, the rejection, the STOP_SENDING
+the unidirectional stream allows, and the RESET_STREAM the bidirectional one does, all observed by the peer on the
+wire. `test_http3_driver`: the session ID of a stream whose session the server has not accepted, and a stream the
+driver never saw. `test_quic_connection`: the direction rule, both ways. 84 programs and 91,536 checks pass in the
+debug, release and ASan/UBSan trees; the analyzer is clean over 94 sources; cppcheck clean; the matrix is now
+**34 of 34 draft-16 requirements with 64 named symbols** (three rows added: section 4.6's buffering, its
+`WT_BUFFERED_STREAM_REJECTED` for a stream over the bound, and the datagram half's drop); the CLI contract,
+session and hostile checks pass unchanged.
