@@ -1622,7 +1622,40 @@ What is left is a sharper and different question: the server's walk saw **four S
 and `send_message` both returned OK and the frames were recorded against their streams. The server originated the
 close with code 3 and the client closed in response.
 
-**Next step:** the CLIENT's send path for its SECOND, THIRD and FOURTH stream -- accepted, recorded, walked by
+**RESOLVED (`30f99ac`), and the resolution is the milestone Phase 9 was built for.** The server's HTTP/3
+handler IS reached on a live connection now: `test_runtime_session_pair` shows the control stream's SETTINGS
+arriving, the CONNECT's QPACK field section assembled from the pieces the driver reports, decoded off the wire,
+and **accepted by the draft-16 validator** with the request state advanced past the request line. Two sessions
+complete a TLS 1.3 handshake inside QUIC, HTTP/3's own streams open, and an extended CONNECT crosses a real
+connection.
+
+**The root cause, and the two wrong readings that delayed it.** The server closed the connection with transport
+error code 3, which this session read as `STREAM_LIMIT_ERROR` -- and that sent two rounds at the stream-count
+accounting, where measurement (an instrumented `ensure_peer_stream`, granted=8, admitted) found nothing wrong.
+Code 3 is **`FLOW_CONTROL_ERROR`**; 0x04 is the stream limit. The close came from the STREAM branch's own
+mapping after `wt_quic_stream_on_data` refused the frame, and it refused because **the connection-level receive
+account started at zero**: nothing pairs the `initial_max_data` an endpoint ADVERTISES in its transport
+parameters with the local grant that enforces it (`wt_quic_connection_set_max_data`). The advertised number is a
+promise, the grant is the enforcement, and until they agree the first peer stream frame is refused and the
+connection closes -- presenting as a peer that says nothing rather than as a missing grant.
+
+`runtime/session.h` now states the rule beside the driver's other invariants, and pairing them automatically is
+WT-113 below. Two lessons join this tracker's list: **read the error SPACE before reasoning about an error code**
+(0x03 is flow control, not stream limit -- the table is worth opening), and **an endpoint that grants nothing
+receives nothing**, the receive-side twin of "one number, one owner" (WT-108, WT-112).
+
+## WT-113 (P3, c99, runtime, quic) -- OPEN
+
+**Pair the advertised transport parameters with the local grants.** The session driver cannot see the
+`initial_max_data` / `initial_max_streams_*` / `initial_max_stream_data_*` values its caller advertises, so the
+test (and any caller) must call `wt_quic_connection_set_max_data`, `wt_quic_connection_set_max_streams` and set
+`local_max_stream_data` to matching values by hand. Three options, in the order they should be considered: take
+the advertised parameters as a session parameter (they are built by the caller anyway); or have the session
+build them (then it owns both halves and cannot disagree); or keep the manual pairing and assert it in one
+place. The failure mode of getting it wrong is silent and misleading -- a closed connection that looks like a
+silent peer -- which is why it is written down rather than left to the header comment.
+
+ -- accepted, recorded, walked by
 nobody. That is the fourth distinct hypothesis this item has produced, and all three previous ones were
 ELIMINATED by measurement rather than argued away -- which is the right shape for this item even though it has
 taken several rounds.
