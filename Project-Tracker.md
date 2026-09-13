@@ -2599,8 +2599,9 @@ Tree clean and green at `01d7634`: 84 CTest tests, debug, release and ASan/UBSan
 
 ## Addendum: the conformance report reaches thirty scenarios (WT-133, breadth)
 
-**WT-133** (P2, c99, tests, docs) -- **still OPEN, sixteen of thirty matched**: the Swift conformance
-suite's groups now have a counterpart where the C99 layer takes the same decision. Thirteen scenarios
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**: thirty scenarios here against the Swift suite's
+forty. The Swift groups that still have no counterpart are its interop matrices, its release checks and
+its multi-session isolation. Where the two suites do overlap, the C99 layer is now asked the same question. Thirteen scenarios
 landed on `main` at `0fbe1d2`, all in process and without sockets, because the value of a control
 scenario is the CODE the peer would be sent and a code is a value the report can carry:
 
