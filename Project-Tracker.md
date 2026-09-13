@@ -4926,3 +4926,40 @@ fourteenth measurement, and the first that produced a *specific suspect* rather 
 
 **Next:** dump at derivation time, and if the value is still zero, read `wt_tls13_handshake_secret`'s inputs (the
 early secret and the ECDHE shared secret) for the same handshake.
+
+## Addendum: the differential test worked -- the two handshake secrets DISAGREE (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the value at DERIVATION time, next to the peer's own keylog:
+
+```
+ours (at derivation):  e36e192afce070dcf02ce65be397389af6944d7882aaff1cf0b562ef37dda87c
+peer (its keylog):     e43a270c41b31ad36c1948dc9c586d9bfdc2ead241dbf37e18ea68cc00eedc6b
+```
+
+**The secret is NOT zero.** The previous round's reading was the CLI dumping a field the TLS client has already
+cleared after use -- the **fourth time in this interop work that my own instrumentation was the thing at fault**
+(varint transcription, oracle fields after a clear, a cursor loop that found nothing, and now a cleared secret).
+
+**And the values DISAGREE.** The differential test has done exactly what it was built for: it turned "the peer
+cannot decrypt us" into "the two ends derive different `client_handshake_traffic_secret` values", which has only two
+possible inputs:
+
+- the **ECDHE shared secret**, or
+- the **transcript hash**.
+
+The transcript's CONTENT is RFC-correct in the messages it absorbs -- the recorded types are `01 02 08 0b 0f 14 14`
+and `wt_tls13_transcript_append` refuses a message whose framing disagrees -- so **the ECDHE input is the prime
+suspect**: which of the two keys is fed to X25519, in which order, and with what byte order. That is exactly the
+class of mistake a pair of the same code shares and a peer does not, which is the shape every defect in this
+investigation has had.
+
+**Next, and it is one function:** read the ECDHE step -- `wt_tls13_handshake_secret(early_secret, ecdhe, ...)` and
+where `ecdhe` comes from (the client's private key and the peer's public key, and the order they are passed to the
+X25519 scalar multiplication) -- and compare against RFC 7748 section 6.1's own vectors, which the tree already
+carries for the primitive. If the primitive is right and the wiring is right, the remaining input is the transcript
+BYTES rather than its message list.
+
+**Where this stands:** fourteen measurements, four of them mine that were wrong, and the defect is now a single
+derivation whose two inputs are both checkable in the tree. The peer's `SERVER_EXPECT_FINISHED` is still the fact
+any answer has to explain -- and it is explained by exactly this: the peer cannot derive our keys because we did not
+derive theirs.
