@@ -3285,3 +3285,35 @@ the oracle, and one difference at a time.
 
 85 CTest tests, 79 unit suites, 80,172 checks, green in debug, release and ASan/UBSan; the Windows compile and
 link checks still pass; the container was stopped after the measurement.
+
+## Addendum: the interop handshake exchanges packets on both sides, and the client still does not complete it (WT-135)
+
+**WT-135** (P1, c99, interop) -- the measurement after `7fbc72e`, taken with the container's own UDP counters
+rather than by inference:
+
+```
+container udp in: 0 -> 6 ; out: 0 -> 6
+client: timeout, response 0, received 0 byte(s) on a stream
+```
+
+**Six datagrams in and six out.** So this is no longer "the peer refuses our connection" (WT-141, closed) and no
+longer "our packets never arrive" (the `/udp` harness mistake): the QUIC layer on both sides is exchanging, the
+peer accepted the connection and negotiated version 1, and the client still reports timeout with nothing
+received "on a stream". The difference is inside the handshake -- TLS, or our handling of the server's coalesced
+Initial+Handshake datagrams -- and the peer's log says nothing at INFO level, because aioquic logs handshake
+progress at DEBUG.
+
+**The next task is therefore an ORACLE, not a guess.** The library already keeps the state a diagnosis needs --
+`wt_runtime_session` has `receive_errors` and `first_receive_error`, and the API layer has
+`wt_session_last_error` -- and none of it reaches the CLI's output, which reports only `status`, `established`
+and the exchange counters. A client that can say "the handshake failed with WT_ERR_PROTOCOL from the TLS layer"
+turns a silent timeout into a named difference, and that is the next change: report the first error in the CLI's
+result (and its JSON), then re-run this handshake.
+
+**Worth keeping about the loop:** three rounds of interop work have produced three findings, and each was
+invisible to every test in this tree -- a missing transport parameter (a peer refused the connection), a timeout
+four times the flag (the harness looked broken), and now a handshake that exchanges packets without completing
+(it looked like a hang). The oracle is what turns the fourth into a cause.
+
+The container was stopped after the measurement. 85 CTest tests, 80,172 checks, green in all three
+configurations.
