@@ -4713,3 +4713,40 @@ defect that a single-suite ClientHello hides is exactly the kind that survives a
 the AEAD (WT-143), the `quic key` derivation input, or the handshake secret fed in -- with the peer's
 `SERVER_EXPECT_FINISHED` as the fixed point to explain. This is the first round where the target is one packet
 rather than one layer.
+
+## Addendum: the key installation convention is right, so the asymmetry is in the key material (WT-135, WT-143)
+
+**WT-135** (P1, c99, quic, tls, interop) -- one more piece checked, and it narrows the asymmetry to the last place it
+can be:
+
+`install_level` reads the convention literally and correctly:
+
+```
+set_keys(connection, space, /*inbound=*/1, keys_from(read_secret))    <- the peer's secret, for reading
+set_keys(connection, space, /*inbound=*/0, keys_from(write_secret))   <- ours, for writing
+```
+
+and `wt_quic_connection_set_keys`'s parameter IS named `inbound` (connection.h), so the two directions are installed
+the way they are named. `wt_tls_client_handshake_secrets(&client, read, write)` in turn returns the peer's secret
+first and ours second (`read_out = server_handshake_secret`, `write_out = client_handshake_secret`), which is the
+same convention. Both checked, both right.
+
+**So the asymmetry is not in the plumbing but in the KEY MATERIAL**, and there are only two ways that can be:
+
+1. our **write** secret differs from what the peer derives for its read direction -- and the derivation is the same
+   code that produces the read secret that provably works, so this would mean a difference in the transcript or the
+   handshake secret ALONE for one direction, which the code does not do; or
+2. the packet is protected correctly from our keys but **framed or numbered** in a way that makes the peer's
+   decryption fail -- a Handshake-level packet number or header the peer cannot reconstruct (RFC 9001's nonce is
+   `iv XOR packet_number`, so a packet number the peer reconstructs differently makes the AEAD fail with exactly
+   "decryption failed", which a peer reports as a missing key in some stacks).
+
+**That makes candidate 2 the target**, and it is testable without the peer: capture one of our Handshake-level
+packets from the wire, parse its header with this tree's own packet reader, and check the packet number it
+reconstructs against the largest the peer would have seen -- a wrong truncated packet number, or a header protection
+mask applied to the wrong bytes, produces exactly this.
+
+**Where the whole investigation stands:** two directions of the same key schedule, one working and one not, with
+every layer above and below measured and cleared. The next round's first action is to parse our own Handshake
+packets off the wire and check the two numbers the AEAD depends on -- the packet number and the header bytes -- since
+everything else about them is already verified against RFC 9001's vectors.
