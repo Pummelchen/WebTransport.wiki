@@ -6205,3 +6205,33 @@ it does not exist at the moment it is needed.
 **State:** `main` at `dae52d3`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
 80,732 checks; 26 of 26 draft-16 matrix rows; both interop directions complete a whole session with the message
 exchange; a 300-run repeat of the flaky test is clean.
+
+## Addendum: the pair harness is shared, and a refusal is asserted on both ends (WT-160, WT-159)
+
+**WT-160 CLOSED** at `c28cc33`. It was recorded twice as "a quality task rather than a blocker", and that was the
+right call: the refactor proved to be about sixty lines of movement, because the setup had already been written
+once and the factoring was mechanical. `apps/wt-conformance-c99/scenario_pair.{c,h}` now holds it -- both sockets,
+the pinned self-signed identity, the authority, the transport parameters built from the LIBRARY's list (so a
+mandatory one cannot be forgotten by a scenario), both runtimes, both HTTP/3 sides, the driver-to-connection
+binding, the advertise and the handshake -- behind `scenario_pair_open`, with `scenario_pump_once` for the paced
+pump and one `scenario_pair_close` for teardown. `scenario_session.c` keeps only the exchange: **445 lines to 141**,
+and all 46 pre-existing scenarios still pass scenario for scenario, which is what makes the move credible.
+
+**WT-159's last gap CLOSED** at the same commit, and this is why the harness was worth doing. The eleven refusal
+scenarios are *decisions*: they call a validator and check the code a peer WOULD be sent. That is a different claim
+from the code a peer IS sent, and the distance between them is three layers -- the frame arrives through the QUIC
+connection, the HTTP/3 driver refuses it, and the runtime states that refusal to the connection as an APPLICATION
+close. `scenario_refusal_wire.c` drives all three and then reads **both ends**: it sends a HEADERS frame whose
+declared length is cut off by the end of the stream (RFC 9114 section 7.1 makes that a connection error of type
+`H3_FRAME_ERROR`), and asserts that the endpoint which refused closed as `WT_QUIC_CLOSE_APPLICATION` with `0x106`
+**and** that the peer read back that same kind and code from the close it received. The two rows are named
+`draft16-a-truncated-frame-is-an-application-close` and `draft16-the-refusal-reaches-the-peer-as-its-http3-code`.
+
+**The scenario was checked for being load-bearing**, which is not the same as being green: with the FIN dropped
+from the send -- so the frame is incomplete but the stream never says so -- it reports "the refusal was kind 0 with
+code 0x0" and "the refusal never reached the peer". A regression in either half fails it, so it is evidence rather
+than decoration. That check is now the habit for any scenario written against a state that has only one correct
+value: mutate the input that produces the state and confirm the row goes red.
+
+**State:** `main` at `c28cc33`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80,732 checks; 48 of 48
+conformance scenarios pass (46 before, plus the two on-the-wire rows); 26 of 26 draft-16 matrix rows.
