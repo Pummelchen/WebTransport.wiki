@@ -6809,3 +6809,48 @@ validates the echoed token against the packet's source address, and builds its t
 `retried = 1` and the Retry's Source Connection ID. The exit criterion is unchanged: a third-party client
 completes a session through it, which the container interop script can already drive in the server direction
 with `pywebtransport`'s client.
+
+## Addendum: WT-168 CLOSED -- the server sends a Retry, and a third-party client answers it (WT-168)
+
+**WT-168 CLOSED** at `6da63f5`. `WT-166` taught this tree's client to accept and answer a Retry; nothing in it
+could SEND one, so a server that wanted to validate a client's address before doing any work (RFC 9000 section
+8.1.2, the reason quiche's server retries and the only defence section 21.3 accepts) had no path to it.
+
+`runtime/server_retry.h` is that path, in two calls that happen in different places on the wire and keep nothing
+in between: `build` reads a peeked Initial and writes the Retry -- a token from `quic/retry_token.h`, a fresh
+Source Connection ID, and an integrity tag over the ORIGINAL destination connection ID, so only a server that saw
+the first Initial could have written it (RFC 9001 section 5.8) -- and `accept` checks the token the client echoes
+against the address the packet actually came from, handing back the original destination connection ID the token
+carried. The server-side token machinery landed one round earlier (`6bcb9a9`): the HMAC-protected token of
+section 8.1.4, `wt_udp_address_encode` as the canonical form of "this peer", and the `retry_source_connection_id`
+that `wt_quic_transport_parameters_build` now refuses to send without a Retry and refuses to omit with one.
+
+TWO THINGS MADE IT MORE THAN PLUMBING, and both were found by running it rather than by reading it:
+
+- **A retried server has TWO connection IDs, and one parameter is not the other's.** The Initial keys come from
+  the Destination Connection ID of the Initial being answered -- the Retry's Source Connection ID (RFC 9001
+  section 5.2) -- while `original_destination_connection_id` must name the ID the client chose BEFORE the Retry,
+  which the token brought back (RFC 9000 section 7.3). `wt_runtime_session_start_server` takes one ID because for
+  a server that did not retry they are the same; `wt_runtime_session_start_server_retried` is the two-ID form,
+  and the shared body is one function so the two cannot drift.
+- **A peek does not consume, and the answering Initial must stay in the queue.** The listener peeks an Initial
+  before it can build anything, so after sending the Retry the FIRST Initial is still sitting in the socket -- and
+  the first version of the wait loop peeked it again, and again, until it timed out, while the client's answer
+  waited behind it. The loop now checks each peeked datagram and CONSUMES the ones that are not the answer,
+  leaving the answer itself for the connection to read as its first packet. The client, for its part, was already
+  correct: it discards the Initial space when it accepts a Retry, which is what makes the handshake re-offer the
+  same ClientHello with the token on it.
+
+One more library piece: `wt_quic_initial_token` reads an Initial's token from a datagram that may be TRUNCATED
+after the header, because a listener peeks 64 bytes of a 1200-byte Initial and the full decoder wants the payload.
+Its first version passed NULL to the connection-ID reader, which writes through both of its outputs -- a null
+dereference the new test caught on its first run.
+
+**Evidence.** `wt-server-c99 --retry` turns the policy on; `wt_cli_session_retry` (a new CTest case) runs a whole
+session through it between the two tools; and `WT_SERVER_RETRY=1 scripts/run-container-interop-server.sh` has
+**pywebtransport's client complete a session against our server with the Retry in force** -- a third-party
+implementation answering OUR Retry, which is this task's exit criterion. The in-process conformance pair does not
+exercise the flow and should not: it starts a session directly rather than through a listener, and a Retry is a
+listener's policy. One new test program (`test_runtime_server_retry`, 45 checks). Counts: 89 CTest tests, 82
+programs, 82,167 checks; `docs/PORTABILITY.md` now records 74 library sources and 100 test/app sources, 87 PE32+
+executables.
