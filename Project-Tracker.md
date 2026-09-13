@@ -1154,3 +1154,25 @@ with NO error code: it is this endpoint's table, and manufacturing a peer-facing
 peer for this implementation's bound. The test fills the table to prove exactly that.
 
 70 CTest tests (69 unit suites, 79,350 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: request streams at the HTTP/3 endpoint (WT-95)
+
+**WT-95** (P3, c99, http3, tests) -- **CLOSED** on `main` at `d8cbeda` (the forty-sixth part): a WebTransport
+session IS a request stream, so the endpoint now owns them -- one `wt_http3_request_stream_t` per live request,
+every frame forwarded to the ordering machine, and that machine's rules kept in ONE place instead of
+re-implemented as HEADERS-first and H3_REQUEST_INCOMPLETE at this layer.
+
+The role rules are the RFC's and asymmetric, which is the interesting part. Only a CLIENT opens a request
+stream: HTTP/3 has no server-initiated request, so a server that opens one is building a stream the peer is
+required to treat as a connection error. And section 6.1 makes a client that RECEIVES a server-initiated
+bidirectional stream a connection error of type `H3_STREAM_CREATION_ERROR`. Both directions are refused loudly
+rather than silently tracked: tracking either would turn a role mix-up inside this process into something
+indistinguishable from a peer protocol error, which is the worst possible shape for that bug.
+
+The request table is bounded at `WT_HTTP3_ENDPOINT_REQUESTS_MAX`, which is therefore the number of concurrent
+sessions one connection can carry, and running into it is `WT_ERR_LIMIT` with no error code -- the same rule as
+the peer-stream table. A duplicate stream is detected BEFORE the bound, and the test asserts that ordering
+explicitly, because "a caller's mistake reported as a peer-scale limit" is the kind of inversion that costs an
+hour of debugging later.
+
+70 CTest tests (69 unit suites, 79,391 checks, plus the sample), green in debug, release and ASan/UBSan.
