@@ -1959,3 +1959,26 @@ mistake in a prefix is exactly the kind of thing that a single-configuration che
 somebody's session ID" instead of a failure.
 
 77 CTest tests (76 unit suites, 79,928 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: a message as a datagram (WT-122)
+
+**WT-122** (P3, c99, http3, quic, tests) -- **CLOSED** on `main` at the sixty-seventh part: **`--exchange datagram`
+works end to end**, and it needed NO library change -- the driver's DATAGRAM branch already handed the payload
+over uninterpreted. The test frames the message the way the draft does (a quarter stream ID and the payload),
+sends it in a QUIC DATAGRAM frame, and parses what arrives with the session layer's own parser, which yields this
+session's quarter stream ID and exactly the payload.
+
+Two properties are worth keeping because a datagram cannot negotiate them: support is ADVERTISED
+(`max_datagram_frame_size`) -- the same match-the-advertisement rule as the flow-control grants, so a peer may
+only send a DATAGRAM when this endpoint's parameters said it would accept one -- and a datagram IS the unit, so
+there is no reassembly, no ordering and no partial delivery. That is why the receive path is a single hand-over
+rather than the piece-wise reporting the stream paths need, and why a datagram whose framing does not parse is
+malformed rather than truncated.
+
+With this, BOTH exchange modes the plan names have a proven path at the library level (stream: WT-121;
+datagram: this part), and both were checked in debug, release and ASan+UBSan before being committed. What remains
+for Phase 9's completion criteria is the TOOLS' loop: `--listen`/`--connect` calling these pieces, the
+`--message` exchange on the chosen mode, and the scenario output that turns the conformance tool's two
+`unsupported` session entries into real ones.
+
+77 CTest tests (76 unit suites, 79,937 checks, plus the sample), green in debug, release and ASan/UBSan.
