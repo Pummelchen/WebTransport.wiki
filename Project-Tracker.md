@@ -4540,3 +4540,34 @@ those ten readings were overturned by later measurements, including three of my 
 step here is a counter or a log line rather than an argument.
 
 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the local pair cannot validate the transcript -- only agree with itself (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the ClientHello append sites are two ALTERNATIVE entry points (the caller's
+bytes, or the library's own build), each appending exactly once, so a double ClientHello is not it. The reasoning
+that follows is what this round contributes, and it is a constraint on how the defect can be found.
+
+**The C99 pair's success cannot validate this client's transcript.** Both ends are the same code, so any mistake in
+*which bytes are hashed* is made identically by the client that hashes them and the server that hashes what it
+receives -- and the handshake still completes, because both sides compute the same wrong hash. A third-party peer
+hashes exactly the handshake messages RFC 8446 says to hash, so it disagrees. That is why the pair has passed for
+the whole life of this tree while aioquic says `Decryption key is not available` about a Finished this client really
+did send.
+
+**So the transcript must be checked against the RFC's list rather than against the pair**, and the RFC's list is
+short: `ClientHello`, `ServerHello`, then -- for the secrets in question -- `EncryptedExtensions`, `Certificate`,
+`CertificateVerify`, `Finished`, in that order, each as the handshake message with its type byte and three-octet
+length and nothing else. QUIC carries handshake messages with no record layer, so a record header appearing in the
+transcript would be exactly this class of mistake: invisible to a pair that shares it, fatal to a peer that does not.
+
+**The test that settles it** uses the machinery already in the tree: drive a local TLS client handshake and record
+every `wt_tls13_transcript_append` (type byte, length, running hash), then assert the sequence is the RFC's list --
+which is a handful of assertions against a transcript that today has none, and it names the defect rather than
+narrowing it.
+
+**Where this investigation stands after ten measurements:** QUIC, loss, HTTP/3 framing, stream types, QPACK content,
+the SETTINGS payload, the harness and the peer's own behaviour have all been measured and cleared; the defect is one
+handshake's transcript, it has been there since the TLS phase, and 86 CTest tests and 80,242 checks cannot see it
+because every one of them runs both ends of the same code.
+
+The tree is unchanged this round; the record is the result.
