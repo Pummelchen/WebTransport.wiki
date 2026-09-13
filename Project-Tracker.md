@@ -3827,3 +3827,38 @@ calls it. That is the next thing to read, and it is a library question with an i
 window that ended before the resolution, and the same capture at 150 packets shows the resolution.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
+
+## Addendum: the timeout path is right, so the silence is upstream of it (WT-135)
+
+**WT-135** (P1, c99, interop) -- the two gaps from last round were "does the client ACK the 1-RTT packet that
+carried HANDSHAKE_DONE" and "does it retransmit the CONNECT the peer could not read". Reading the timer path
+answers the first half of that: **the timer is not the problem.**
+
+`wt_quic_connection_on_timeout` is well formed and does both things:
+
+- it walks every packet-number space and, for each with an expired ACK delay, calls `flush_space(..., force=1)`
+  -- so an owed acknowledgement goes out in the space that owes it;
+- it arms the PTO per space (only for spaces with OUTPUT keys) and flushes a probe in the earliest one.
+
+`wt_quic_connection_flush` covers every space, and `wt_runtime_session_pump` calls `on_timeout` with the loop's
+clock. So the silence after HANDSHAKE_DONE is **upstream** of the timer, and there are two candidate places, both
+specific:
+
+1. the **receive** path may not be recording the application-space packet as ack-eliciting, so `ack_pending` is
+   never set and no acknowledgement is ever owed (`wt_quic_ack_record` is called after `process_packet` -- the
+   question is what it is passed for an application-space packet);
+2. the **send** path may not be registering the 1-RTT stream frames for loss recovery, so nothing is outstanding
+   and the PTO never arms (`send_one_frame` is where a sent frame is remembered).
+
+**And the test that would have caught either one does not exist**, because the pair harness uses real loopback
+sockets and never loses a packet: the C99 pair's handshake is quick and lossless, so the two properties this
+interop run exercises -- "an ack-eliciting 1-RTT packet is acknowledged" and "an unacknowledged 1-RTT stream frame
+is retransmitted after the PTO" -- have never been asserted. A loss test needs a relay that drops one datagram
+in process (the CLI pair goes through a socket, so a shim is the shape), or a connection-level unit test that hands
+a connection crafted datagrams.
+
+**That is the next task, and it is a library task with an interop measurement behind it** rather than a harness
+one: the finding is that this tree has no test for the obligations that only matter when a packet is LOST -- which
+is precisely the class of environment the interop criterion exists to reach.
+
+85 CTest tests green in debug, release and ASan/UBSan.
