@@ -23,8 +23,6 @@ binary is published.
 
 ### Previous releases
 
-The [1.3.7 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/34729389223) passed all three jobs: the macOS 26 / Swift 6.3.3 SwiftPM job with the strict diagnostics, 297 package tests and both conformance suites; the peer-input fuzz job under AddressSanitizer at 20,000 iterations; and the in-process suite under Thread Sanitizer.
-
 [1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) was published from commit `1643ed4` on 12 September 2026, with artifact sums `fa07a2a1…` and `956b08f7…`.
 
 [1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) was published from commit `b1c5625` on 16 August 2026, with artifact sums `90ceef67…` and `78c09f21…`.
@@ -150,7 +148,7 @@ Two further jobs run in parallel:
 - **Fuzz peer-facing parsers / ASan** — the peer-input corpus at a large budget under AddressSanitizer.
 - **Thread Sanitizer** — the in-process suite, excluding the subprocess suites whose wall-clock timeouts the sanitizer's slowdown exceeds.
 
-The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206), [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389), [1.3.3](https://github.com/Pummelchen/WebTransport/actions/runs/31915743088) [1.3.4](https://github.com/Pummelchen/WebTransport/actions/runs/31920129100) and [1.3.5](https://github.com/Pummelchen/WebTransport/actions/runs/31922765289) release-commit runs each passed all three jobs, as did the [1.3.6](https://github.com/Pummelchen/WebTransport/actions/runs/34661541458) run. Note that the build step compiles
+The [1.3.7 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/34729389223) passed all three jobs: the macOS 26 / Swift 6.3.3 SwiftPM job with the strict diagnostics, 297 package tests and both conformance suites; the peer-input fuzz job under AddressSanitizer at 20,000 iterations; and the in-process suite under Thread Sanitizer. The [1.2.0 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/31460537265) passed every step that existed at the time; the [1.3.0](https://github.com/Pummelchen/WebTransport/actions/runs/31843015206), [1.3.1](https://github.com/Pummelchen/WebTransport/actions/runs/31862980389), [1.3.3](https://github.com/Pummelchen/WebTransport/actions/runs/31915743088) [1.3.4](https://github.com/Pummelchen/WebTransport/actions/runs/31920129100) and [1.3.5](https://github.com/Pummelchen/WebTransport/actions/runs/31922765289) release-commit runs each passed all three jobs, as did the [1.3.6](https://github.com/Pummelchen/WebTransport/actions/runs/34661541458) run. Note that the build step compiles
 with `-warnings-as-errors` while a plain local `swift build` does not, so a
 warning is invisible locally and fails the build here. Reproduce CI's build and
 test steps with those flags before pushing.
