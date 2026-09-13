@@ -3388,3 +3388,48 @@ where between its socket and ours the datagram goes. The loop for that is one co
 
 Nothing about the interop criterion is claimed as met. What changed is that the difference is protocol-shaped
 rather than harness-shaped, which is the state a diagnosis needs.
+
+## Addendum: the oracle was on the wrong path -- the client DOES refuse the peer's packets (WT-135)
+
+**WT-135** (P1, c99, interop) -- `cfe36c7` corrects the previous round and changes the diagnosis back. Both were
+found by measurement, not by reading, and the correction is the more useful half.
+
+**What the capture says.** `tcpdump -i any` inside the peer's network namespace, while the client ran:
+
+```
+lo In IP 127.0.0.1.51890 > 127.0.0.1.54001: UDP, length 1200     client Initial
+lo In IP 127.0.0.1.54001 > 127.0.0.1.51890: UDP, length 1200     peer Initial
+lo In IP 127.0.0.1.54001 > 127.0.0.1.51890: UDP, length 341      peer Handshake
+lo In IP 127.0.0.1.51890 > 127.0.0.1.54001: UDP, length 1200     client again
+   ... the peer retransmitting 1200 + 198, five times ...
+peer: "Duplicate CRYPTO data received for epoch Epoch.INITIAL"
+```
+
+So the datagrams arrive in both directions and the peer keeps retransmitting because it never gets what it
+expects. The previous round's "the connection saw 0 packets" could not have been about the network -- and it was
+not:
+
+**The oracle's fields were set in the SERVER's failure paths only.** A client run printed zeroes that were
+**defaults**, and a conclusion ("the handshake stalls, nothing was refused") was drawn from them. With the
+client's own failure paths instrumented, the same handshake says:
+
+```json
+{"status":"timeout","firstReceiveError":"protocol","receiveErrors":11,"packetsSeen":4,"lastReceive":"again"}
+```
+
+**`WT_ERR_PROTOCOL`, eleven times, over four packets.** The client IS refusing what the peer sends, at the
+protocol layer -- a different starting point from the one the wrong reading gave, and one that fits the peer's
+"Duplicate CRYPTO data received for epoch Epoch.INITIAL": our CRYPTO frames and acknowledgements are not doing
+what aioquic expects.
+
+**The lesson, in the form this project keeps meeting it:** *a counter that is never written reads exactly like a
+counter that measured zero.* The oracle is only an oracle once it is on the path that runs -- and the way that
+was caught was a packet capture, which is external to every belief the code holds.
+
+**Next:** name the protocol rule the client rejects in the peer's Initial/Handshake. The candidates are the ones
+`wt_quic_transport_parameters_check` refuses (it has four `WT_ERR_PROTOCOL` paths) and the packet-level checks in
+the receive loop; the CRYPTO-duplicate line points at the Initial epoch, so the parameter list is where to look
+first -- with the peer's bytes in hand, from the capture, and the oracle on the right path to say which rule
+fired.
+
+85 CTest tests green in debug, release and ASan/UBSan; all check scripts pass; containers cleaned up.
