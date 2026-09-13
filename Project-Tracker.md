@@ -1936,3 +1936,26 @@ a configuration that was never built. This is the same shape as the measurement 
 prefix parse and the session check alone with its unit test (all three modes), then the routing change -- and
 keep `test_http3_driver` in the release configuration every time. The design note is above; what failed was the
 implementation, not the design.
+
+## Addendum: a message on a WebTransport stream, and the session ID in the prefix (WT-121)
+
+**WT-121** (P3, c99, http3, tests) -- **CLOSED** on `main` at the sixty-sixth part: **`--exchange stream` works
+end to end.** After the exchange's response, the client opens a unidirectional WebTransport stream -- the draft's
+`0x54` type AND the session ID, then the session's own bytes -- and the server's session sink receives exactly
+the message, on the stream it was sent on. It uses the classification the unidirectional path already had, so no
+new routing was needed (which is why WT-120's problematic bidirectional case is not on this path).
+
+**The one detail it needed, and the quiet failure it produced.** The type classifier reads only the TYPE, so the
+SESSION ID was passed along as the first byte of session data: the server received EIGHT bytes where the client
+sent seven -- a leading byte nobody could explain. The session ID is part of the draft's prefix and is consumed
+before the session sees anything; a frame that stops after the type is `WT_ERR_TRUNCATED` rather than a stream
+whose payload begins with its own session ID, and `out_prefix_consumed` reports the WHOLE prefix (type and
+session ID) because that is the number the caller continues with.
+
+**WT-120's rule paid for itself here.** The change was small, and it was checked in debug, release AND
+ASan+UBSan BEFORE it was committed -- which is what caught the two unit expectations that had to change with it
+(the fixture now includes a session ID in the prefix, and the consumed count covers both parts). A byte-count
+mistake in a prefix is exactly the kind of thing that a single-configuration check reads as "one byte of
+somebody's session ID" instead of a failure.
+
+77 CTest tests (76 unit suites, 79,928 checks, plus the sample), green in debug, release and ASan/UBSan.
