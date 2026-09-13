@@ -1298,3 +1298,29 @@ that sent one byte of a two-varint header and then FIN would have been left wait
 refused. The check now covers both, and the test asserts the refusal with the frame error code.
 
 71 CTest tests (70 unit suites, 79,540 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: WebTransport Swift 1.3.8 is tagged (WT-101)
+
+**WT-101** (P2, swift, release, ci) -- **OPEN**: the publish-and-confirm steps for 1.3.8, which are the parts a
+tag alone does not do.
+
+Done on the tagged commit `13d29fd` (13 September 2026): the changelog and README carry 1.3.8, both package
+entry points build with the CI job's own flags (`-warnings-as-errors -strict-concurrency=complete
+-require-explicit-sendable`), `swift test` passes **300 tests** (up from 297: the three regression tests for the
+issue #24 fix), `Swift/check-api-compatibility.sh` is clean, and `Swift/build-release-apple-silicon.sh` produced
+byte-identical artifacts across two independent clean arm64 builds --
+`WebTransportClient 9b2c2848…`, `WebTransportServer d8abe2c3…`.
+
+Still open, and listed here rather than only on the release page so it cannot be lost:
+
+1. **Confirm the queued CI run** for `13d29fd` (the Swift CI job is on GitHub's runner backlog, the same
+   backlog that starved the issue #24 commit's run). The release page states the local verification exactly and
+   must be updated with the run's result once it exists -- a release note that implies a green run it does not
+   have is the kind of claim this project exists to avoid.
+2. **Upload the release assets** (`WebTransportClient`, `WebTransportServer`, `SHA256SUMS`) to the GitHub
+   release for the tag.
+3. **Verify the published assets** against `SHA256SUMS` and rerun both 40-scenario conformance suites against
+   the downloaded binaries, then update the release page's wording from "to be included" to verified.
+4. **The containerized interop matrix** has not been rerun for 1.3.8; 1.3.8 changes no wire encoding, so the
+   1.3.5 evidence stands for the encoding, but the release page should say which revision the evidence belongs
+   to rather than implying it is per-release.
