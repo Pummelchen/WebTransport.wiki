@@ -1275,3 +1275,26 @@ out when that happens, because a caller that cannot tell "nothing happened" from
 recover from it.
 
 71 CTest tests (70 unit suites, 79,505 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: HTTP/3 frame boundaries on a stream (WT-100)
+
+**WT-100** (P3, c99, http3, tests) -- **CLOSED** on `main` at `8f6f4c2` (the fifty-first part): the driver
+reassembles a stream's HTTP/3 FRAME boundaries, per stream, in sixteen bytes of state each -- a frame's own
+type and length varints can be split across the STREAM frames a connection hands over, exactly as a stream's
+type prefix can (WT-98).
+
+It deliberately does NOT buffer the payload. It reports the payload to a sink in the pieces that arrive, with
+`last` on the final one, and that division is the design rather than a shortcut: framing needs sixteen bytes per
+stream, while the PAYLOAD is policy -- how much of a HEADERS section this endpoint will hold is a bound, and a
+bound belongs to whoever owns the memory. A driver that buffered frames would be carrying that policy silently,
+at a size nobody chose. The one number the driver does bound is the frame's DECLARED length, because that number
+is the peer's to choose: over the caller's `max_frame_bytes` it is H3_EXCESSIVE_LOAD, refused before the sink is
+asked for anything.
+
+Writing the test found the case a naive reassembler misses, and it is worth recording because it is a whole
+class of bug rather than a typo: a stream that ends part way through a frame HEADER is exactly as incomplete as
+one that ends part way through a payload. The first version of the code checked only the payload case, so a peer
+that sent one byte of a two-varint header and then FIN would have been left waiting forever instead of being
+refused. The check now covers both, and the test asserts the refusal with the frame error code.
+
+71 CTest tests (70 unit suites, 79,540 checks, plus the sample), green in debug, release and ASan/UBSan.
