@@ -2931,3 +2931,36 @@ not about what is compiled.
 
 85 CTest tests, 79 unit suites, 80,156 checks, green in debug, release and ASan/UBSan; all six check scripts
 pass.
+
+## Addendum: WT-138 closed, and the append path needed no new API (WT-138)
+
+**WT-138** (P2, c99, protocol, tests, docs) -- **CLOSED** at `553d4a5`. The sub-protocol negotiation is now
+exercised **end to end**, and the compliance matrix carries the row it earns: **25 of 25 draft-16 requirements
+tested**, 44 named symbols checked.
+
+**The append path turned out to need no new API.** Last round recorded that `wt_http3_message_encode` writes
+the pseudo-headers only, so nothing could put `wt-protocol` into a section. Re-reading it, the encoder writes
+the section **PREFIX** and the pseudo-headers -- so appending the field line afterwards is exactly the order a
+QPACK field section needs, and `wt_webtransport_protocol_write_field` was already the call for it. The
+"missing API" was a missing look at the order the encoder writes in.
+
+`scenario_protocol.c` drives the conversation in process, and it reads the response the way a peer would
+rather than the way a struct would:
+
+- the client offers `[chat.v1, chat.v2]`, the server supports `[chat.v3, chat.v2]`, and the decision selects
+  **chat.v2** -- the first token the CLIENT offered that the server supports;
+- the server writes the 200 and appends the `wt-protocol` field, and the client finds it by **walking the
+  field section** with the QPACK decoder, because a field section is not a structure;
+- the client accepts the answer **only because it offered** that token;
+- a required sub-protocol that cannot be selected is a **400 with no token**, not a session that quietly
+  speaks nothing while the client believes one was chosen;
+- a response naming a token the client never offered is **refused**.
+
+Three report entries (`protocol-negotiation`, `-required-refusal`, `-unoffered-selection`), 46 scenarios in
+all, 0 failed, 0 unsupported. 85 CTest tests, 79 unit suites, green in debug, release and ASan/UBSan; all six
+check scripts pass.
+
+**Sequence worth keeping:** the audit found the gap (WT-133's mapping walk), the codec landed without a
+caller, the decision landed without an append path, and the end-to-end exercise closed it -- with the matrix
+row arriving only with the exercise, because a matrix row is a claim about what is exercised end to end, not
+about what is compiled.
