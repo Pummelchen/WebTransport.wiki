@@ -5443,3 +5443,70 @@ went out, the question moves to the peer's handling.
 
 **Where this stands:** the interop criterion's first half is met -- a session established and accepted by an
 independent implementation -- and the second half (the exchange) is one counter away from being localised.
+
+## Addendum: THE EXCHANGE WORKS -- the prefix belongs to the stream's initiator (WT-135, WT-144, WT-145, WT-146)
+
+**The interop criterion is met.** The C99 client against `pywebtransport`/`aioquic` in a container now completes the
+whole session *and the message exchange*:
+
+```
+client: ok, response 200, received 13 byte(s) on a stream
+peer:   INFO stream in: 13 bytes
+peer:   INFO stream echoed
+```
+
+`--connect 127.0.0.1:54001 --exchange stream --message hello-interop` against the peer's echo handler. This is the
+criterion no local test can satisfy, because every local test runs both ends of this same code.
+
+**The last measurement, and the whole of it.** The client's own counters and its packet log answered the previous
+addendum's three candidates in one run: `streamsOpened: {bidi: 1, uni: 4}`, `sent.application: 7`, `receivedBytes: 0`.
+So the message *was* sent (the fourth unidirectional stream was the data stream, ahead of the response), the peer's
+echo never arrived, and the peer's own debug log ended with `stream echoed` followed **94 microseconds later** by
+`Connection close received (code 0x1, reason )` -- `0x1` being `INTERNAL_ERROR`, which this tree sends from
+`deliver_to_handler` when a frame handler refuses and named no code.
+
+**Four defects, found in this order, each one visible only from outside:**
+
+1. the message was sent as a **unidirectional** stream while the Swift library's exchange opens a bidirectional one
+   and sends with `endOfStream: true` -- and an unfinshed stream cannot be answered by a peer that reads it to its
+   end (`await stream.read_all()`), which is exactly what the echo handler does;
+2. `--exchange stream` with no `--message` sends the prefix and FIN **alone**, which is a valid stream and a silent
+   one: the peer's `if frame_data or stream_ended` has nothing to report that a client could count. The interop
+   script now names a message, exactly as `check-cli-session.sh` does;
+3. with both of those fixed the peer logged `stream in: 13 bytes` and `stream echoed`, and the client still received
+   nothing -- because the **answer on a stream carries no prefix**: the draft gives the signal value and the session
+   ID to the stream's *initiator* (§4.2, §4.3), so the responder's bytes on the same stream are payload. Our client
+   classified `hello-interop`'s first byte (`0x68`, a two-byte varint) as a signal value, refused it, and closed the
+   connection with `INTERNAL_ERROR` -- while the tool printed `"status":"ok"`;
+4. the driver's field-by-field initialiser had left `data_stream_count` uninitialised, which segfaulted
+   `test_http3_driver` the moment the receive path asked how many data streams there are. `wt_http3_driver_init` is
+   now a single `memset` with the one non-zero field named: the "name every field so a new one forces a visit" style
+   had already failed at exactly the thing it was there for.
+
+**The fix is one function and one rule.** `wt_http3_driver_open_data_stream` opens the stream, writes the prefix,
+sends the bytes with `fin`, and **remembers the stream ID**; `wt_http3_driver_owns_data_stream` is what the receive
+path asks before it classifies anything. The driver now also learns which session it serves -- `start_session` and
+`send_response` set it from the CONNECT stream's ID, which nothing had ever done, so `driver->session_id_set` was 0
+in every real run and the prefix's session check was dead. `test_http3_driver_streams` gained the mirrored test: the
+prefix as QUIC's own varint encoding (`40 41`, not one byte), the ownership, the answer arriving as payload with no
+prefix, and the other half of the rule -- an unowned stream's bytes are still a prefix's business.
+
+**WT-144** (P1, c99, cli, runtime, observability) -- **OPEN, and the next task.** A tool must not report success
+after it has killed the connection. The run above printed `"status":"ok"` while the client had sent
+`CONNECTION_CLOSE` with `INTERNAL_ERROR`, because `process_packet` deliberately returns `WT_OK` once the connection
+is closed and `pump_once` discards the pump's status. The connection should record **what this endpoint actually
+closed with** -- the code, the frame type, and the status the refusing handler returned -- and the CLI should report
+it and exit non-zero. This is the defect that hid the real one for several rounds; it is worth its own task.
+
+**WT-145** (P2, c99, interop, http3) -- **NEW.** `quinn` completes the QUIC handshake and the client reports
+`handshakeState connected` with application keys, but the CONNECT is never answered (`response 0`, timeout, 5 packets
+seen, 2 discarded). A handshake that completes against an independent stack and a session request that is ignored is
+one layer up from WT-135 and should be the next interop question after WT-144.
+
+**WT-146** (P3, c99, interop, quic) -- **NEW.** `quiche` does not complete the handshake at all: the client ends in
+`client-waiting`, Initial keys only, 5 packets seen and **5 discarded**. Either it refuses something in our ClientHello
+or transport parameters, or its server needs a parameter we do not send. Worth one capture on the peer's side.
+
+**State:** `86/86` CTest tests pass, `test_http3_driver_streams` is at 41 checks, and the repository's own
+`scripts/score-matrix.sh` re-scores the interop criterion from "not met" to **met for the pywebtransport peer**, with
+WT-145 and WT-146 recording the two peers that are not there yet.
