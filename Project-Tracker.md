@@ -7368,3 +7368,48 @@ built fresh afterwards from the correct source, passed -- a cross-tree disagreem
 flaky test, and cost a round of re-running to see. Exit criterion: the probe recipe says to `touch` a restored file
 (or restore, then `touch`, then rebuild), and, where it is cheap, the verification of a check edits the file
 through the same path a change would rather than by copying it back.
+
+## Addendum: WT-182 CLOSED -- a terminated session resets its streams, and the two MUST NOTs beside it (WT-182, WT-180)
+
+**WT-182 CLOSED** at `4190fbc`. Draft-16 section 6: "Upon learning that the session has been terminated, the
+endpoint MUST reset the send side and abort reading on the receive side of all unidirectional and bidirectional
+streams associated with the session (see Section 2.4 of [RFC9000]) using the WT_SESSION_GONE error code; it MUST
+NOT send any new datagrams or open any new streams." Nothing in this tree reset a WebTransport data stream: the
+session object recorded the close and stopped, the driver knew which streams had been classified as WebTransport's
+(`data_streams`), and no caller joined the two. The Swift manager computes exactly this as a set of termination
+actions, so the mirroring claim had a hole where the MUST is.
+
+`wt_http3_driver_end_session_streams` is the join, and three details are the substance of it:
+
+- **The Reliable Size is section 4.4's rule, and it needed an accessor to compute.** A reset of a WebTransport
+  stream has to commit to at least the prefix that associates it, and a commitment past what was sent is a
+  FRAME_ENCODING_ERROR at the receiver -- so the commitment is this endpoint's prefix capped by the bytes it
+  actually sent. The driver's table now remembers each prefix's LENGTH (the one it wrote; zero for a stream the
+  peer opened), and `wt_quic_connection_stream_send_offset` is the new accessor that makes the cap computable at
+  all. A driver that had forgotten which streams it wrote prefixes on could not have stated it.
+- **A stream whose SEND half is already finished is skipped, not failed.** There is nothing left to abort -- the
+  peer has the FIN -- and turning that into a refusal would make every ordinary session end report an error. Its
+  receive half is still aborted, which the section speaks about separately.
+- **The streams are forgotten**, so a second call is a no-op, and the driver then refuses a new data stream or
+  datagram: the section's MUST NOT is about the session's state, not about how many resets succeeded.
+
+The pair test drives it against a real peer with TWO data streams, one finished and one open: the open one is reset
+with `WT_SESSION_GONE` -- asserted on the PEER's own report of the frame, carrying the draft's registered protocol
+code rather than an application error (the distinction WT-181 built) -- the finished one is skipped, and a new
+stream and a datagram are both refused afterwards. The CLI calls it from the one place that knows the session
+closed, so the MUST is live in the shipped tools rather than only reachable by a library caller. The matrix gains
+the section 6 row: **31 of 31 draft-16 requirements exercised**, 58 named symbols.
+
+**A PROCESS FINDING FROM THIS ROUND, and it is the WT-183 trap twice over.** Two of this round's scripted edits
+silently did not land (the first version of `end_session_streams` vanished from `driver.c` while its callers did
+not, and a later test edit's anchor text had drifted), and a third effect cost several tool calls: a `cp`-restored
+source file carries an OLDER mtime than the object built from the probe, so ninja left the probe's object in place
+and the debug tree disagreed with release and sanitize. The remedies are the same ones WT-183 recorded -- assert
+the match, print what changed, and `touch` a restored file -- and this round is the evidence that a probe-and-
+revert workflow needs them as a habit rather than as a note.
+
+**WT-180** (P3, c99, tools, tests) -- **still open, and now the only piece of section 4.6 that is missing.** A
+stream that arrives before its session is known is refused with `H3_ID_ERROR` rather than parked and bounded, and
+the overflow has no `WT_BUFFERED_STREAM_REJECTED` reset. Its code is in place (WT-181), the reset machinery it
+needs is in place (WT-182, which resets with a code of its choosing), and the hostile-CLIENT mode that would
+exercise both halves still has to be written.
