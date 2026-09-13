@@ -4325,3 +4325,31 @@ the interop, and the tree is exactly as committed with 85 CTest tests green in a
 after the handshake, and -- if it does -- decode it with this tree's own HTTP/3 frame and QPACK decoders rather than
 with a capture. The two answers are different work: "nothing is sent" is a client-flow question, "something
 malformed is sent" is a codec question, and the verbose peer says the peer is not the obstacle.
+
+## Addendum: the keys match, so the peer CAN read us -- the request's content is what is left (WT-135)
+
+**WT-135** (P1, c99, http3, interop) -- an elimination that comes from evidence already in hand rather than from a
+new measurement, and it removes the first of the three candidates:
+
+**Our application WRITE keys match the peer's read keys.** The peer's `HANDSHAKE_DONE` arrived protected with its
+1-RTT write keys and our client decrypted it -- that is what set `handshakeState: connected` and
+`established: true`. TLS 1.3 derives both directions from the same traffic secret, so if our read keys match the
+peer's write keys, our write keys match the peer's read keys, and **the peer can decrypt our 1-RTT packets**.
+
+That eliminates "our 1-RTT packets are not decrypted". And the counters eliminated "we never send them": nothing is
+outstanding, which means the packets we sent were **acknowledged** -- a peer cannot acknowledge a packet it did not
+read. So the peer read our 1-RTT packets, decrypted them, and its HTTP/3 layer logged nothing.
+
+**That leaves the content of what we send on the control and request streams**, and it is now the only candidate:
+the control stream's type prefix, its SETTINGS payload, the QPACK streams, the request's HEADERS frame, or the order
+they are opened in. aioquic reports frame-level problems at DEBUG and reported none, which is itself a clue worth
+keeping: what we send is probably not *malformed* in a way that raises an error, but *not what a peer expects to
+receive* -- a stream opened with the wrong type, a control stream opened twice, a SETTINGS frame that never arrives
+before a request.
+
+**Next:** decode this tree's own output with this tree's own decoders -- an HTTP/3 frame decoder and a QPACK decoder
+both exist here -- and compare what it writes on each stream at session start against what draft-16 and RFC 9114
+require. That is a test with a captured byte stream as its fixture, or a small tool; the verbose peer is what
+confirms the result afterwards.
+
+The tree is unchanged this round; the record is the result. 85 CTest tests green in debug, release and ASan/UBSan.
