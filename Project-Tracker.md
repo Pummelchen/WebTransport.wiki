@@ -6163,3 +6163,45 @@ every commit is a defect of its own, and a flake that is shrugged off is a flake
 
 **State:** `main` at `51b3bd0`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,732
 checks; 26 of 26 draft-16 matrix rows; both interop directions complete a whole session with the message exchange.
+
+## Addendum: the flake was a loop that spun faster than loopback, and the diagnostics have a page (WT-163, WT-157)
+
+**WT-163 CLOSED** at `dae52d3`. The flake reproduced on the **fifth of 300 runs**, and the failure named it: the
+relay-based tests failed at "the handshake completes through the relay". The relay loop drained its socket with a
+**non-blocking** receive and never waited, so it could spend all 600 rounds before loopback delivered the
+handshake's first packet -- about one run in five. That is the rule `pump_pair` states in **its own comment** ("a
+loop that spun faster than the loopback interface would finish before the first Initial packet did"), and the relay
+loop was the one place that did not follow it.
+
+`(void)wt_udp_wait(&relay, 2000U)` now paces it: every datagram in that test passes through the relay, because both
+ends address it, so it is the one place a wait is needed. The **simulated** clock is untouched -- `pair.now` still
+advances 1000us per round -- so the loss and probe assertions the test makes are unchanged; only the real-time
+window grew. **300 consecutive runs, zero failures** (it failed on run 5 before).
+
+Worth recording as a pattern, because it is the third time this session that a *test harness* was the defect: the
+inline parameter list that lacked `initial_max_stream_data_bidi_remote` (WT-162), and now a loop that outran the
+network it was measuring. Harnesses are code, and this one had a comment describing exactly the mistake it made.
+
+**WT-157 CLOSED** at the same commit. `C99/docs/DIAGNOSTICS.md` documents the five environment-gated dumps on one
+page: what each records, the exact `key=value` shape, how to turn it on, which interop defect it closed, and the
+cost of having them in the library -- one `getenv` on paths that already exist, nothing formatted when the variables
+are unset, and the honest note that two of them write secrets in the clear and that the library reads the
+environment as a deliberate exception to its own "never writes to a file" rule. The alternative -- threading a
+diagnostics sink through QUIC, TLS and HTTP/3 -- is why the exception won: a dump that needs a caller to configure
+it does not exist at the moment it is needed.
+
+**What is left, in order of what it would prove:**
+
+* **WT-160** (P2, conformance, quality): `scenario_session.c`'s inline ~200-line pair setup, which
+  `test_runtime_session_pair.c` already has factored. It is the last "the setup is inline and therefore
+  unreusable" item, and the next scenario author pays for it.
+* **WT-146** (P3, interop): quiche never completes the handshake -- the last of the three containerized peers.
+* **WT-155** (P3, cli): the client has no equivalent of the server's `request`/`requestOutcome`/`h3Error`/
+  `closeCauseFrame` reporting.
+* **WT-153's runner** now covers one peer for the server direction; quinn's client and quiche's client would make
+  that direction a matrix rather than a data point.
+* **WT-134** (CI legs: FreeBSD and Windows) is unchanged and needs portability work before a job would be green.
+
+**State:** `main` at `dae52d3`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
+80,732 checks; 26 of 26 draft-16 matrix rows; both interop directions complete a whole session with the message
+exchange; a 300-run repeat of the flaky test is clean.
