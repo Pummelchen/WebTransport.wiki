@@ -1017,3 +1017,31 @@ the malformed-input corpus rather than a hand-written list is the real coverage.
 
 65 suites, 79,083 checks, green in debug, release and ASan/UBSan; `check-vectors.sh` and `check-package.sh`
 clean.
+
+## Addendum: the public event-loop seam (WT-88)
+
+**WT-88** (P3, c99, api, tests) -- **CLOSED** on `main` at `d57c881` (the forty-first part): the callback
+table and the feed functions that report through it. The design is mostly about what the seam refuses to do,
+which is the part worth recording.
+
+It owns no thread and no queue, so a callback runs inside the call the application made and a caller needs no
+synchronization it did not already have. It never re-enters itself, so the sequence a recording callback sees
+is the wire's sequence. It never turns "nobody subscribed to this" into a connection error: a datagram this
+endpoint did not ask for is accepted and discarded, because blaming the peer for this endpoint's configuration
+is the failure mode that makes such an API unusable from a program that only wants streams. The one thing it
+refuses is a bound this endpoint published -- a stream table sized by `max_streams`, a datagram payload over
+`max_datagram_bytes` -- and both are refused with the H3 excessive-load code, never grown for a peer.
+
+Two structural choices came out of it. Peer streams live in a FIXED table of `WT_SESSION_STREAM_MAX` slots,
+because a table that grows with a peer is a heap exhaustion path with the peer's name on it; and a stream or
+datagram naming a DIFFERENT session is refused with HTTP/3's identifier error rather than delivered to the
+wrong session or dropped silently, since a silent drop here is indistinguishable from a lost packet.
+
+Adding `session_id`, `max_datagram_bytes` and `max_streams` to the configuration exposed the classic C struct
+hazard immediately: the existing tests had set three fields of what was now a six-field struct, and the
+uninitialized bounds were stack garbage that the new `WT_ERR_LIMIT` checks rejected -- nineteen failing checks
+in `test_api_session`, which is the bound doing its job on its first day. `wt_session_config_default()`
+returns a fully initialized value so a caller overwrites rather than completes, and bounds the handle cannot
+honour are refused at create rather than clamped.
+
+66 suites, 79,144 checks, green in debug, release and ASan/UBSan.
