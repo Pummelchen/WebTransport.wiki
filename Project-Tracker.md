@@ -2759,3 +2759,25 @@ project's own rules say must be read from what was measured rather than from the
 
 40 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass. Remaining for WT-133: the connect and malformed-flow matrices, and the two release checks.
+
+## Addendum: the CONNECT interop matrix (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**: **forty-one scenarios**, and **four of the Swift suite's
+five interop matrices** now have a counterpart. `d6d2c6f` adds `interop-connect-matrix`, **nine cases, 9 of
+9 holding** -- four of the server's policy asked one field at a time, five of the request-stream ordering
+machine that carries the answer:
+
+- its own authority and path accepted; another path a 404 **compared exactly**; another protocol token; and a
+  server that never advertised `WT_ENABLED`;
+- `DATA` before `HEADERS` is `H3_FRAME_UNEXPECTED`; `HEADERS` then `DATA` leaves the request in its **body**;
+  ending a request before its `HEADERS` is `H3_REQUEST_INCOMPLETE`; a frame on a stream the endpoint never
+  tracked is refused; and a **client** receiving a request stream is `H3_STREAM_CREATION_ERROR`.
+
+**One case failed on the first run and the distinction it exposed is worth keeping.** A CONNECT naming another
+protocol is `NOT_WEBTRANSPORT`, not `REJECT` with a 404: the C99 layer separates "not a WebTransport request
+at all" from "a WebTransport request this server refuses", and the two are answered differently -- the first
+like any other request, the second with the draft's own refusal. The first version of the matrix flattened
+that into one outcome; it now asserts the difference.
+
+41 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass. Remaining for WT-133: the malformed-flow interop matrix and the two release checks.
