@@ -3433,3 +3433,36 @@ first -- with the peer's bytes in hand, from the capture, and the oracle on the 
 fired.
 
 85 CTest tests green in debug, release and ASan/UBSan; all check scripts pass; containers cleaned up.
+
+## Addendum: the refusal names no rule, and the handshake is nondeterministic (WT-135)
+
+**WT-135** (P1, c99, interop) -- `973d3c5`-era work (this round) extended the oracle with the four fields that
+would let a refusal name its rule: `close_code`, `close_frame_type`, `close_code_set`, `peer_error_code`,
+`peer_closed`, taken from the connection that records them. The interop run is informative exactly because they
+stay EMPTY:
+
+- the client's `WT_ERR_PROTOCOL` is a **parse-level refusal that never sets a close code**;
+- the peer never sends `CONNECTION_CLOSE` either.
+
+So there is no rule number to read: the refusal happens **before** the layer that names rules. That rules out (for
+now) the four `WT_ERR_PROTOCOL` paths in `wt_quic_transport_parameters_check` as the primary suspect and points
+at the packet/CRYPTO parse path in the receive loop.
+
+**And the symptom is nondeterministic**, shown by three consecutive runs against the same peer:
+
+```
+run 1: first=protocol errors=11 packets=3
+run 2: first=ok       errors=0  packets=0
+run 3: first=ok       errors=0  packets=0
+```
+
+When the client receives anything it refuses it with a parse error; when it receives nothing, its receive call
+finds the socket empty while the peer is answering. **Two modes from one handshake is a timing shape rather than
+two bugs** -- and it is the shape a receiver shows when it processes a packet before the state that packet
+depends on is ready, or when a parse failure is swallowed for one packet and reported for the next.
+
+**Next:** capture the peer's bytes to a pcap and feed them to the client's parse path one packet at a time, which
+turns a timing-dependent refusal into a deterministic one, and read the check that returns `WT_ERR_PROTOCOL`.
+The capture harness from last round is one command.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up after the measurement.
