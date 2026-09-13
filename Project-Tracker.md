@@ -217,3 +217,46 @@ waited out; and `WebTransportNetworkRuntimeError.peerClosedStreamWithoutData(str
 four reads whose protocol requires data: the extended CONNECT request stream, an inbound WebTransport
 stream, the peer's HTTP/3 control stream, and the CONNECT response. Three tests cover it, 300 package tests
 pass, and the strict build, strict test run and formatting lint are clean.
+
+## Addendum: the packet and connection-ID layer, parts 34 to 36
+
+**WT-79** (P2, c99, transport) -- **CLOSED** on `main` at `6496ad6` (the thirty-sixth part): RFC 9000
+section 14.1's datagram-size rule is now implemented on both sides. A client expands every UDP datagram
+carrying an Initial packet to at least 1200 bytes with PADDING frames, and a server discards an Initial
+packet whose datagram is smaller before the frame walk. The item had recorded four failed attempts; what
+they missed is that the long header's Length field is a varint whose width grows with the value it carries,
+so a size computed from the unpadded payload lands a byte short and adding the shortfall lands a byte over,
+which the caller's `max_datagram_size` then refused as a limit. The send path now rebuilds and measures
+instead of computing: each pass adds the shortfall the previous packet reported, and trims padding when a
+pass overshoots, so the datagram lands on the minimum rather than above the path's limit. Two tests cover
+it, and the frame-permission test -- which hand-built a short Initial to exercise RFC 9000 section 12.4 --
+now expands its packet first, because the discard rule correctly applies before the rule under test.
+
+**Part 34** (c99, transport): a short packet is padded until it can be sampled. RFC 9001 section 5.4.2
+takes the header protection sample from sixteen bytes four bytes into the packet number, so a packet too
+short to hold one cannot be protected -- and could not be sent at all. Found while adding the
+RETIRE_CONNECTION_ID handling below, whose frame is two bytes: the builder returned a truncation error and
+the frame never left the process, which applies equally to PING and to a small acknowledgement. The
+shortfall is at most three bytes and is filled with PADDING frames; the header's own length cancels out of
+the requirement, which is why no caller has to know the rule.
+
+**Part 35** (c99, transport): RETIRE_CONNECTION_ID retires an issued connection ID. RFC 9000 section 19.16
+makes two sequences a PROTOCOL_VIOLATION -- one never issued, and the one the carrying packet was
+addressed to -- and the frame was previously only handed to the caller, leaving the ID counted against the
+peer's limit forever. Retiring now frees the slot and the peer's `active_connection_id_limit` budget, a
+repeat of an already-retired sequence is tolerated because the frame is retransmitted when lost, and
+replacing a retired ID stays with the caller because only it can produce a fresh ID and stateless reset
+token. Writing that test exposed a second defect: the first ID this endpoint announced was numbered 0,
+colliding with the handshake's own connection ID from section 5.1.1. Sequences now start at 1.
+
+**CI**: the C99 job is green on all three legs as of
+[run 34730959272](https://github.com/Pummelchen/WebTransport/actions/runs/34730959272) (macOS clang, Ubuntu
+gcc, Ubuntu clang). Two findings from the run before it are recorded because they were not what they looked
+like. gcc's `-Wmaybe-uninitialized` failed the Release build on the Retry integrity tag's one-byte buffer
+for a zero-length plaintext: a real uninitialized read if any backend ever touched it, fixed by zeroing the
+buffer rather than by silencing the warning. The Ubuntu clang "Package consumer" failure, by contrast, did
+not reproduce in the next run and no functional change was made to that script in between -- so it was a
+runner-side flake, and the useful outcome is that `check-package.sh` now prints the failing step's output
+and checks for the installed config file explicitly. Before that change the failure reached the CI log as
+`exit code 1` and nothing else, which is the opposite of what a check whose whole job is to diagnose the
+install tree should do.
