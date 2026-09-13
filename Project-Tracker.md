@@ -5783,3 +5783,52 @@ transport) -- still OPEN: the empty `reset_stream_at` parameter draft-16 section
 **State:** `main` at `39fb86b`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,434
 checks; pywebtransport and quinn both complete a whole WebTransport session and the message exchange against the
 client.
+
+## Addendum: a third-party CLIENT against our server -- two defects in one run (WT-153, WT-154)
+
+**WT-153's runner exists and works**, and it found two real defects the moment it ran. `scripts/run-container-interop-server.sh`
+starts `wt-server-c99 --listen` in a container, a pywebtransport/aioquic client joins its network namespace, and the
+run is asserted on BOTH sides' reports -- the server must see the session **and** receive the peer's message. It
+exits non-zero when a peer does not complete, unlike the client-side runner, because this one exists to prove
+something; it is deliberately not a CTest entry, since Docker is not a test dependency.
+
+**It proved round 190's fix on the first run.** The third-party client completes the **handshake** -- with a
+destination connection ID it chose itself, which the old server would have discarded. That is the server-side
+connection-ID rule confirmed against a real client rather than against our own tools.
+
+**And then the CONNECT was refused, twice over:**
+
+1. **The authority was compared exactly.** RFC 9114 section 4.3.1 makes `:authority` the target URI's authority, so a
+   client on a non-default port sends `127.0.0.1:54070` -- and this server's policy names a HOST. It refused every
+   real client that named the port it was actually talking to, which is every real client. The comparison now
+   ignores the port, found from the END and only outside a bracketed IPv6 literal (`::1` is full of colons that are
+   not separators), and a policy that names no authority serves any. **CLOSED** at `56da3f3`.
+2. **The peer's `:protocol` decoded as "localhostort" instead of "webtransport"**, so the request was judged "not
+   WebTransport". Captured by a new gated dump (`WT_HTTP3_SECTION_LOG`) and decoded independently with pylsqpack in
+   the peer image, the section is
+
+```
+0000cf2f00b95d8749c87a3f89f058d360ea4567b13fd7c15086a0e41d139d09
+:method CONNECT / :protocol webtransport / :scheme https / :path / / :authority localhost
+```
+
+   Our decoder gets the correct NAME for the field line and a wrong VALUE, which points at the
+   literal-with-literal-name representation's Huffman value path (RFC 9204 section 4.5.6: `001 N H NameLen`, a
+   Huffman name, then `H ValueLen`). This tree's own encoder never produces that combination, which is why every
+   test in it passed.
+
+**WT-154** (P1, c99, http3, qpack, tests) -- **NEW, with its evidence already in hand.** Fix the third-party
+decoding, and add the 32-byte section above as a vector: it comes from an independent encoder, pylsqpack decodes it
+to the five pseudo-headers, and our decoder must agree. The runner will be the end-to-end proof: it currently
+reports the server's own line, `"request":"CONNECT localhostort localhost /"`, which is exactly what a wrong
+decoder looks like from outside.
+
+**WT-155** (P3, c99, cli, diagnostics) -- **NEW.** The server's report now carries the decoded request, the session
+layer's outcome, its status and the HTTP/3 error -- which is what turned `"status":"protocol"` into two named
+defects -- but the CLIENT has no equivalent: its `--json` has no field for the response's decoded status when a
+peer answers something unexpected. The same one-run diagnosis should be possible in both directions.
+
+**State:** `main` at `56da3f3`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,444
+checks. Client direction: pywebtransport and quinn both complete a whole session and the message exchange. Server
+direction: the runner exists, the handshake succeeds against a third-party client, and the CONNECT is one QPACK fix
+away.
