@@ -4203,3 +4203,35 @@ had looked conclusive. The mechanism being correct and the mechanism being reach
 tree had no way to ask the second question until the counters existed.
 
 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the probe never fires -- the stall is not packet loss at all (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- two counters (`probes_sent[space]`, `probes_with_data`) answer the question
+the last two rounds were circling, and the answer reframes the whole stall:
+
+```
+"probes":0  "probesWithData":0  "resends":0  "connectAccepted":false
+```
+
+**The probe timeout never fires**, over eight seconds with a 1.333-second initial PTO -- and that is the timer
+being **right**, not absent. `probe_time`'s fallback arms a probe only while something ack-eliciting is still in
+flight, and the peer **acknowledged our 1-RTT packets**. It could, because a server derives application keys when
+it processes the client's Finished -- *before* it sends `HANDSHAKE_DONE` -- so our CONNECT was readable and was
+read.
+
+**So the interop stall is NOT packet loss.** The peer received the request, acknowledged it, and answered nothing.
+That moves the question to the **content of our HTTP/3 request**: the control streams, the SETTINGS, the QPACK
+section, or a request-stream frame order that aioquic refuses. The loss-path work stands on its own -- it is RFC
+9002 section 6.2.4's rule, the relay test exercises it, and it would matter on any real network -- but it was not
+this stall, and the counters are what said so.
+
+**This is the sixth measurement to eliminate a candidate, and the second to overturn a reading that had looked
+conclusive** (the first was "the two ends disagree about the handshake", which a longer capture resolved). The chain
+went: stall -> packets sent once -> loss suspected -> loss path cleared -> no probe -> **no loss**. Reading the code
+alone had suggested packet loss three rounds running; the counters needed three rounds to disagree.
+
+**Next:** capture past the handshake and read what the peer does with the request (the harness has the capture mode),
+plus the peer's own HTTP/3 view -- which needs the container's log at a level that says something, or a decode of
+what we send on the control and request streams.
+
+85 CTest tests green in debug, release and ASan/UBSan.
