@@ -7186,3 +7186,41 @@ already covers. `check-cppcheck.sh --all` runs the style category for a look rat
 warnings-as-errors, the Clang Static Analyzer (92/92 clean), cppcheck (clean), the sanitizers on every test in
 three build trees, and a 200,000-input parser fuzz run (WT-175). The Definition of Done's "sanitizers and static
 checks are clean" row carries that list rather than the word "clean".
+
+## Addendum: WT-178 CLOSED -- the session's release path, documented and tested at every point (WT-178)
+
+**WT-178 CLOSED** at `4381414`. Phase 13 asks for "stable shutdown and cancellation behavior", and the DoD audit's
+own note about the Swift graceful-shutdown file was that the layer differs and the behaviour does not. The
+BEHAVIOUR was not tested anywhere: `wt_runtime_session_clear` appeared in nineteen places in the C99 tests, every
+one of them teardown at the end of a test that had already made its assertions, and the public function carried
+**no comment in the header at all** -- a shutdown path whose contract was whatever the implementation happened to
+do.
+
+The contract is in the header now, and it states what a shutdown is NOT as well as what it is:
+
+- the traffic keys and the handshake secrets are zeroed (the same two clears a connection runs when a peer closes);
+- the handlers are dropped and the session is marked not started;
+- the socket is **not** closed, because the caller owns it and may be sharing it (`quic/connection.h` states the
+  rule for the layer below);
+- nothing is told to the peer: a caller that wants the peer told calls `wt_quic_connection_close` and pumps the
+  flush first, which is the difference between a shutdown and a drop;
+- the call is **idempotent**, and safe on a session that never started (a zeroed struct) -- a signal handler and a
+  deployment script both run a shutdown path more than once;
+- the struct can be **started again**: every start zeroes it before configuring anything, which is what makes a
+  retry loop possible.
+
+Four tests drive that contract, all in `test_runtime_session_pair`:
+
+- **cleared twice on a live session**, then the same structs start again over the same sockets and complete a
+  SECOND handshake -- the test drains the sockets first, because a datagram left by the abandoned attempt belongs
+  to the next session, which the contract says out loud;
+- **on a session that never started**, and on NULL, with the accessors (`failure`, `established`, `keys_ready`)
+  called afterwards, because a report written after a shutdown must not read a released pointer;
+- **in the MIDDLE of a handshake**, where it is asserted that the CONNECTION stays open: clearing releases the
+  session, it does not close the protocol;
+- **with the PEER closing while this endpoint waits**: the close is seen, the peer's code is readable, and it
+  happens WITHOUT waiting out the clock -- the WT-147 wait fix turned into an assertion rather than a claim.
+
+The pair harness keeps its four configurations on the pair now instead of in the arming function's frame, so a
+restart uses the same ones rather than a second description of the same connection. 82,490 checks over 82 programs;
+91 CTest tests; the Clang Static Analyzer and cppcheck still clean.
