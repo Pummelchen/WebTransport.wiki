@@ -1046,3 +1046,29 @@ returns a fully initialized value so a caller overwrites rather than completes, 
 honour are refused at create rather than clamped.
 
 66 suites, 79,144 checks, green in debug, release and ASan/UBSan.
+
+## Addendum: the session's own flow control, and two Phase 7 corrections (WT-89, WT-90)
+
+**WT-89** (P2, c99, webtransport, tests) -- **FIXED** on `main` at `874e0d7` (the forty-second part):
+`wt_webtransport_flow_on_max_data` and `wt_webtransport_flow_on_max_streams` accepted a limit EQUAL to the one
+already granted, on the reading that section 5.1 only forbids a limit that shrinks. The Swift reference and
+the draft require the limits to strictly increase, and the difference matters: a repeat is what a peer sends
+when it has lost track of what it granted, so the lenient reading hides exactly the confusion the rule exists
+to surface. Both now refuse a repeat with `WT_WEBTRANSPORT_FLOW_CONTROL_ERROR`. The same helper had no ceiling
+on a stream-count limit; a value above the draft's `2^60` describes a stream ID space that does not exist and
+is now the same error. `test_webtransport_flow` asserts the stricter reading, which is the second time a Phase
+7 leniency has been found by porting the layer above it -- the pattern is worth expecting: a lower layer's
+tolerance is only visible once something depends on it.
+
+**WT-90** (P3, c99, api, tests) -- **CLOSED** on `main` at `874e0d7`: the session's send-side flow control as a
+public surface. `api/flow.h` exposes the peer's grants, this endpoint's usage, and the allowances that answer
+"may I send this" before a refusal rather than after it. The rules are the draft's and the Swift reference's:
+flow control is off until SETTINGS say otherwise and a capsule arriving while it is off is IGNORED rather than
+refused, because the draft conditions the whole mechanism on SETTINGS; the initial limits come from the peer's
+SETTINGS, so a setting the peer omitted is a ZERO limit and not an unlimited one, which is what the absence
+means on the wire; and the three initial-limit setting identifiers (`0x2b61`, `0x2b64`, `0x2b65`) now sit beside
+`WT_ENABLED` in the session-request header. The umbrella header also gained the `api/` headers, and
+`test_public_api` creates a session through the umbrella alone, so a declaration that moves out of it fails in
+that test rather than in a consumer's project.
+
+67 suites, 79,222 checks, green in debug, release and ASan/UBSan.
