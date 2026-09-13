@@ -4994,3 +4994,39 @@ the difference and the diff names the message.
 HTTP/3 request cleared except one 32-byte value whose inputs have each been checked by reading and whose *bytes* now
 have to be compared by computing. That is the last step this investigation can take without an independent
 implementation of the whole handshake -- and RFC 8448's trace is one, for a handshake with the same shape.
+
+## Addendum: the secrets MATCH the peer's -- the difference is in the packet (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- the differential test, run properly, says the opposite of what the last
+round recorded, and the mistake was mine again:
+
+```
+ours (at derivation):  client=ee17bd3096d858fe9fa213423d68cae1d60152ec18e7dd10d209be3b4ca76ee1
+                       server=6af72a5f9bb7d780cf655863040bfa8dba5fca4f5586eca9322ff822c75ff051
+peer (its keylog):     CLIENT_HANDSHAKE_TRAFFIC_SECRET ee17bd3096d858fe9fa213423d68cae1d60152ec18e7dd10d209be3b4ca76ee1
+                       SERVER_HANDSHAKE_TRAFFIC_SECRET 6af72a5f9bb7d780cf655863040bfa8dba5fca4f5586eca9322ff822c75ff051
+```
+
+**Both directions match exactly.** Our TLS key derivation is correct, and the peer has exactly the keys it needs to
+decrypt this client's Handshake-level packets.
+
+**Why the previous round said they disagree: the keylog APPENDS.** The peer's file held the line from an EARLIER
+connection (the first line), and I compared a value from this run against a value from an old one. That is the
+**fifth** instrumentation mistake in this interop work, and the second that produced a false lead (the cleared-field
+dump being the other). The rule this work keeps relearning has a new clause: **a file that appends is not a record of
+the run you just made.**
+
+**What it does establish, and it is a large step backwards to a much smaller question:**
+
+- the handshake secrets are RIGHT (`c hs traffic` and `s hs traffic` both match the peer's own keylog);
+- so the peer CAN derive the keys to read our Finished;
+- and yet it reports `Decryption key is not available` and never leaves `SERVER_EXPECT_FINISHED`.
+
+**That leaves the packet**: the epoch it is sent in, its type bits, its header protection, or the packet number the
+peer reconstructs -- because every secret, label, transcript, AEAD and direction has now been compared against the
+peer's own view and agrees. The next step is the one named three rounds ago and now the only one left: capture a
+Handshake-level packet this client sent and parse it with this tree's own reader, comparing the two numbers the AEAD
+depends on.
+
+**And the harness lesson is worth keeping:** the keylog must be cleared before each run (`rm` the file, and read the
+LAST line, not the first), because its whole value is being a record of one handshake.
