@@ -4378,3 +4378,30 @@ tree's own HTTP/3 frame and QPACK decoders. That turns "what do we send" into a 
 verbose peer is what confirms the answer on the wire afterwards.
 
 The tree is unchanged this round; the record is the result. 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the driver's output is structurally right, and the request decodes (WT-135)
+
+**WT-135** (P1, c99, http3, tests, interop) -- the recording-transport test landed, and its 24 checks say the
+structure and the request are **right**:
+
+- four streams opened: **control** (type `0x00`, unidirectional) whose first frame is **SETTINGS** (`0x04`); the
+  **QPACK encoder** (`0x02`) and **decoder** (`0x03`) streams carrying their prefix alone; and the **request** on a
+  **bidirectional** stream whose first frame is **HEADERS** (`0x01`);
+- and the request's field section, decoded with this tree's own QPACK decoder, yields **CONNECT + `:protocol
+  webtransport` + `:path /chat` + `:authority example.com`**.
+
+So the peer's silence is not explained by a wrong stream type, a wrong direction, a missing SETTINGS frame, or a
+malformed request line. **Two things the test does not yet read, and they are the last candidate:**
+
+1. **the SETTINGS payload's own contents** -- whether `WT_ENABLED` is advertised correctly and whether something a
+   peer requires is missing (this is the one part of our own output still unread);
+2. **what aioquic's development server expects of a WebTransport CONNECT** -- an `origin`, a protocol list, a
+   settings-validation flag -- against what we send, which carries none of those.
+
+Both are readable in the same test, and the verbose peer confirms the answer on the wire.
+
+**The method note worth keeping:** six rounds of hypotheses about the peer ended with a test of *our own output*
+decoded by *our own decoders* -- and the answer was "our output is right", which is exactly the kind of thing that
+cannot be concluded from captures and logs alone.
+
+86 CTest tests green in debug, release and ASan/UBSan.
