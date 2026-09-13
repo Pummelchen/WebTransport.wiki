@@ -6473,3 +6473,32 @@ red with "want authentication, got protocol".
 **State:** `main` at `5cbc112`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 81,326 checks; 52 of 52
 conformance scenarios; all three containerized peers complete a session in the client direction and
 pywebtransport's client completes one against `wt-server-c99`.
+
+## Addendum: WT-134 measured -- Windows compiles AND links, and the sweep caught a real warning (WT-134)
+
+**WT-134 is not closed, but its Windows half is now measured rather than hoped for**, and the measurement found a
+defect this round introduced. `scripts/check-windows-platform.sh` cross-compiles the WHOLE tree with mingw and the
+POSIX warning set as errors, and the capsule scenarios broke it with `-Wformat-truncation`: a `snprintf` whose
+`%s` argument was the same size as its destination ("the pair could not be opened: %s" into a buffer of the
+report's own maximum, from a reason buffer of the same size). clang says nothing; mingw's GCC proves the
+truncation and refuses. Both files now bound the interpolation with a precision. **That is the second real defect
+this sweep has found**, and it is the argument for checking a branch rather than describing it -- the macOS and
+Debian builds were silent about it.
+
+With the tree green, the LINK step was run to completion locally (pinned MSYS2 OpenSSL 3.6.4, mingw-w64): **85
+PE32+ executables and one shared library**. That was the last item `docs/PORTABILITY.md` named as missing before a
+Windows runner is worth adding, so the CI step is no longer `continue-on-error` -- it is Linux-only, it installs
+`zstd` for the pinned package, and a failure is now a real failure. Enforcing a job nobody had seen finish is what
+that document warns against; enforcing one that has been seen finish is the point.
+
+**What remains for this task is ONE thing, and it is not a code change:** a way to RUN what already builds. The
+tree compiles for Windows (72 + 97 sources, warnings-as-errors) and links for Windows (85 executables, enforced),
+the FreeBSD surface is the Debian one per the inventory, and the missing pieces are named: Windows 11 needs
+OpenSSL plus Windows or Wine to execute the binaries, and FreeBSD needs a runner GitHub does not provide natively.
+Both are environmental, and the DoD criterion stays partial because of them rather than because of anything in
+`C99/`.
+
+**Also verified this round, because the warning fix touched files the Linux leg builds:** the whole tree builds
+and links on Debian with GCC 14.2 in a container, and the C99 pair completes a session there in both IPv6 and
+IPv4 (the single CTest failure in that container was the check script's own `python3`, which the slim image does
+not have).
