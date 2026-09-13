@@ -6313,3 +6313,39 @@ both are asserted over a real connection, on the end that refused AND on the end
 
 **State:** `main` at `28e1fb7`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 50 of 50 conformance
 scenarios; 26 of 26 draft-16 matrix rows; pywebtransport/aioquic completes a session in both directions.
+
+## Addendum: WT-165 CLOSED -- a refused capsule is named to the peer, and a refused report row cannot vanish (WT-165)
+
+**WT-165 CLOSED** at `1900ab9`, and it was worth filing rather than waving through: the refusal path had a silent
+half and a wrong half.
+
+*The silent half.* `wt_capsule_stream_on_bytes` had no `out_error` parameter, so the HTTP/3 code the capsule
+decoder had already produced -- `H3_EXCESSIVE_LOAD` for a capsule declaring more than the caller will buffer --
+was DISCARDED, and the connection closed with `INTERNAL_ERROR` naming a rule the peer had not broken. Threading the
+code through is the fix: the app leaves the application refusal hint and returns its failure, which is how an HTTP/3
+error reaches a peer (RFC 9114 section 8).
+
+*The wrong half, and the more interesting one.* A grant that does not strictly increase is NOT an HTTP/3 error: it
+is draft-16 section 5.1's flow-control error, a SESSION code (`0x045d4487`) that closes the session in a capsule
+while the connection stays up. The app's first wiring returned the failure to the transport for both cases, which
+would have closed the connection over the session's own error -- the exact confusion the two error spaces invite.
+`wt_capsule_stream_refuse` therefore answers with a NAME rather than a flag: `WT_CAPSULE_REFUSAL_SESSION` means the
+refusal has already been stated in full and the caller must return OK, `WT_CAPSULE_REFUSAL_HTTP3` means the hint is
+set and the caller MUST return its failure, because a hint is not a close. Two rows in `scenario_capsules.c`
+assert both directions of it, each on its own pair because each ends something: the oversized capsule closes the
+CONNECTION with `H3_EXCESSIVE_LOAD` and the peer reads that code; the repeated grant closes the SESSION with the
+draft's code while BOTH connections are asserted open.
+
+**The best find of the round was a scenario row that disappeared.** The first run printed 51 of 52 scenarios and
+exited 0. The missing row's name is EXACTLY 64 characters, `WT_CLI_SCENARIO_NAME_MAX` is 64, `wt_cli_report_add`
+refuses rather than truncates -- and every scenario helper in the tool ignores the status it returns. So the tool
+silently dropped a scenario, which is the one failure mode a conformance report must not have, and it was invisible
+to the summary line, the exit status and the README count (which I had already written as 52 before running it).
+Fixed in the report rather than in the one scenario: `wt_cli_report_t` counts refused rows, the exit status fails on
+them, both writers say so, and `wt_cli_report_init` zeroes the struct WHOLE -- field by field left `rejected`
+holding the caller's stack and printed `4305162049` refused rows, which is the same class of mistake the driver's
+own `data_stream_count` segfault was (WT-158 era). Verified load-bearing: a 69-character name now exits 1 with
+"1 scenario row(s) were REFUSED". `test_cli_report` is at 108 checks.
+
+**State:** `main` at `1900ab9`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80,805 checks; 52 of 52
+conformance scenarios; 26 of 26 draft-16 matrix rows.
