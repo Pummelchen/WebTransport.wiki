@@ -495,3 +495,29 @@ Two findings are recorded because both are the kind that recur:
   HPACK does. The code was right and the test was wrong. A table that exists in two specifications under the
   same name is exactly where an assumption like that gets made, so both numbers are now asserted with the
   reason written beside them.
+
+## Addendum: QPACK's prefixed integers and strings (Phase 6, second part)
+
+**Phase 6's second part is on `main` at `ea870b8`**: RFC 9204 section 4.1's two primitives -- an integer
+behind an N-bit prefix and a string whose length is one behind a seven-bit prefix with the H bit above it --
+are in `include/webtransport/http3/qpack.h` and `src/http3/qpack_primitives.c`. The suite count is 46 and the
+check count 77,321.
+
+Two decisions are recorded because both are places where the convenient implementation loses information
+that cannot be recovered later.
+
+- **The H bit is returned, not dropped.** This build does not decode Huffman yet. A codec that read the
+  bytes and ignored the flag would hand field content that is actually Huffman-coded to the layer above,
+  which would build a header section the peer cannot parse -- and nothing in the exchange would report it.
+  The flag travels with the bytes so the caller has to decide.
+- **The encoder's flags are the bits above the prefix, and only those.** A flag inside the prefix is refused
+  rather than masked: a caller that set one meant something else, and silently dropping it would change the
+  representation it asked for. The first version of this check tested the wrong bits -- it required the flags
+  to fit in the top `8 - prefix_bits` bits, which refuses the entirely legal `0x80` above a seven-bit
+  prefix, i.e. the indexed-field-line pattern this module exists to serve. The boundary tests caught it
+  before anything used it.
+
+The pattern across the last three parts is worth noting for the phases ahead: each one has had exactly one
+wrong-first-version, and in every case the failing check was in the test rather than the code (MAX_PUSH_ID's
+direction, `:method`'s index, and now the flag mask). Test-first boundary cases are the cheapest review this
+project has.
