@@ -6349,3 +6349,34 @@ own `data_stream_count` segfault was (WT-158 era). Verified load-bearing: a 69-c
 
 **State:** `main` at `1900ab9`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80,805 checks; 52 of 52
 conformance scenarios; 26 of 26 draft-16 matrix rows.
+
+## Addendum: WT-146's root cause is named -- the last peer sends a Retry (WT-146, WT-166, WT-70)
+
+**WT-146 -- DIAGNOSED, not a handshake defect.** The last containerized peer fails for a reason that had nothing
+to do with what four rounds of the interop work were looking at: **quiche's server sends a Retry**, and this
+connection discards an inbound Retry *by name* ("A Retry is not read here either", with a `packets_discarded++`
+that is exactly the five discards the tool reports). The evidence is complete now, and it took two changes to get:
+
+* The runner could capture the wire from the peer's namespace but could not turn on the CLIENT's own gated dumps,
+  so `WT_INTEROP_PACKET_LOG=1` (and SECRET/TRANSCRIPT/STREAM) now forwards them into a mounted directory and prints
+  what they wrote after the run -- a dump that dies with its container is a dump nobody reads. The packet dump says
+  the client sent five Initials and nothing else.
+* The capture's 95-byte reply decodes to a Retry: first byte `f0` (long header, Retry type), version 1, Destination
+  Connection ID = **our** Source Connection ID, a 20-byte Source Connection ID the server chose, a 44-byte token
+  ending in `000001 1122334455667788` (quiche's address-validation cookie carrying the version and our SCID), and a
+  16-byte integrity tag.
+
+**WT-166** (P2, c99, quic, interop, tests) -- **NEW, and it is the whole of what is left for quiche.** The pieces
+exist and are tested in isolation -- `wt_quic_retry_packet_decode` and `wt_quic_retry_packet_encode`
+(`src/quic/packet.c`), `wt_quic_retry_integrity_tag` (`src/quic/protection.c`), and RFC 9001 appendix A.4's Retry
+vector extracted by `tests/vectors/extract_rfc9001_retry.py` -- and the CONNECTION never calls any of them. Exit
+criterion: a client that receives a Retry whose integrity tag checks against its ORIGINAL Destination Connection ID
+adopts the Retry's Source Connection ID as the new destination, carries the token in its next Initial, recomputes
+its Initial keys from the new connection ID (RFC 9001 section 5.2), and completes a handshake; a Retry with a bad
+tag, a second Retry, or a Retry that arrives after the handshake is discarded rather than obeyed (RFC 9000 section
+17.2.5.2); and quiche's server completes a session. `WT-70`'s "Retry integrity tag" item is the primitive half of
+this and is already implemented, so WT-166 is the connection half and should reference it rather than duplicate it.
+
+**State:** `main` at `cd589b3`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80,805 checks; 52 of 52
+conformance scenarios; both interop directions complete with pywebtransport/aioquic and quinn (re-verified after
+the capsule work); quiche now has a NAMED cause.
