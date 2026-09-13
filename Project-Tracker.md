@@ -2505,3 +2505,42 @@ in the inventory:
    one to make deliberately rather than in passing.
 
 84 CTest tests, green in debug, release and ASan/UBSan; all six check scripts pass.
+
+## Addendum: a conformance scenario found a real spec violation in our own parser (WT-137)
+
+**WT-137** (P2, c99, http3, tests) -- **OPEN**, with the measurement and the fix's shape recorded. Four more
+conformance scenarios were added this round -- a repeated SETTINGS identifier, a reserved one, a QPACK section
+that needs a dynamic table this endpoint never advertised, and two session-state rules (the first close's code
+wins; a drain stops new streams). Three pass. **The fourth found a real bug:**
+
+> **RFC 9114 section 7.2.4.1 makes the RESERVED settings identifiers (`0x1f * N + 0x21`) a connection error of
+> type `H3_SETTINGS_ERROR`. This parser ACCEPTS one** -- measured: status 0, code 256. The predicate that knows
+> the rule (`wt_http3_setting_is_exerciser`) is called from NOWHERE in the parse path, and its own comment said
+> the reserved identifiers were "reserved to exercise the rule that unknown identifiers are ignored", which is the
+> opposite of what the section says.
+
+That is what a conformance suite is for, and the provenance is worth noting: the tool's own `--settings-validation`
+flag names this rule, and **this scenario is the first thing in the project that has ever checked it**.
+
+The fix is reverted for now and the scenario reports **`unsupported` WITH THE MEASUREMENT** rather than `failed`,
+because the report's contract distinguishes "the code is wrong" from "this was not attempted" and the tool's exit
+status carries the same distinction (3). The fix is **one focused pass over three places that must move
+together**:
+
+1. the parser (`wt_http3_settings_parse` must refuse `wt_http3_setting_is_exerciser` identifiers with
+   `H3_SETTINGS_ERROR`);
+2. `test_http3_settings`, whose round-trip fixture uses a reserved identifier as its example of a **legal unknown
+   setting** -- which is exactly why the suite failed the moment the parser was corrected, and why a test's
+   fixture can encode a bug;
+3. this scenario, which flips from `unsupported` to `passed`.
+
+That is the rule this phase has learned three times, now with a fourth data point: **a change that reaches several
+call sites is made in one pass.** The CTest registration learned the report's distinction too --
+`wt_conformance_scenarios` carries `SKIP_RETURN_CODE 3`, and the CLI contract script accepts exit 0 or 3 while
+still refusing a run with a failed scenario.
+
+**Definition of Done:** unchanged at 6 met, 2 partial, 1 not met -- but the tree's draft-16 matrix now has a
+**known false row** ("settings are refused per the draft's rules") until WT-137 is fixed, which the matrix should
+say rather than not.
+
+84 CTest tests, green in debug, release and ASan/UBSan; all six check scripts pass.
