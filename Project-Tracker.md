@@ -3127,3 +3127,34 @@ run the tests there. The part that could be verified from this machine -- that t
 platform -- is verified, and it is the part that would otherwise have been discovered by a red CI job.
 
 85 CTest tests green in debug, release and ASan/UBSan; all seven check scripts pass.
+
+## Addendum: the whole tree LINKS for Windows, and the link found a defect (WT-134)
+
+**WT-134** (P2, c99, build, docs) -- `e130d53`. The cross-compile proved the tree **compiles** for Windows; this
+round proves it **links**. With a mingw toolchain and a Windows OpenSSL the whole tree configures and builds into
+**84 PE32+ executables** and `libwebtransport.dll`. Not run -- that needs Windows or Wine -- but linked, which is
+the step a Windows runner needs before it is worth adding.
+
+- `cmake/toolchains/mingw-w64.cmake` -- the cross toolchain file, with the three `ONLY` modes that keep CMake
+  from finding the HOST's OpenSSL and linking a Mach-O library into a PE image;
+- `scripts/check-windows-build.sh` -- finds the compiler and a Windows OpenSSL (`WT_WINDOWS_OPENSSL`),
+  configures, builds, and reports what it linked. No compiler or no Windows OpenSSL means `unsupported` **with
+  the one command that would provide it**, not a failure;
+- **CI runs it on the legs it already has**: the MSYS2 OpenSSL package is a plain tarball
+  (`curl` + `zstd` + `tar`), so verifying a Windows build needs no Windows runner and no MSYS2 installation.
+
+**The link found a defect the compile could not, and it is the kind only an optimiser sees.** In a Release build
+GCC could not prove that the loop writing `compression_methods[i]` from the peer's compression-methods length
+stayed inside `compression_methods[4]`, and said so with `-Wstringop-overflow`. An explicit bound check did not
+satisfy it, because the index came from a struct member -- and the right answer was to stop describing generality
+the message does not have: a TLS 1.3 ClientHello's vector is **one byte**, so `src/tls/handshake.c` now writes
+`compression_methods[0]` by index, which is both inside the table and what RFC 8446 section 4.1.2 says. clang's
+optimiser had never complained, in any configuration.
+
+**One process note.** The first version of that commit message lost three identifiers to shell backtick
+substitution. It was repaired with a `--force-with-lease` amend seconds after the push rather than left garbled:
+a project whose discipline is accurate records cannot keep a message that says "the loop writing" and then
+nothing. `--force-with-lease` (not `--force`) is what makes that safe when the push is one's own and one push
+old.
+
+85 CTest tests green in debug, release and ASan/UBSan on the host; the Windows compile and link checks pass.
