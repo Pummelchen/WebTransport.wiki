@@ -5198,3 +5198,38 @@ packet on the wire, what it *is* -- which is what seventeen rounds of this inves
 **Where this stands:** twenty measurements, five of my own that were wrong, and the first positive result of the
 whole interop effort: **this client's QUIC Handshake packet is CORRECT, verified by a second implementation using
 the peer's own key.** The remaining question is one TLS verify_data.
+
+## Addendum: the peer's five failures are NOT the Finished -- they are our 1-RTT packets (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- the peer's log, counted rather than grepped, says exactly one thing five
+times and nothing else:
+
+```
+5  DEBUG Decryption key is not available
+5  DEBUG Loss detection triggered
+4  DEBUG Scheduled CRYPTO data for retransmission
+   (and eleven INFO lines about starting up and accepting a connection)
+```
+
+**No TLS error, no HTTP/3 error, no "bad Finished".** Put beside the independent decryption that opened this
+client's Finished with the peer's OWN key, that count has only one reading: **the five packets the peer cannot
+decrypt are not the Finished.** The Finished is Handshake-epoch and opens; the packets that "have no key" are the
+**application-space** ones -- four of the seven this client sent -- which arrive while the peer's handshake is
+incomplete, and which a QUIC endpoint discards with exactly that message.
+
+**So the peer is not failing to read us at all, and its handshake still does not complete.** Its four CRYPTO
+retransmissions are its own Handshake flight going unacknowledged, and its state stays `SERVER_EXPECT_FINISHED`. The
+only remaining explanation is that it decrypts the Finished and **rejects its verify_data** -- a transcript-hash
+difference -- and that pywebtransport's logger swallows the TLS alert that would say so.
+
+**That is the last hypothesis standing, and it is checkable in this tree now:** with the peer's keylog giving the
+handshake secret and this client's own messages available, the Finished's verify_data can be computed independently
+(`finished_key = HKDF-Expand-Label(client_handshake_traffic_secret, "finished", "", 32)`, then
+`HMAC(finished_key, Transcript-Hash(ClientHello..CertificateVerify))`) and compared with the 32 bytes the decryptor
+recovered: `3cdab8a35b110d1a2ae91d09ebe0c8b2a1...`. If they differ, the transcript this client hashes is the defect,
+and the independent implementation that says so is already in the tree.
+
+**Where this stands:** twenty-one measurements, five of my own that were wrong, and the investigation has narrowed
+from "a peer that cannot read us" to "a peer that reads us and disagrees about one hash". The tools for the last step
+-- keylog, packet log, independent decryptor -- are all in the tree, and the next round needs only to compute one
+HMAC.
