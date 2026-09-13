@@ -3523,3 +3523,39 @@ it, and the discards are not "keys we never installed".
   inconsistency that would explain a handshake that installs keys and never reports CONNECTED.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up after the measurements.
+
+## Addendum: two instrumentation faults of my own, and then the real reading (WT-135)
+
+**WT-135** (P1, c99, interop) -- `ad1c8b0`-era work. The handshake-state question was answered by first finding
+that **my own oracle was wrong twice**:
+
+- the assignments sat **after** `wt_runtime_session_clear`, so the handshake state was read from a **cleared**
+  struct -- which is why it said `idle` in every run, including runs where Initial keys were gone *because*
+  Handshake and Application keys existed;
+- the patch that inserted them had iterated over a list it was growing, so **some failure paths carried the block
+  twice**.
+
+Both are gone: one `record_oracle(loop, out)` helper, called immediately **before** every clear, with the reason
+in its comment. **That is the third time in this interop work that the instrumentation, not the peer, was the
+thing at fault** -- "a counter that is never written reads like a counter that measured zero", and now "a field
+read after the struct was cleared reads like a state machine that never moved".
+
+**The corrected reading is the finding:**
+
+```
+run 1: state=connected       keys handshake+application  seen=6 disc=2
+run 2: state=client-waiting  keys initial+handshake      firstError=protocol errors=13
+```
+
+**Run 1 reaches CONNECTED with 1-RTT keys installed, and the session still reports `established=false` after its
+timeout.** So the handshake **completes** and the session does not. That is a question about
+`wt_runtime_session_established` and what it waits for -- a client is confirmed by the peer's `HANDSHAKE_DONE`,
+and `session->handshake.confirmed` is what the accessor reads -- rather than about the peer, the network or the
+parser. Run 2 shows the other shape (mid-handshake, a parse refusal), which is the nondeterminism recorded two
+rounds ago.
+
+**Next:** read what `wt_runtime_session_established` requires and whether `confirmed` is ever set on this path,
+then compare that against what aioquic sends after its handshake completes. The peer's log lines and the capture
+harness are both one command away.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
