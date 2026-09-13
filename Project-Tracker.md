@@ -1126,3 +1126,31 @@ backpressure, close, drain and ownership are all covered in `C99/docs/PUBLIC-API
 is the optional blocking helpers, which belong with the CLI tools.
 
 69 CTest tests (68 unit suites, 79,263 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: Phase 9 begins -- the HTTP/3 endpoint's own streams (WT-94)
+
+**WT-94** (P3, c99, http3, tests) -- **CLOSED** on `main` at `c93f2c2` (the forty-fifth part): the
+per-connection HTTP/3 state that Phase 5 deliberately left unowned. Phase 5 wrote one state machine per
+concern (control stream, frame rules, QPACK, request order); something has to hold them for a connection, and
+`http3/endpoint.h` is that something. It marks our control stream (`0x00`) and QPACK streams (`0x02`/`0x03`) as
+sent once each, classifies the peer's unidirectional streams by type prefix, forwards control frames to the
+control machine, and applies the RFC's rules.
+
+Those rules are asymmetric, and the asymmetry is the design. An UNKNOWN stream type is NOT an error: section
+6.2.1 leaves unknown types for future revisions, so the endpoint reports it and the caller stops reading.
+A SECOND control stream, a SECOND QPACK stream (QPACK section 4.2) and a PUSH stream this build never asked
+for each commit the connection to the error the RFC names -- and push is refused deterministically rather than
+ignored, because ignoring it leaves the peer believing a response is on its way. A client and a server are
+told different codes for it (`H3_ID_ERROR` versus `H3_STREAM_CREATION_ERROR`), which is what the RFC says and
+what a test asserts.
+
+The reason this layer exists rather than a plain call to `wt_http3_stream_kind_for_type` is the draft's
+WebTransport stream type (`0x54`). To the HTTP/3 core it IS an unknown type, and the core would correctly tell
+the caller to ignore the stream -- so a session's streams would disappear one at a time, silently, with every
+layer behaving exactly as specified. The endpoint claims `0x54` for the session layer instead.
+
+The peer-stream table is fixed at `WT_HTTP3_ENDPOINT_STREAMS_MAX`, and running into it reports `WT_ERR_LIMIT`
+with NO error code: it is this endpoint's table, and manufacturing a peer-facing code for it would blame the
+peer for this implementation's bound. The test fills the table to prove exactly that.
+
+70 CTest tests (69 unit suites, 79,350 checks, plus the sample), green in debug, release and ASan/UBSan.

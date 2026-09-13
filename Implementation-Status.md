@@ -154,7 +154,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 68 test files and 79,263 checks pass under CTest
+`C99/scripts/check-vectors.sh`. 69 test files and 79,350 checks pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys
