@@ -1730,3 +1730,24 @@ list), and it is the next experiment. Everything else in the outbound path is no
 written, sent, recorded against the stream, and the client tracks its request stream.
 
 77 CTest tests (76 unit suites, 79,874 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the client's opening sequence in one call (WT-114)
+
+**WT-114** (P3, c99, http3, tests) -- **CLOSED** on `main` at `8983bd7` (the sixty-second part):
+`wt_http3_driver_start_session` does what every WebTransport client does, in the order the protocol fixes --
+start this endpoint's own streams (control and both QPACK streams), open a request stream, and send the extended
+CONNECT for a given authority and path. The pair test uses it now and still reaches the milestone (the section
+crosses a real connection, assembles, decodes and is accepted by the draft-16 validator), so the one-call version
+is PROVEN against a live connection rather than merely written.
+
+The argument for the helper is the history of this phase: doing that sequence by hand is where THREE separate
+bugs were found. A grant that did not match the value the endpoint advertised (WT-110's root cause); a stream
+opened on one machine and not the other (WT-111); and a send whose offset was never recorded, so every later
+send would have repeated the same offset (WT-112). Each was a step in a sequence whose order and pairing the
+protocol fixes -- which is exactly the argument for one call that cannot get them out of step.
+
+This is also the shape the CLI tools need: `wt-client-c99` becomes "open a session on this endpoint, start it
+with this authority and path, pump", and the conformance tool's two `unsupported` session scenarios have a
+function to call rather than a paragraph to implement.
+
+77 CTest tests (76 unit suites, 79,894 checks, plus the sample), green in debug, release and ASan/UBSan.
