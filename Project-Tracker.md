@@ -1644,6 +1644,36 @@ WT-113 below. Two lessons join this tracker's list: **read the error SPACE befor
 (0x03 is flow control, not stream limit -- the table is worth opening), and **an endpoint that grants nothing
 receives nothing**, the receive-side twin of "one number, one owner" (WT-108, WT-112).
 
+## Addendum: the response routing bug, and where WT-115 stands (WT-116)
+
+**WT-116** (P2, c99, http3, tests) -- **FIXED** on `main` at `757ae71` (the sixty-third part): **a real library
+bug in the response path.** Routing a bidirectional stream's frames went through
+`wt_http3_endpoint_on_request_stream` unconditionally. For a stream this endpoint OPENED that is a duplicate and
+is correctly refused -- and the refusal ABORTED the frame routing, so the peer's RESPONSE was never handed to the
+caller at all. The driver now asks whether the endpoint already tracks the stream: if it does, this endpoint
+opened it and what arrives is the response, the other direction of the same exchange (RFC 9114 section 4.1 gives
+each direction its own HEADERS frames); if it does not, the peer initiated it and it becomes a request stream.
+One exchange has two directions, and treating them as one case was the bug.
+
+**WT-115's two open questions are now answered by measurement, post-pump:**
+
+- the server's connection **does** hold the request stream after the pumps -- so "no stream to answer on" was
+  **block placement inside the test**, not the library, and the same class of mistake as the round before it;
+- the server **does** accept and send the response on it (`wt_http3_driver_send_response` returns OK, and the
+  frame is written).
+
+What remains is the response's ARRIVAL at the client's sink. The next probe is written down: the client's own
+`stream_frames_seen` and `frames_delivered` after the response pumps, and whether its connection stayed open.
+
+**WT-117** (P3, c99, tests) -- **OPEN, process**: `tests/unit/test_runtime_session_pair.c` has been edited by
+scripted find-and-replace seven times, and the last round's edits landed blocks in the wrong place TWICE -- the
+response block before the pumps that deliver the CONNECT (which cost a round of library diagnosis), and then a
+deletion that cut into the milestone assertions (reverted with `git checkout`). The rule is now in the plan and
+belongs here too: **a test whose structure matters is edited by hand or rewritten whole, never nibbled by
+anchors** -- and when an edit removes a region, the boundaries and the replacement belong in one verified edit.
+The file deserves a rewrite into two small, self-contained tests (handshake, then exchange) rather than a
+further patch.
+
 ## WT-113 (P3, c99, runtime, quic) -- OPEN
 
 **Pair the advertised transport parameters with the local grants.** The session driver cannot see the
