@@ -835,3 +835,29 @@ Two interface points are recorded because both were mistakes first:
 
 The tests also build their sections with QPACK's own encoder and static table rather than by hand, so they
 exercise the whole path and cannot hide a disagreement between the layers.
+
+## Addendum: the WebTransport session request (Phase 7, first part)
+
+**Phase 7, the draft-16 session layer, has begun on `main` at `0fe2ede`**:
+`include/webtransport/webtransport/session_request.h` decides what a decoded request is -- an ordinary request,
+a plain CONNECT, an extended CONNECT for another protocol, or a WebTransport session request that this server
+accepts or refuses with a status. The suite count is 59 and the check count 78,870.
+
+The outcome is a **decision rather than an error**: "not mine" and "mine, but refused" are ordinary answers
+with status codes, and a malformed request is already the message error the HTTP/3 layer raised. A layer that
+turned "not mine" into an error would close connections over requests that belong to someone else.
+
+**The gap this part found is the more useful half of it.** `:protocol` was not a recognised pseudo-header, so
+RFC 9220's extended CONNECT -- the request a WebTransport session actually begins with -- was refused as an
+unknown pseudo-header and therefore H3_MESSAGE_ERROR. The HTTP/3 message layer now recognises it for requests
+(and refuses it on a response) and keeps its value. The HTTP/3 layer turned out to be complete for RFC 9114
+and incomplete for RFC 9220, which RFC 9114 itself references; that is the kind of gap a port finds only when
+the layer above starts asking for something, and it is worth expecting more of them as Phase 7 proceeds.
+
+Two rules are tested in both directions because each is easy to get backwards:
+
+- **The CONNECT exception does not excuse a WebTransport request from carrying :scheme and :path.** RFC 9114
+  section 4.1's exception covers the PLAIN CONNECT; a layer that inherited it would accept a session request it
+  cannot route.
+- **A server that never advertised `WT_ENABLED` refuses with 501** rather than serving a session the client
+  could not have known about -- which is what makes the setting mean anything.
