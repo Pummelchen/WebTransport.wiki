@@ -5030,3 +5030,34 @@ depends on.
 
 **And the harness lesson is worth keeping:** the keylog must be cleared before each run (`rm` the file, and read the
 LAST line, not the first), because its whole value is being a record of one handshake.
+
+## Addendum: with the keys proven right, the packet is the whole question (WT-135)
+
+**WT-135** (P1, c99, quic, tls, interop) -- the state after the last three rounds, stated as one paragraph, because
+the ground under the investigation changed twice:
+
+**The TLS keys are RIGHT.** Both directions of this client's handshake traffic secrets were compared against the
+peer's own NSS keylog -- cleared before the run, last line read -- and they match exactly:
+
+```
+ours client=ee17bd30...  peer CLIENT_HANDSHAKE_TRAFFIC_SECRET ee17bd30...
+ours server=6af72a5f...  peer SERVER_HANDSHAKE_TRAFFIC_SECRET 6af72a5f...
+```
+
+**And the peer still cannot read our Finished.** It receives the packets (they cross loopback; our counters say four
+Handshake-level packets were sent, and the peer's own UDP counter moves), it holds the correct keys, and it stays in
+`SERVER_EXPECT_FINISHED` saying `Decryption key is not available`. With the secrets, labels, transcript, AEAD,
+directions and the RFC 9001/9000 vectors all checked, **the only thing left that can make a correctly-keyed packet
+undecryptable is the packet itself**: its type bits, its encryption level, its header protection, or the packet number
+the peer reconstructs.
+
+**The next step is a tool, not a reading, and it should be built the clean way:** rather than parsing `tcpdump -X`
+output by hand (which this round tried and did not converge on), have the CLIENT write the bytes of each packet it
+sends to a file under an environment variable -- the same gated-diagnostic pattern the keylog uses -- and then a
+small test parses those bytes with this tree's own packet reader. That answers, for a real interop packet: which
+type bits, which space, which packet number, and what the header protection was computed over.
+
+**Where this stands after sixteen measurements:** every layer from the socket to the HTTP/3 request has been cleared
+or corrected, four of my own readings have been overturned, and the defect is now a single packet whose bytes have
+to be looked at rather than reasoned about. The peer's `SERVER_EXPECT_FINISHED` remains the fact any answer must
+explain, and the keys are no longer a candidate for it.
