@@ -4639,3 +4639,37 @@ not acceptable" looks like from its side.
 sequence of eliminated candidates now covers QUIC loss, HTTP/3 framing, stream ids, QPACK content, the SETTINGS
 payload, the TLS transcript, the key directions and the protection labels -- with the acknowledgement path as what
 is left.
+
+## Addendum: the client IS acknowledging -- the ACK path is alive (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- the ACK counters landed, and they eliminate the hypothesis the last round ended
+on:
+
+```
+"acks":{"initial":[0,0],"handshake":[3,6],"application":[1,3]}
+"sent":{"initial":1,"handshake":4,"application":5}
+```
+
+**The client sends three Handshake-space acknowledgements naming up to packet 6**, and one application-space
+acknowledgement. The path is alive and in the right spaces -- the seventh measurement in this interop work, and the
+fourth of my own hypotheses, to be eliminated by counting rather than by arguing.
+
+**What is left is narrower than a queue of suspects.** The peer's retransmissions mean it does not consider its
+Handshake flight acknowledged while our client says it was, so either:
+
+1. the ACK names packet numbers **the peer never sent**, in which case a strict peer ignores it;
+2. the ACK never arrives -- it is inside a Handshake-level packet the peer cannot read after all (which the earlier
+   transcript evidence argued against, and which one measurement could settle definitively);
+3. the peer's own retransmission logic is waiting for something else entirely (an ACK of a *different* space, or its
+   own confirmation).
+
+**The peer's packet numbers are what would settle it, and its DEBUG log does not print them.** That is the next
+thing to obtain: either by capturing and decrypting the peer's packets with this tree's own keys (which it has, for
+the handshake), or by finding a logging level in aioquic that names what it expects.
+
+**Where this stands:** ten-plus measurements have cleared QUIC loss, HTTP/3 framing, stream ids, QPACK content, the
+SETTINGS payload, the TLS transcript, the key directions, the protection labels and now the ACK path. The interop
+criterion is doing exactly what it was written for -- every one of those was invisible to 80,242 checks that run
+both ends of the same code.
+
+86 CTest tests green in debug, release and ASan/UBSan.
