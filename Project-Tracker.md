@@ -4235,3 +4235,36 @@ plus the peer's own HTTP/3 view -- which needs the container's log at a level th
 what we send on the control and request streams.
 
 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the peer's HTTP/3 layer never saw a frame from us (WT-135)
+
+**WT-135** (P1, c99, interop) -- the peer now says what it sees, and what it says is silence.
+
+`tests/interop/peer/` is the same pywebtransport/aioquic server with aioquic's logging turned to DEBUG (one line
+changed), because the upstream logs at INFO and HTTP/3's state transitions are at DEBUG -- so "what does the peer
+make of our request" had no answer from the peer's own side. The answer:
+
+```
+DEBUG Buffering QUIC event until connection is set: ProtocolNegotiated(alpn_protocol='h3')
+DEBUG WebTransport protocol handler initialized (client=False)
+... and then SILENCE
+```
+
+**ALPN negotiated, the WebTransport handler initialised, and no HTTP/3 event after it.** aioquic's HTTP/3 layer
+never processed a frame from this client. Combined with last round's counters -- no probe, nothing lost, our packets
+acknowledged -- the question is now provably **inside our 1-RTT payloads**: the control streams, the SETTINGS, or
+the request's HEADERS.
+
+**Four reframings, each from a measurement rather than from reading:**
+
+1. "the peer refuses our connection" -- true, and fixed (WT-141, the missing `initial_source_connection_id`);
+2. "the two ends disagree about the handshake" -- a longer capture said no, the retransmissions stopped;
+3. "our packets are lost" -- the counters said no: nothing was lost, nothing was probed, everything was
+   acknowledged;
+4. "the peer's HTTP/3 layer never saw us" -- the peer's own DEBUG log says so.
+
+**Next:** decode what this tree sends on the control and request streams at the moment they go out. The tree already
+has an HTTP/3 frame decoder and a QPACK decoder, so this is a test or a small tool rather than a capture -- and the
+verbose peer is what confirms whatever it finds.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
