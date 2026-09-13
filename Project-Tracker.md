@@ -122,3 +122,8 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
 
 - **Part 30**: STOP_SENDING, the other half of cancellation -- the receiver asks the peer to stop, once and
   only on a stream it receives on, with a frame that could not be sent leaving the stream unchanged.
+
+- **Part 31**: the Retry integrity tag (RFC 9001 section 5.8), with a property test. **New task (WT-82,
+  P2, c99, vectors)**: RFC 9001 appendix A.4's Retry packet is not extracted yet, so the tag's value is
+  unchecked against the RFC; the extractor should derive the pseudo-packet, the tag and the ODCID from
+  the RFC text the way the other vectors are, and the test should then assert the value.
