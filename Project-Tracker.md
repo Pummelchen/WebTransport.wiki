@@ -4571,3 +4571,36 @@ handshake's transcript, it has been there since the TLS phase, and 86 CTest test
 because every one of them runs both ends of the same code.
 
 The tree is unchanged this round; the record is the result.
+
+## Addendum: the transcript is exactly the RFC's list -- packet protection is what is left (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- the transcript records the type byte of every message it absorbs, the
+client tool prints the list, and the interop run says:
+
+```
+"transcriptTypes":"0102080b0f1414"
+ ClientHello 01, ServerHello 02, EncryptedExtensions 08, Certificate 0b,
+ CertificateVerify 0f, Finished 14, Finished 14
+```
+
+**Which is exactly RFC 8446 section 4.4.1's list for a client** -- including its own Finished, appended after
+sending it -- and nothing else. So the transcript is NOT the difference: the fifth hypothesis in this interop work
+eliminated by a measurement, and the third of my own deductions to be overturned.
+
+**Two more pieces checked in the same pass, both correct:**
+
+- `wt_tls13_transcript_append` **refuses a message whose three-octet header length disagrees with its size**, so a
+  record header cannot be hiding in the transcript -- the contents are handshake messages or nothing;
+- the client's **read/write mapping is the RFC's**: read is the server's handshake secret, write the client's
+  (`wt_tls_client_handshake_secrets`), and the QUIC layer installs them in that order.
+
+**What is left is packet PROTECTION for the Handshake epoch**: the `quic key`/`quic iv`/`quic hp` derivation from
+the handshake traffic secret, or the nonce and AAD the packets are built with -- a mistake there is invisible to a
+pair that shares it and fatal to a peer that does not, which is precisely the shape of everything found so far.
+
+**Next:** compare this tree's packet-protection inputs for the Handshake epoch against RFC 9001 section 5.1's
+labels and the nonce construction, and -- the sharper test -- protect a packet with a known secret and compare it
+byte for byte with RFC 9001 appendix A.2's published packet, which the tree already carries vectors for. If those
+pass, the difference is in which secret is fed in rather than in how it is used.
+
+86 CTest tests green in debug, release and ASan/UBSan.
