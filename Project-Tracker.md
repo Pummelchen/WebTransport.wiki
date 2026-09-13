@@ -6721,3 +6721,53 @@ retransmission obligation was dropped -- and no tool in this repository reports 
 release follows a key-space discard, with a test, or the invariant is written down where a future sender of a
 caller-supplied frame will read it; and the unretained count reaches the CLI report so a session can be seen
 to have given up an obligation.
+
+## Addendum: WT-171 CLOSED -- a retired connection ID is replaced, and a retire forgets it here (WT-171, WT-173)
+
+**WT-171 CLOSED** at `cba9844` for CONNECTION-ID REPLACEMENT. RFC 9000 section 5.1.2 makes a
+RETIRE_CONNECTION_ID a REQUEST -- "Sending a RETIRE_CONNECTION_ID frame indicates that the connection ID will
+not be used again and requests that the peer replace it with a new connection ID using a NEW_CONNECTION_ID
+frame" -- and section 5.1.1 sizes the spare, because the peer's `active_connection_id_limit` COUNTS the
+connection ID the handshake used: the default of two allows exactly one. Nothing in this tree had ever issued
+a spare, so a peer that retired one was talking to an endpoint that would run out. The seam was already there
+and documented (the retire reaches the caller's handler); what was missing was a caller that acts on it.
+
+What landed: `wt_runtime_session_keep_spare_connection_id` is that policy, opt-in, and it needs no state of its
+own to be correct -- it issues a spare once the peer's limit is known and this endpoint can protect a 1-RTT
+packet, and issues another whenever `issued_count` shows one was retired, in the SAME pump round that read the
+retire, because a retire leaves the count one lower and "one spare, if the peer allows one" is the whole rule.
+The bytes come from `wt_random_bytes`, which is what section 5.1 and section 10.3.2 ask of a connection ID and
+its stateless reset token. Both CLI tools arm it, so the container matrix now exercises it against three
+independent implementations, and it still passes in the client direction for `pywebtransport`/`aioquic`,
+`quinn` and `quiche`.
+
+THE FIND OF THE ROUND, and it came from the first version of the test: **a caller could not retire a stored ID
+without desynchronising this layer's table.** `wt_quic_connection_send_frame` will happily send a hand-built
+RETIRE_CONNECTION_ID, and the test did -- after which the peer issued the replacement the retire asked for, and
+the CLIENT closed the healthy connection with CONNECTION_ID_LIMIT_ERROR (section 5.1.1), because its own table
+still held the ID it had just told the peer to forget: one active ID too many. The library now has
+`wt_quic_connection_retire_peer_connection_id`, where the frame and the forgetting are ONE act because
+section 5.1.2 makes them one act ("An endpoint MUST NOT forget a connection ID without retiring it" cuts both
+ways), and it refuses to name the ID in use -- section 19.16 forbids a RETIRE_CONNECTION_ID from naming the
+destination of the packet that carries it, so that ID is given up through
+`wt_quic_connection_use_new_connection_id`, which adopts another first. A second, quieter find: the test's
+"did not close" line read `wt_runtime_session_failure`, which reports the TLS handshake alone and says WT_OK
+for a connection the transport has already closed -- so the assertion passed while the client was in fact
+closing. It now reads `wt_quic_connection_is_closed` and the peer's own close, which is what a claim about a
+connection should be.
+
+One pair test (353 checks in `test_runtime_session_pair`), one conformance scenario
+(`a-retired-connection-id-is-replaced`: both sides keep a spare, the client retires the server's, the server
+answers with the next sequence, and both connections stay up), 53 scenarios total in the tool, and 60 new
+checks: 82,078 over 80 programs. `docs/COMPLIANCE-MATRIX.md`'s partial row for a connection that changes its
+connection ID now says which half is covered (the change after the handshake) and which is not (a peer that
+changes it during the handshake).
+
+**WT-173** (P4, c99, quic) -- **re-scoped, still open.** The original note was that a retained control frame's
+slot is released only by an acknowledgement, so a slot held in a packet number space whose keys are discarded
+would leak; it stays unreachable, because no frame kind the retransmission table retains may legally travel in
+the Initial or Handshake space (section 12.5). What this round ADDS to the row is the half that is real: the
+send side has no resource-exhaustion ceiling, and an endpoint that retires every ID it is given can make its
+peer issue one connection ID per round for the life of the connection -- bounded by the table and counted, but
+never refused. Exit criterion: a named bound or backoff on replies to a sequence of retires, with a test that
+drives repeated retires and shows the endpoint still answers while refusing to be an amplifier.
