@@ -5233,3 +5233,31 @@ and the independent implementation that says so is already in the tree.
 from "a peer that cannot read us" to "a peer that reads us and disagrees about one hash". The tools for the last step
 -- keylog, packet log, independent decryptor -- are all in the tree, and the next round needs only to compute one
 HMAC.
+
+## Addendum: the hashed ClientHello is captured; the sent one is one decryption away (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- `WT_TLS_TRANSCRIPT_LOG` makes the client write the ClientHello it appends
+to its transcript, at **both** entry points (the first attempt instrumented only one and the run produced nothing,
+which is how the second was found):
+
+```
+hashed-clienthello length=187 bytes=010000b7030364100bc98dd4bfa08a...
+```
+
+187 bytes, starting `01 00 00 b7` -- HandshakeType `0x01` (ClientHello) with a body of 183 -- which is well formed.
+
+**With the packet log writing the Initial packet this client SENT, the two can be compared byte for byte**, and the
+sent one can be obtained **independently**: an Initial packet's keys come from the connection ID (RFC 9001 section
+5.2's HKDF with the `client in`/`server in` labels and the RFC's salt), so `tests/interop/peer/decrypt_packet.py`
+can be extended to derive them and open the Initial **without a keylog at all**.
+
+**That comparison decides the last hypothesis in this investigation.** If the bytes this client hashed differ from
+the bytes it sent, then:
+
+- the transcript is wrong, so the peer's Finished verification fails -- a TLS alert pywebtransport swallows;
+- while the packet decrypts perfectly -- which is what the independent decryptor showed;
+- and the defect is a re-encoding between "build" and "send", invisible to a pair that shares it.
+
+**Where this stands:** twenty-two measurements, five of my own that were wrong, and three artefacts (the hashed
+ClientHello, the sent packets, the peer's secrets) now captured in one place. The next round is one decryption and one
+comparison, and both tools are committed.
