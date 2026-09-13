@@ -861,3 +861,28 @@ Two rules are tested in both directions because each is easy to get backwards:
   cannot route.
 - **A server that never advertised `WT_ENABLED` refuses with 501** rather than serving a session the client
   could not have known about -- which is what makes the setting mean anything.
+
+## Addendum: WebTransport capsules (Phase 7, second part)
+
+**Phase 7's second part is on `main` at `9fe87b1`**: `include/webtransport/webtransport/capsule.h` reads and
+writes the CONNECT stream's control messages as RFC 9297 capsules, with the draft-16 registry -- the
+flow-control capsules, `DRAIN_WEBTRANSPORT_SESSION` (no value) and `CLOSE_WEBTRANSPORT_SESSION` (a four-byte
+error code and a reason of at most 1024 bytes). The suite count is 60 and the check count 78,904.
+
+Both ends enforce their own side of the close capsule: the writer refuses a reason longer than the draft's
+1024 bytes, so this build cannot send a close its own reader would refuse, and the parser refuses a value too
+short to hold the mandatory four-byte code, which is a malformed capsule rather than one with nothing to say.
+
+Three rules are now on their fourth, fifth and sixth appearance in this tree, and they are recorded as the
+project's **standing rules** rather than as each part's local choice:
+
+- **Incomplete is not malformed.** A stream delivers in pieces; `WT_ERR_TRUNCATED` with no error code, and the
+  caller that sees the stream end mid-unit reports the error. Applies to QPACK instructions, header sections
+  and now capsules.
+- **Unknown is handed on, not refused.** RFC 9297 has a receiver ignore a capsule it does not understand, and
+  HTTP/3 grows by extension frames; a codec that refused what it does not know would refuse the future.
+- **A bound is this endpoint's.** A value longer than the caller will buffer is `H3_EXCESSIVE_LOAD` (or
+  `WT_ERR_LIMIT`), never a peer error -- the peer has not broken a rule by sending something large.
+
+The packet layer is the deliberate exception to the first rule, because a datagram IS the unit; everywhere a
+stream carries the unit, "not yet" and "broken" have to stay apart.
