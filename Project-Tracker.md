@@ -1516,3 +1516,29 @@ so a session can be established and used. That is the next part, and it is the l
 claim the criterion.
 
 75 CTest tests (74 unit suites, 79,805 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: a real handshake between two sessions over loopback (WT-109)
+
+**WT-109** (P2, c99, runtime, tls, quic, tests) -- **CLOSED** on `main` at `de2c59b` (the fifty-ninth part): the
+runtime session driver is proven end to end. `test_runtime_session_pair` stands up two loopback UDP sockets and
+two sessions, arms one as a client and one as a server, and pumps both until the TLS 1.3 handshake inside QUIC
+Initial and Handshake packets is **confirmed on both sides with application keys installed**. It uses the
+repository's trust fixtures -- a real leaf, a real CA and a real signature -- so the client VALIDATES the server
+rather than trusting it, which is the difference between testing a handshake and testing a bypass. This is the
+plan's "run local IPv4 and IPv6 packet sessions" at the library level; the tools' own session loop is what
+remains before the CLI can claim it.
+
+Two details in the test are what make it a test rather than a hang, and both are worth copying. The socket is
+**waited on before each pump**, because a non-blocking receive finds nothing until the packet has actually
+arrived and a loop spinning faster than the loopback interface would finish before the first Initial packet did.
+And both the round count and the wait are **bounded**, so a driver that never completes FAILS rather than
+hanging the suite -- the first draft of the loop had a `break` at round zero that skipped the handshake
+entirely, and the assertions after the loop reported it immediately instead of the suite sitting there.
+
+One thing this part makes explicit rather than implicit: the same connection ID is used at BOTH ends, because
+that is what makes the Initial keys -- derived from it -- the same on both sides. A real deployment replaces the
+peer's ID with the one the server chooses, so **connection ID management during the handshake is still
+missing**, and it is the next transport gap after the HTTP/3 wiring. It is recorded here so it is found by
+reading the tracker rather than by reading a packet capture.
+
+76 CTest tests (75 unit suites, 79,833 checks, plus the sample), green in debug, release and ASan/UBSan.
