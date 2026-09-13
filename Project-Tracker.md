@@ -427,3 +427,25 @@ Three rules are worth recording because they are easy to get subtly wrong:
 
 `http3/role.h` was added rather than folded into the frame header: a role is not a frame property, and the
 request-stream constraints, the push frames and the WebTransport session layer all need it.
+
+## Addendum: the frame-per-stream table (Phase 5, fifth part)
+
+**Phase 5's fifth part is on `main` at `25f3940`**: `include/webtransport/http3/streams.h` is RFC 9114
+section 7.2's "which frame belongs on which stream" table in one place. The suite count is 43 and the check
+count 76,674.
+
+The reason it is one function rather than eight checks is that each of the section's eight frame subsections
+ends with the same sentence in its own words -- a frame on a stream it has no business on is
+H3_FRAME_UNEXPECTED -- and a rule stated eight times is a rule with seven places to forget it. Two of the
+rules turned out to be about the receiving endpoint's *role* rather than the stream, which is why
+`wt_http3_role_t` (added with GOAWAY last part) is a parameter here: section 7.2.7 makes MAX_PUSH_ID a
+client's frame and section 7.2.5 makes PUSH_PROMISE a server's, so receiving your own frame is the error in
+each case. A QPACK stream is refused before the table is consulted at all, because section 4.2 says those
+streams carry instructions rather than frames.
+
+Recorded because it is the second time this happened in two parts, and in the same direction: the first
+version of the MAX_PUSH_ID test asserted that a *client* may receive the frame, when section 7.2.7 says the
+opposite. The failing check was in the test, not the code -- which is the direction that costs nothing. It
+is worth noting that the two role-dependent rules are exactly the two the test got wrong, so the table
+would have been written correctly by reading the sections in order and incorrectly by pattern-matching from
+the other six.
