@@ -5404,3 +5404,42 @@ criterion's justification, written as a result rather than as an argument.
 **Remaining for the criterion:** the echo payload (`receivedBytes` is still 0, so the exchange is established and
 accepted but the message does not come back yet), and the other two containerized peers (`quinn`, `quiche`), which
 the harness from round 123 runs with one command each.
+
+## Addendum: the session is accepted end to end; the MESSAGE does not arrive (WT-135)
+
+**WT-135** (P1, c99, interop) -- with the connection-ID fix, the peer's own log shows the whole session path working
+and then stopping at exactly one place:
+
+```
+INFO ALPN negotiated protocol h3
+INFO Received WebTransport session request: Fm8OD9b73pi9-eislfhtFg for path '/'
+INFO Processing session request: session_id=..., stream_id=0
+INFO Routing session request for path '/' to handler 'echo'
+INFO Accepted WebTransport session: ...
+INFO SESSION_READY event received for session ...
+INFO Session ... is ready (path='/').
+INFO Starting handler for session ...
+INFO session ready path=/
+```
+
+and **nothing after it** -- no `stream in:`, no `datagram in:`. The client reports `client: ok, response 200,
+received 0 byte(s) on a stream`, so the CONNECT was accepted and the response read, and the message this tool then
+sends on its WebTransport stream never reaches the peer's handler.
+
+**That is a much smaller question than any of the last twenty-six**, and it has three candidates, all checkable with
+the artefacts already in the tree:
+
+1. the client's message is never sent -- `send_message` opens a bidirectional stream and writes the WebTransport
+   prefix plus the payload; the client's own stream counters (`streamsOpened`) and the packet log would say whether
+   a stream was opened and whether packets went out after the response;
+2. it is sent on a stream the peer does not accept as a WebTransport stream -- the prefix names
+   `request_stream_id` (0), and the peer's `stream_id=0` for the session matches, so this is the least likely;
+3. it is sent but the peer's handler is not yet attached to the stream -- the peer logged `session ready` before the
+   exchange, so this needs its own evidence.
+
+**The first measurement is the client's own counters plus the packet log**, both of which are already there: if
+`streamsOpened.bidi` is 1 after the handshake (only the CONNECT), the message was never sent; if it is 2 and packets
+went out, the question moves to the peer's handling.
+
+**Where this stands:** the interop criterion's first half is met -- a session established and accepted by an
+independent implementation -- and the second half (the exchange) is one counter away from being localised.
