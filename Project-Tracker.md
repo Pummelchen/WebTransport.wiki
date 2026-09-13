@@ -5932,3 +5932,46 @@ fixed, but a peer that really does end a frame early should lose the stream and 
 **State:** `main` at `7228b3b`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
 80,469 checks. Client direction: pywebtransport and quinn. Server direction: pywebtransport's client. quiche does
 not complete the handshake at all (WT-146).
+
+## Addendum: WT-158 closed -- a refusal is the APPLICATION close RFC 9114 asks for (WT-158, WT-159, WT-147)
+
+**WT-158 CLOSED** at `17d2959`. RFC 9114 makes a frame that ends part way through at FIN a connection error of type
+**H3_FRAME_ERROR**, so closing the connection was already right -- but this tree closed the **TRANSPORT** with
+**INTERNAL_ERROR**: a different frame (0x1e instead of 0x1d), a different code, and a peer that cannot tell which
+rule it broke. Every HTTP/3 refusal had that shape, because a handler's only way to refuse was to return a status
+and `deliver_to_handler` had a transport code and nothing else.
+
+* `wt_quic_connection_refuse_application` leaves an APPLICATION hint beside the transport one, and
+  `deliver_to_handler` closes with `wt_quic_close_application` when it is set. The encoder already emits the 0x1d
+  form with no frame-type field for that kind, so the bytes follow the state.
+* `wt_http3_driver_last_error` is how the code gets there: the driver records the HTTP/3 error of its last refusal
+  and `side_on_frame` -- the boundary between the two layers -- translates it. The routing body moved behind a
+  `route_quic_frame` that writes through `&driver->last_error`, so every return path records the code without
+  repeating itself. A refusal with NO HTTP/3 error (a caller's own bound, `WT_ERR_LIMIT`) leaves the connection's
+  default in force, because that is not an HTTP/3 error at all.
+
+**One trap, and it is the mirror of the memset lesson from WT-151:** "no error" is **not** zero in the HTTP/3 error
+space (`WT_HTTP3_NO_ERROR` is 0x100), so a zeroed `last_error` would have read as a refusal with code 0 and the app
+would have sent an application close for a bound. `wt_http3_driver_init` names it. Two rounds, two memsets, two
+different ways for a zero to mean the wrong thing.
+
+**Tests:** `test_an_http3_refusal_is_an_application_close` (kind, code, and -- through the encoder -- that the frame
+has no frame-type field) and `test_a_frame_that_ends_at_fin_names_the_http3_error` (H3_FRAME_ERROR for a truncated
+final frame, and *no* error for a frame that is merely incomplete). 1,084 checks in `test_quic_connection` and 53 in
+`test_http3_driver_streams`.
+
+**WT-159** (P2, c99, tests, conformance) -- **NEW.** The application-close rule is asserted at the QUIC layer and by
+the driver's recorded code, but no end-to-end path exercises it: nothing in this tree makes a peer break a rule and
+then checks what IT was told. The conformance tool stands both ends up in one process and already has a refusal
+scenario family -- one scenario where the peer sends a frame that ends at FIN, asserting that the offending stream's
+connection is closed with an APPLICATION close carrying H3_FRAME_ERROR, is the missing link.
+
+**WT-147** (P3, c99, tests, interop) -- still OPEN, and now with a second reason: a hostile peer would also let the
+interop runners assert what the peer was TOLD, not just whether the exchange completed.
+
+**WT-149** (P2, c99, quic, transport, tests) -- still OPEN: the empty `reset_stream_at` transport parameter draft-16
+section 3.1 requires of both roles.
+
+**State:** `main` at `17d2959`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,506
+checks. Both interop directions work: pywebtransport and quinn against our client, and pywebtransport's client
+against our server (session accepted, its message received, the server's answer delivered).
