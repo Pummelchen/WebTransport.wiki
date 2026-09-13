@@ -7008,3 +7008,73 @@ measuring the policy and not the plumbing. 82,350 checks over 82 programs; 90 CT
 With this, the send side has the ceiling the Known-Limitations page used to say it lacked: the durable C99 work
 still open is the interop matrix (`WT-153`: the server direction covers one peer) and the environmental items
 (`WT-134`, `WT-101`), plus the recorded 0-RTT/resumption scope decision (`WT-71`).
+
+## Addendum: WT-79 was already done, WT-175 lands parser fuzzing, and three rows are closed (WT-79, WT-175, WT-68, WT-71)
+
+**WT-79 CLOSED -- and it had been closed by a commit the row never mentioned.** The open-work table said "PARKED
+after a fourth attempt" and its Note ended with "the next session should spend its budget on WT-78 ... and return
+to this row only with a session that can instrument the connection tests properly". That session happened:
+`6496ad6`, "C99 Phase 4, thirty-sixth part: a client's Initial datagram reaches the minimum (WT-79)", landed BOTH
+halves of RFC 9000 section 14.1 and their tests, and the row was never touched again.
+
+The evidence, measured now rather than inferred: `src/quic/connection.c` pads a client's Initial datagram to
+`WT_QUIC_MIN_INITIAL_DATAGRAM_SIZE` by measuring and re-building (the fix the fourth attempt found -- aiming by
+arithmetic put the packet two bytes over the path's maximum), and discards an Initial packet carried in a datagram
+below that size, counting it; `test_client_initial_datagram_is_padded` asserts the datagram is exactly 1200 bytes
+and that the peer reads rather than discards it, and `test_short_initial_datagram_is_discarded` sends a hand-built
+undersized Initial and asserts the discard, the absence of a recorded packet number, and that the connection does
+not close. `test_quic_connection` is 2,273 checks, green.
+
+**A process finding worth its own number: the open-work table has no STATUS column.** Row WT-79's closure is
+buried at the end of a Note that is longer than most commits' messages, so a reader -- or the script that looks for
+the word "Closed" -- sees an open P2 for work that finished months of rounds ago. Recorded as `WT-174` below.
+
+**WT-175 CLOSED** at `d7df3ba` for PARSER FUZZING. The plan's required outputs include "unit, integration,
+fuzz/property, process, IPv4/IPv6, and external interop tests", and Phase 13 asks for "parser fuzzing for QUIC
+varints, QUIC frames, transport parameters, HTTP/3 frames, QPACK, capsules, and WebTransport stream prefixes".
+`tests/fuzz/` was an empty placeholder with a `.gitkeep`. The malformed-input corpora in the unit suites drive
+every parser with a deterministic pseudo-random stream, but they cannot SEARCH: they run a fixed set of fixed
+inputs on every build, so they prove the cases somebody thought of.
+
+`tests/fuzz/fuzz_parsers.c` is a libFuzzer harness whose first input byte selects one of eight families, so one
+target and one corpus cover all of them (a crash artifact has to be told which family it came from, so the family
+is printed before the parse when `FUZZ_VERBOSE` is set). It is driven two ways, and the second is the point:
+
+- **`fuzz_smoke`** links `fuzz_driver.c`, a deterministic xorshift driver with the same generator the malformed
+  corpora use, and runs **200,000 generated inputs in CTest on every toolchain** -- including under the existing
+  ASan+UBSan build, where an out-of-bounds read in any parser is a failure rather than a plausible value. The
+  corpus is generated rather than shipped, so the run cannot rot. Measured: 0.6 s.
+- **`fuzz_parsers`** links libFuzzer's own driver, built only when a probe says the compiler can link one. The
+  probe has NO `main`, because libFuzzer supplies one: the first version probed `-fsanitize=fuzzer` with a program
+  that had its own main and reported EVERY clang as unable to fuzz. The second version put the flag in
+  `CMAKE_REQUIRED_FLAGS`, which reaches the compile line and not the link line, and failed on the sanitizer
+  coverage symbols instead -- so the probe now compiles and links a real libFuzzer program with `execute_process`.
+
+The coverage-guided variant has run **105,127,873 executions in 91 seconds with no crash** (133 new corpus units,
+peak RSS 543 MB) against the Homebrew LLVM clang on this host; Apple's clang ships no `libclang_rt.fuzzer_osx.a`,
+which is exactly why the deterministic driver exists. Both targets take `--corpus DIR` and `--seed S`, so an
+exported corpus or a crash artifact replays byte for byte. Neither is installed: they are test artifacts. The mingw
+sweep compiles and links both (103 test/app sources), and `check-windows-build.sh` now links 88 PE32+ executables.
+
+**WT-68 and WT-71 are CLOSED by DECISION, which is what their own exit criteria allow.**
+
+- **WT-68** asked whether `C99/src/quic/` is ever built for XAIOS, which would need a `crypto_bearssl.c` behind
+  `crypto/crypto.h` plus a datagram layer over the capability-checked syscall API. **Decision: the two trees stay
+  separate.** The portable tree is the deliverable this plan describes and targets POSIX hosts with OpenSSL 3; the
+  XAIOS tree is already merged and tested on its own primitives (WT-6's answered work), and nothing in either is
+  blocked by the other. `crypto/crypto.h` remains the one-header boundary, so the decision can be revisited by
+  writing one file rather than by refactoring a layer.
+- **WT-71** asked for either session resumption with a PSK and binders, or an explicit decision. **Decision:
+  resumption and 0-RTT are out of scope for the C99 tree.** Nothing in draft-16 requires either; the plan's
+  Definition of Done asks for neither; `docs/COMPLIANCE-MATRIX.md` already records the `--` row and says why
+  ("the `early_data` and `pre_shared_key` extensions are NOT implemented and not exported ... a deliberate absence
+  rather than a gap in an implemented feature"), and the Swift rule that a server must refuse REMEMBERED 0-RTT
+  settings that reduce capacity has nothing to apply to here. The resumption master secret stays derived and
+  RFC 8448-tested, which is what makes the decision cheap to reverse.
+
+**WT-174** (P4, docs, tracker) -- **NEW, a process finding from closing WT-79.** The tracker's open-work table has
+no STATUS column: a row's closure is a sentence inside a Notes cell that can be longer than this addendum, so a
+reader (or a script) looking for "Closed" cannot tell a parked row from a finished one -- which is how WT-79 read
+as an open P2 after `6496ad6` landed it. Exit criterion: a status column, or a one-line closure marker as the FIRST
+thing in each Note (`**CLOSED at <sha>** ...`), plus a check that every addendum closure has a matching marker in
+the table. Until then this addendum is the index.
