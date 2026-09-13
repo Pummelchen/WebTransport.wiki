@@ -4822,3 +4822,37 @@ fixture.
 **This is the thirteenth measurement, and the first that requires a value from outside this tree.** Twelve layers,
 mechanisms and counters have been measured and cleared; the defect is now a single 32-byte value whose two
 derivations have to be compared. That is as narrow as this investigation can get without the comparison.
+
+## Addendum: the peer CAN log its own secrets, so the comparison is possible (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the last round's decisive measurement needed a value from outside this tree,
+and this round found where to get it: **aioquic can write an NSS keylog**.
+
+```
+>>> [n for n in dir(QuicConfiguration) if 'secret' in n.lower() or 'log' in n.lower()]
+['quic_logger', 'secrets_log_file']
+```
+
+`QuicConfiguration.secrets_log_file` writes the standard `CLIENT_HANDSHAKE_TRAFFIC_SECRET` /
+`SERVER_HANDSHAKE_TRAFFIC_SECRET` lines -- the peer's OWN view of the very value this client derives and the peer
+cannot use. Comparing the two is the differential test, and it needs no secret dumping from the C99 side beyond the
+one value under test.
+
+**One obstacle, and its shape:** the server the Swift tree's container uses is
+`pywebtransport.create_development_server(host, port, generate_certs)` -- three arguments, no configuration
+passthrough, so there is no way to hand it a `secrets_log_file`. The answer is a **minimal aioquic peer of our own**
+in `tests/interop/peer/` (the same library, the same protocol, ~60 lines, with `secrets_log_file` set and a
+`/` echo route), which is a better fixture for this investigation anyway: it can log what it wants, at the level it
+wants, and it is ours to instrument.
+
+**The plan for the next round, in order:**
+
+1. write that peer (aioquic's HTTP/3 server example is the starting point, with WebTransport enabled and a keylog);
+2. run the C99 client against it and capture both the peer's keylog and this client's `client_handshake_secret`;
+3. compare. Equal means the secret is right and the packet is the difference (and one captured packet becomes the
+   fixture); different means the transcript or the ECDHE input differs, and the two derivations name which.
+
+**Where the investigation stands:** thirteen measurements have cleared every layer, mechanism and counter between
+the socket and the request; the defect is one 32-byte value with two derivations, and the next round has both of them
+in hand. The `SERVER_EXPECT_FINISHED` state the peer never leaves is the anchor: whatever the comparison finds has to
+explain that single fact.
