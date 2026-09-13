@@ -931,3 +931,26 @@ one byte. This is the second time in Phase 7 that a small-number case hid a size
 constant flags were the first), and the pattern is worth stating plainly: **anywhere this tree writes a length,
 the length must be measured, never assumed** -- and the tests must include values that cross every varint
 boundary, not just convenient small ones.
+
+## Addendum: WebTransport stream and datagram framing (Phase 7, fifth part)
+
+**Phase 7's fifth part is on `main` at `6f5a156`**: `include/webtransport/webtransport/framing.h` is the
+draft's stream prefix (type 0x41 or 0x54, then the session ID) and its datagram frame (a quarter stream ID,
+then the data). The suite count is 63 and the check count 79,032.
+
+Two things are worth recording. First, the identifier is checked for **shape** rather than value: a session ID
+is the CONNECT stream's, so it is client-initiated and bidirectional, and a prefix naming anything else
+describes a session that cannot exist rather than one this endpoint has not heard of -- a distinction that
+matters because the first is the peer's error and the second is not.
+
+Second, the two halves sit on **opposite sides of the standing rule about incomplete input**, deliberately: an
+incomplete stream prefix is `WT_ERR_TRUNCATED`, because a stream delivers in pieces, while a datagram that does
+not hold its quarter ID is malformed, because a datagram IS the unit. Writing that down as a table rather than
+per part is what keeps the next layer from picking the wrong side.
+
+The test-vector mistake is the third varint-boundary incident in this phase and is recorded as a rule: the
+stream type 0x41 is above 63, so its varint is TWO bytes and the first byte is not the type. My test compared
+the first byte with the value, and the hand-built prefix in the same test was a byte short for the same
+reason. Both QPACK's prefix flags and the flow-control capsule length were the earlier two. **Tests for
+anything varint-shaped should be written across the 63, 16383 and 1073741823 boundaries first**, because
+those are where this tree keeps finding things.
