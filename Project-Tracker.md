@@ -6261,3 +6261,55 @@ both directions -- a `MAX_DATA` capsule raises the send limit that the endpoint 
 streams off, a close ends the session with the peer's code, and a capsule the framing cannot make sense of is a
 named refusal rather than a dropped credit. Asserted end to end through a real connection, and with the tree's own
 client sending the flow-control capsule a correct peer would send.
+
+## Addendum: WT-164 CLOSED -- the CONNECT stream's capsules are read, applied and asserted on the wire (WT-164, WT-165)
+
+**WT-164 CLOSED** at `28e1fb7`, in three commits, one per layer. The layering is what made it tractable, and it is
+also what the defect was hiding behind: the tree had a tested capsule CODEC and no wiring, so every layer looked
+finished on its own.
+
+* **The driver** at `9651822`. `wt_http3_driver_mark_capsule_stream(driver, stream_id, headers_pending)` says a
+  stream is a WebTransport CONNECT stream, and after its single HEADERS frame the rest of it goes to the
+  stream-data sink. The flag is not decoration: a client marks its request stream when it sends the CONNECT (the
+  RESPONSE is the frame still to come) while a server marks the peer's stream when it accepts the request (whose
+  HEADERS it has just read), and `start_session` makes the client's mark itself before the request goes out. The
+  receive path asks at the top of the frame LOOP and not only on entry, because the response HEADERS and a capsule
+  may arrive in one STREAM frame -- and the sink is free to make the mark from inside the HEADERS delivery, which
+  is exactly what a server does. 9 new checks in `test_http3_driver_streams`; verified load-bearing (7 fail with
+  the server's mark removed).
+* **The session** at `c1298aa`. `wt_webtransport_session_on_capsule_bytes` applies what the lifecycle machine owns
+  -- a drain, a close, the first close's code -- and hands the rest to an observer, because the flow-control
+  grants belong to whoever enforces them. Two rules are about the buffer rather than the bytes: the walker decodes
+  into a COPY of the cursor and commits only on success, so a capsule that has not fully arrived leaves the
+  caller's cursor on its first byte; and the bound on one capsule is the CALLER's parameter, because passing the
+  bytes PRESENT as that bound (my first attempt) would have called every split capsule excessive load. 65 checks in
+  `test_webtransport_session`, up from 46.
+* **The applications** at `28e1fb7`. `apps/support/capsule_stream.{c,h}` is the one implementation both CLI tools
+  and the conformance tool's pair harness use, so "the session's capsules" cannot mean two things. The tools keep a
+  session (established by the response on the client, by the accept on the server) and report what the peer said on
+  the CONNECT stream -- `peerMaxDataSet`/`peerMaxData`, `peerDrained`, `peerSessionClosed`/`peerSessionCloseCode`
+  -- because a session close leaves the QUIC connection open and a transport-level report cannot show it.
+
+**The end-to-end evidence** is `scenario_capsules.c` over a real loopback connection with a real handshake: the
+client's MAX_DATA capsule moves the limit the server enforces to 65536, then the server drains (new streams stop)
+and closes with application code 0x42, which the client reports. Both rows are load-bearing: without the server's
+mark the grant row fails with `set=0, value=0, capsules=0` -- the capsule skipped as an unknown frame, which IS the
+defect -- while the drain/close row is unaffected because that direction settles through `start_session`. The
+interop runner was re-run to check the new reporting against a real peer: pywebtransport/aioquic completes a
+session with `wt-server-c99` and reports `peerMaxDataSet:false`, so it sends no capsules after the response and the
+new fields change nothing about that run -- read from what moved rather than assumed.
+
+**WT-165** (P2, c99, http3, webtransport, cli) -- **NEW, and it is the half of the refusal path WT-164 did not
+close.** A capsule this endpoint refuses cannot currently be NAMED to the peer. `wt_capsule_stream_apply_flow`
+returns WT_ERR_PROTOCOL when a grant does not strictly increase (section 5.1's flow-control error, code
+`0x045d4487`), and the walker returns WT_ERR_LIMIT with `H3_EXCESSIVE_LOAD` for a capsule past the caller's bound
+-- but `wt_capsule_stream_on_bytes` has no `out_error` at all, so `H3_EXCESSIVE_LOAD` is DISCARDED, and an
+application-level refusal has no way to reach the driver's `last_error`, which is the only channel that states an
+HTTP/3 code to a bound connection. The result today is a connection closed with INTERNAL_ERROR, and a session-level
+flow-control violation that should close the SESSION with the draft's own code closing the connection instead.
+Exit criterion: a capsule past the bound closes the connection naming `H3_EXCESSIVE_LOAD`; a grant that does not
+strictly increase closes the session with `WT_WEBTRANSPORT_FLOW_CONTROL_ERROR` while the connection stays up; and
+both are asserted over a real connection, on the end that refused AND on the end that is told.
+
+**State:** `main` at `28e1fb7`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 50 of 50 conformance
+scenarios; 26 of 26 draft-16 matrix rows; pywebtransport/aioquic completes a session in both directions.
