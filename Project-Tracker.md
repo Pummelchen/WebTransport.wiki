@@ -119,3 +119,6 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   when loss detection declares its packet lost. The same shape the CRYPTO stream uses. The test also
   records two rules worth keeping: an ACK must be in the SAME packet number space as the packets it
   acknowledges, and a burst of losses reports several packets in send order.
+
+- **Part 30**: STOP_SENDING, the other half of cancellation -- the receiver asks the peer to stop, once and
+  only on a stream it receives on, with a frame that could not be sent leaving the stream unchanged.
