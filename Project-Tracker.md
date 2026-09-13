@@ -1982,3 +1982,31 @@ for Phase 9's completion criteria is the TOOLS' loop: `--listen`/`--connect` cal
 `unsupported` session entries into real ones.
 
 77 CTest tests (76 unit suites, 79,937 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the conformance tool runs real IPv4 and IPv6 sessions -- Phase 9's criteria met (WT-123)
+
+**WT-123** (P1, c99, cli, runtime, tls, http3, tests) -- **CLOSED** on `main` at `bb68f94` (the sixty-eighth part):
+**the plan's Phase 9 completion criteria are met.** `wt-conformance-c99 --scenario all` stands up two endpoints in
+ONE process over loopback -- a GENERATED and PINNED identity (no test fixtures), a real TLS 1.3 handshake inside
+QUIC, an extended CONNECT accepted by the draft-16 layer, the response, an 11-byte message on a WebTransport
+stream and a message as a datagram -- on **IPv4 and IPv6**, and reports:
+
+    {"summary":{"total":5,"passed":5,"failed":0,"unsupported":0}}    exit 0
+
+The two session scenarios that were `unsupported` from Phase 8's report onwards are now genuinely run. IPv6
+reports `unsupported` WITH ITS REASON on a machine that has no IPv6 loopback -- a fact about the machine rather
+than a failure of the code, which is the distinction the report's design was built around (WT-106).
+
+Three things make this a criterion rather than a demonstration, and they are the ones to keep: the tool is run
+by **CTest** (`wt_conformance_scenarios`, 78 tests now), so the claim is checked on every build; the identity is
+generated and pinned rather than borrowed from the repository's test data, so the scenario runs where the tool
+does; and the exchange is the WHOLE one -- handshake, CONNECT accepted, response, stream message, datagram --
+the same path the library's pair test proves, now reachable from a command line.
+
+**Phase 9 remains open only for the client and server tools' own loops** (`--listen`/`--connect`, `--message`,
+`--timeout-ms`, `--json`), which reuse exactly the pieces this scenario is built from: the runtime session, the
+HTTP/3 driver, the self-signed identity generator and the report. The conformance criterion -- "CLI tools run
+local IPv4 and IPv6 packet sessions" and "stable machine-readable scenario output" -- is met today.
+
+78 CTest tests (76 unit suites, the API sample and the conformance scenarios), green in debug, release and
+ASan/UBSan.
