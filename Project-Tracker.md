@@ -3598,3 +3598,40 @@ handshake is confirmed".
 
 Nothing is claimed as met; what changed is that the question is now about one frame and one accessor rather than
 about the peer's packets in general.
+
+## Addendum: the peer DOES confirm us -- and the change that showed it needs both ends at once (WT-135, WT-142)
+
+**WT-135** (P1, c99, interop) -- the question from last round is **answered, and by experiment**: aioquic *does*
+send HANDSHAKE_DONE and this client *does* process it. The proof is what appeared when the client stopped waiting
+for confirmation before it was willing to speak:
+
+```json
+{"status":"timeout","established":true,"connectAccepted":false,"receivedBytes":0,
+ "firstReceiveError":"ok","receiveErrors":0,"packetsSeen":8,"packetsDiscarded":3,
+ "keys":{"initial":false,"handshake":true,"application":true},"handshakeState":"connected"}
+```
+
+**`"established":true`** -- the session reached the CONFIRMED state against a foreign implementation for the first
+time. So the previous round's "CONNECTED and never confirmed, even with twenty seconds" was not a missing or
+dropped frame: the client was **sitting in its handshake loop waiting for confirmation before doing anything**,
+and its own progress was what the confirmation depended on. A QUIC client may send 1-RTT data as soon as its
+handshake completes (RFC 9000 section 7 makes confirmation about discarding Handshake keys, not permission to
+speak), and the loop did not allow that.
+
+**WT-142** (P2, c99, cli, runtime, tests) -- **OPEN, scoped by this round's failure.** The one-sided version of
+that change (the CLI's client loop waiting for `wt_quic_handshake_is_connected` instead of
+`wt_runtime_session_established`) made the interop session reach CONFIRMED but **broke the local pair**: the three
+CLI session tests stalled for their full timeout, because the C99 server's own readiness notion still waits for its
+completion state, so the client's CONNECT arrives before the server is in its serving loop. **The change was
+reverted rather than left half-applied**, and the tree is exactly as committed (`git diff` empty) with 85 CTest
+tests green in all three configurations.
+
+The task is therefore not "make the client stop waiting" but "**separate handshake-done from confirmed, in the
+runtime's accessors and in both tools, in one pass, with the three CLI session tests in the loop**" -- which is
+what this project's own rule says about a change that reaches several call sites.
+
+**One more observation worth keeping:** while the scratch build directory was under load from parallel container
+builds, `wt_cli_session_datagram` stalled to its 13-second timeout while `wt_cli_session_stream` passed, and both
+were green again in the scripted build. The CLI session tests are timing-sensitive under CPU contention, which is
+worth knowing before reading a single red run as a defect -- and is itself a reason the readiness notions should be
+explicit rather than emergent.
