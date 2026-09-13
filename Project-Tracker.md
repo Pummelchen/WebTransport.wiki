@@ -548,3 +548,22 @@ validation rather than by a failing test:
 - C.4.1 prints two hex blocks -- the encoded header block and a per-representation decoding walk -- so the
   extractor has to take the first and stop at the blank line, or it splices the block together with its own
   explanation (the first version read 28 bytes for a 12-byte string).
+
+## Addendum: QPACK's Huffman encoder (Phase 6, fourth part)
+
+**Phase 6's fourth part is on `main` at `a0316f7`**: `wt_qpack_huffman_encode` writes the same generated
+table the decoder reads and pads the final byte with one-bits (the EOS prefix, RFC 7541 section 5.2).
+`wt_qpack_huffman_encoded_size` exists because the code is not a fixed width, so a caller that guessed
+would either overflow its buffer or refuse a string that fits. The suite count is 48 and the check count
+78,373.
+
+The point worth recording is the one the test makes: **a round trip is not evidence here.** An encoder and a
+decoder that share a wrong table round-trip perfectly, and this project has already had one table bug that a
+self-consistent test would have missed (the static table extraction, part 45's `:method` index). So the
+verification is the RFC's own appendix C.4.1 plaintext encoding to exactly the twelve bytes the RFC prints,
+which neither side can satisfy by agreeing with the other, followed by an exhaustive pass over all 256
+symbols to cover the five-bit codes, the thirty-bit ones and the bit packing across byte boundaries.
+
+That is the general shape for the remaining QPACK work: every table, every representation and every dynamic
+state change needs a check that comes from outside this implementation, because QPACK's whole failure mode is
+two peers disagreeing quietly.
