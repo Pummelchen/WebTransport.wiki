@@ -5163,3 +5163,38 @@ had all along: RFC 9001's vectors cover the INITIAL epoch, and nothing covers HA
 
 **Where this stands:** nineteen measurements, five of my own that were wrong, three artefacts agreeing (secrets,
 packets, derivations), one question left, and now one bounded plan for it rather than a queue.
+
+## Addendum: the packet OPENS with the peer's own secret -- independently (WT-135)
+
+**WT-135** (P1, c99, quic, tls, interop) -- the second implementation was written and run, and it settles the last
+three rounds:
+
+```
+pn_length=1: OPENED, packet_number=0, plaintext=060024140000203cdab8a35b110d1a2ae91d09ebe0c8b2a1
+```
+
+That is the first Handshake packet this client sent, opened with the `CLIENT_HANDSHAKE_TRAFFIC_SECRET` from the
+**peer's own keylog**, by `tests/interop/peer/decrypt_packet.py` -- which derives `quic key`/`quic iv`/`quic hp`,
+removes header protection and opens the AEAD without using a line of this tree's code. Read as RFC 9000 frames and
+RFC 8446 messages:
+
+- `06` CRYPTO frame, `00` offset 0, `24` length 36;
+- `14 000020` TLS HandshakeType `0x14` (**Finished**), length 32 -- 32 bytes of verify_data, exactly what a Finished
+  is.
+
+**So the packet is well formed, correctly numbered, correctly protected with the key the peer derived, and carries
+exactly the Finished it should.** Three rounds of suspicion about the packet end here.
+
+**What that relocates the defect to: the CONTENT of the Finished rather than its carriage.** A Finished's
+verify_data is a transcript hash; if this client's transcript hash differs from the peer's, the peer decrypts the
+packet *fine* and then rejects the Finished -- which is a TLS alert, and aioquic's DEBUG log would say so if it
+reached that point. **The peer's log has to be re-read around this packet**, because "Decryption key is not
+available" (what was seen) and "the Finished is wrong" (what the evidence now points at) are different failures.
+
+**And the tools this took are worth keeping:** `WT_QUIC_PACKET_LOG` writes the packet bytes, the keylog peer writes
+the peer's own secrets, and `decrypt_packet.py` is the independent implementation. Together they can answer, for any
+packet on the wire, what it *is* -- which is what seventeen rounds of this investigation were missing.
+
+**Where this stands:** twenty measurements, five of my own that were wrong, and the first positive result of the
+whole interop effort: **this client's QUIC Handshake packet is CORRECT, verified by a second implementation using
+the peer's own key.** The remaining question is one TLS verify_data.
