@@ -4750,3 +4750,36 @@ mask applied to the wrong bytes, produces exactly this.
 every layer above and below measured and cleared. The next round's first action is to parse our own Handshake
 packets off the wire and check the two numbers the AEAD depends on -- the packet number and the header bytes -- since
 everything else about them is already verified against RFC 9001's vectors.
+
+## Addendum: the negotiated suite and the configured AEAD DO match -- so the target is the packet (WT-135, WT-143)
+
+**WT-135** (P1, c99, quic, tls, interop) -- the last cheap asymmetry is checked and it is not one:
+
+```c
+#define WT_TLS_CIPHER_SUITE WT_TLS_CIPHER_AES_128_GCM_SHA256   /* src/tls/session.c */
+config->aead = WT_AEAD_AES_128_GCM;                            /* the callers */
+```
+
+The suite this client offers -- and therefore the one the peer must select, since the ClientHello lists exactly one
+-- is AES-128-GCM-SHA256, and the AEAD the QUIC layer protects with is AES-128-GCM. **They match**, so the packet
+protection inputs agree and the asymmetry is not there.
+
+**That leaves exactly one place**, and it is the one the last round named: the **packet itself** -- the truncated
+packet number, the header-protection mask, or the nonce's packet number -- since the secrets, the labels, the
+directions, the AEAD and the transcript have all been measured and cleared.
+
+**WT-143 stands as recorded** (the AEAD comes from configuration rather than from the negotiated suite, which RFC
+9001 section 5.2 requires): it is not this interop's cause today, because the ClientHello offers one suite, and it
+is exactly the kind of latent defect that a single-suite ClientHello hides. Fixing it is a small change with no
+behavioural difference today, and the reason to do it is the second suite, not this bug.
+
+**The next action, unchanged and now the only one:** parse a Handshake-level packet this client sent, with this
+tree's own packet reader, and check the packet number and header bytes the AEAD depends on -- or run the Swift client
+against the same verbose peer for a working reference and diff the two handshakes. Both are measurements; neither is
+a hypothesis.
+
+**Where the investigation stands after twelve measurements:** QUIC loss, HTTP/3 framing, stream types and ids, QPACK
+content, the SETTINGS payload, the TLS transcript, the key directions, the protection labels, the AEAD, the ACK path,
+the state of the peer's TLS machine and the installation convention have each been measured -- and each was invisible
+to the 80,242 checks that run both ends of the same code. The defect now has a single sentence: **the peer cannot
+decrypt the Handshake-level packets that carry this client's Finished, while this client decrypts the peer's.**
