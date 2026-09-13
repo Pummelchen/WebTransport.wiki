@@ -886,3 +886,28 @@ project's **standing rules** rather than as each part's local choice:
 
 The packet layer is the deliberate exception to the first rule, because a datagram IS the unit; everywhere a
 stream carries the unit, "not yet" and "broken" have to stay apart.
+
+## Addendum: the WebTransport session lifecycle (Phase 7, third part)
+
+**Phase 7's third part is on `main` at `5c26e4e`**: `include/webtransport/webtransport/session.h` is the
+draft's three rules about what a session may *do*, as opposed to what its bytes say. The suite count is 61 and
+the check count 78,939.
+
+The rules: after a drain in either direction no new stream may start (existing ones may finish); after a close
+nothing at all; and the FIRST close's code is the one the session reports, however many more arrive. The last
+is the one with a test of its own -- a session closed with 0x1234 that then receives 0x99 still reports 0x1234,
+because an implementation that let the latest close win would hand a caller an application error code that
+never ended anything.
+
+Two details are recorded because each is a place where a state machine usually grows a special case:
+
+- **A stream that simply ends has no application code**, which is not the same as a close whose code is zero.
+  The flag that keeps them apart is why a caller can tell "the peer closed with an error code of 0" from "the
+  peer went away".
+- **Every transition after the close is refused**, and a drain or close before the response went out is a
+  caller error rather than a transition. Inventing a state for a session that does not exist yet would let a
+  caller half-open one, which is the kind of state a protocol layer should never be able to reach.
+
+With the request decision, the capsules and the lifecycle, the draft-16 session layer has its skeleton. What it
+still needs is the per-session accounting the draft requires -- the streams and datagrams a session carries,
+and the flow-control capsules that bound them -- and then Phase 8's public C API can expose it.
