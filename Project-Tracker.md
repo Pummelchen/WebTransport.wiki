@@ -2659,3 +2659,28 @@ middle.
 The scenario list is now **35, 0 failed, 0 unsupported**; 84 CTest tests green in debug, release and
 ASan/UBSan in every configuration, and all six check scripts pass. The gap to the Swift suite is its
 interop matrices, its release checks and its multi-session isolation.
+
+## Addendum: two sessions in one connection, and the datagram that belongs to neither (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**: **thirty-seven scenarios** against the Swift suite's
+forty. Two landed on `main` at `fb49e6d`, and they are the first here that ask a question about MORE than one
+session -- every scenario before them was one session, so "does one session's state move another's" could not
+be asked at all:
+
+- `multi-session-isolation` -- sessions 0 and 4 (quarter stream ids 0 and 1) in one connection. A datagram
+  for each reaches its own session and leaves the other untouched; a close on the first moves the first to
+  `CLOSED` with its own code and refuses it new streams, while the second stays `ESTABLISHED` with no close
+  code and still allows new streams.
+- `datagram-unknown-session` -- quarter 2 is session 8, which this endpoint does not have. The datagram is
+  **dropped**, and both live sessions are exactly as they were: dropping is not delivering to a neighbour.
+
+**Where the boundary is was written down rather than glossed.** The library owns the framing and the naming:
+`wt_webtransport_datagram_parse` returns the quarter stream id and
+`wt_webtransport_session_id_from_quarter` turns it into the session id -- but which session OBJECT that id
+names is the receiver's own table, as it is for a CONNECT. The scenario therefore writes the table out in the
+open and asserts library values (the mapping, the per-session state) rather than routing through a helper that
+would have been testing itself.
+
+37 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass. The remaining gap to the Swift suite is its five interop matrices and its release checks, both
+of which need tooling this tree does not have yet.
