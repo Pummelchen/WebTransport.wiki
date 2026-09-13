@@ -4856,3 +4856,36 @@ wants, and it is ours to instrument.
 the socket and the request; the defect is one 32-byte value with two derivations, and the next round has both of them
 in hand. The `SERVER_EXPECT_FINISHED` state the peer never leaves is the anchor: whatever the comparison finds has to
 explain that single fact.
+
+## Addendum: the keylog peer exists, and the first run says why it produced nothing (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- both halves of the differential test now exist in the tree:
+
+- `tests/interop/peer/aioquic_peer.py` and `Dockerfile.aioquic` -- the smallest aioquic peer that completes a
+  handshake and writes an **NSS keylog**. It does not serve WebTransport, because the question is the handshake
+  secret and that is settled long before a request; what it adds over the pywebtransport container is
+  `configuration.secrets_log_file`, which pywebtransport's three-argument development server cannot be handed;
+- **`WT_TLS_SECRET_LOG=<path>`** makes the C99 client append its own `CLIENT_HANDSHAKE_TRAFFIC_SECRET` to that path
+  in the same format -- a diagnostic gated by an environment variable and documented as one, because it writes a
+  traffic secret to a file.
+
+**The first run produced NO keylog lines on either side**, and the likely reason is already recorded from an earlier
+round: the client was told to connect to `wt-keylog:54010`, a **non-loopback** address, and
+`--trust local-development` refuses to bypass certificate verification for one --
+
+> "the development bypass is refused for a non-loopback address"
+
+-- which is exactly the message this harness produced the first time it was tried. The working harness puts the
+client in the **peer's network namespace** and connects to `127.0.0.1`, and the next run does the same. That is a
+harness setting, not a code change.
+
+**So the next round is one command:** run the client with `--network container:wt-keylog`, the keylog mounted, and
+`WT_TLS_SECRET_LOG` set; then compare the two `CLIENT_HANDSHAKE_TRAFFIC_SECRET` values. Equal means the secret is
+right and the packet is the difference; different means the transcript or the ECDHE input is, and the two
+derivations name which.
+
+**Where the investigation stands:** thirteen measurements have cleared every layer, mechanism and counter between
+the socket and the request, and the fourteenth now has both sides of the value in hand -- with the peer's
+`SERVER_EXPECT_FINISHED` as the fact any answer has to explain.
+
+86 CTest tests green in debug, release and ASan/UBSan.
