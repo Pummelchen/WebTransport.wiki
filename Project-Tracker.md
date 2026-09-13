@@ -1881,3 +1881,29 @@ and the client's sink is already told which stream carries the exchange, so the 
 `test_runtime_session_pair` asserts the whole exchange without being rewritten.
 
 77 CTest tests (76 unit suites, 79,896 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: a self-signed identity for local development (WT-119)
+
+**WT-119** (P3, c99, tls, tests) -- **CLOSED** on `main` at `128baf3` (the sixty-fifth part): `tls/self_signed.h`
+generates in memory what a local development server needs -- an ECDSA P-256 key and a certificate for the
+loopback names, both DER, plus the SHA-256 fingerprint that makes the certificate useful. The fingerprint is the
+design rather than a convenience: a self-signed certificate is trusted by NOTHING by definition, so a client can
+only reach it by PINNING that value (`WT_TLS_TRUST_PINNED_CERTIFICATE`) or through the development bypass, which
+the trust layer already restricts to loopback names. One call therefore produces both halves of a local setup,
+which is what `--listen --trust local-development` needs and what the conformance tool's session scenarios need
+without borrowing the repository's test fixtures.
+
+Two details are the ones to keep. The identity and the certificate handed to the handshake and to the trust
+check are built by SEPARATE calls that point into the generated buffers, so no structure ever contains a pointer
+to itself -- a self-referential struct is one `memcpy` away from pointing at somebody else's stack, which is the
+same class as WT-111's server identity on a returning frame. And the generator compiles against OpenSSL
+unconditionally, like the trust layer beside it: a stub generator next to a real trust layer would be a promise
+the build cannot keep. (The first draft DID guard on a feature macro that this build never defines, and the test
+reported `WT_ERR_UNSUPPORTED` -- a useful five minutes: the guard was a fiction.)
+
+The test is a CLOSED LOOP rather than a self-comparison, which is the only kind worth having for a certificate:
+it generates, pins what the generator returned, has the trust layer accept it, checks that a different pin is
+refused, that no pin at all is refused, and that two generations differ. A generator tested against its own
+output proves nothing about whether anything can trust it.
+
+77 CTest tests (76 unit suites, 79,922 checks, plus the sample), green in debug, release and ASan/UBSan.
