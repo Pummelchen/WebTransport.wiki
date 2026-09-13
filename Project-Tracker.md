@@ -2068,3 +2068,32 @@ written when it finishes and the client cannot learn a chosen port from it in ti
 a suite with several would need the port passed through a file.
 
 79 CTest tests, green in debug, release and ASan/UBSan.
+
+## Addendum: Phase 10 begins -- a malformed-input corpus for the layers above QUIC (WT-127)
+
+**WT-127** (P3, c99, http3, qpack, webtransport, tests) -- **CLOSED** on `main` at `ceafe68` (the seventieth part):
+**Phase 10's first mirrored test group.** The QUIC parsers have had a fuzz-style corpus since Phase 1 -- a
+deterministic pseudo-random byte stream, with the assertion that a refusal is a STATUS and never a crash -- and
+the layers above them were owed the same treatment. `test_http3_malformed` feeds 4,000 generated inputs to the
+HTTP/3 frame decoder, the SETTINGS parser, the WebTransport capsule decoder AND the value parsers for the
+capsules it decodes, the datagram parser, the QPACK field-section decoder with **no dynamic table** (the
+strictest configuration, where a section referencing a table this endpoint does not have must be refused rather
+than read against indices that do not exist), the draft-16 request validator on whatever decoded, and the HTTP/3
+driver's stream classifier and frame-boundary reassembler.
+
+Under AddressSanitizer and UndefinedBehaviorSanitizer this is the test that matters: a read past a buffer there
+is a failure rather than a plausible value, which is why the corpus -- rather than a hand-written list of cases
+-- is how this project covers the case nobody thought of.
+
+**Two findings from writing it, and both are the lesson this tracker keeps recording.** The corpus asserts that
+it refuses AND accepts, because a generator change that made every input valid would silently turn the suite
+into a no-op -- but the proportions are asserted as they ARE rather than as guessed: a capsule decoder ACCEPTS
+most of the corpus (an unknown capsule type with a length that fits is a VALID capsule: RFC 9297 tells a
+receiver to ignore what it does not understand), and the stream classifier ACCEPTS an unknown stream TYPE for
+the same reason (section 6.2.1). The first version asserted "refused > accepted" in both places and failed,
+which is the fourth time in this project that an expectation about a parser's behaviour was wrong while the
+parser was right. And where the corpus IS a refusal corpus by construction (a random field section against an
+empty dynamic table), the test now says so instead of pretending to be balanced.
+
+79 CTest tests (77 unit suites, 79,946 checks, plus the API sample and the CLI session), green in debug, release
+and ASan/UBSan.
