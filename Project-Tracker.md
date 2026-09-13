@@ -1907,3 +1907,32 @@ refused, that no pin at all is refused, and that two generations differ. A gener
 output proves nothing about whether anything can trust it.
 
 77 CTest tests (76 unit suites, 79,922 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: a change that was reverted, and why that is the right outcome (WT-120)
+
+**WT-120** (P2, c99, http3, tests) -- **OPEN**: the `--exchange stream` classification for WebTransport
+BIDIRECTIONAL streams, with its implementation withdrawn.
+
+**What the piece needs.** A WebTransport bidirectional stream is a peer-initiated bidirectional stream whose
+first bytes are the draft's `0x41` prefix followed by the session ID -- the bidi twin of the `0x54` the
+unidirectional path already classifies. The driver's bidirectional branch therefore has to tell it apart from a
+request stream's QPACK prefix BEFORE routing it, and a WebTransport stream must name the session this endpoint
+serves, or it is refused rather than delivered to the wrong one.
+
+**What happened.** That classification was implemented (`wt_http3_driver_set_session_id` beside it, a
+unit test feeding both shapes through one entry point) and it **SEGFAULTED in the RELEASE build** while the debug
+and sanitizer builds passed. The change was REVERTED rather than debugged to a deadline: a crash that appears in
+one configuration is exactly what the four-configuration loop exists to catch, and a segfault in a frame path is
+the worst place to be unsure about. The tree is back to the last verified state -- 77 CTest tests, green in debug,
+release and ASan+UBSan -- and no part of this round was committed as working.
+
+**The rule it earned, now in the plan and here:** a frame path is changed with ALL THREE build configurations in
+the loop BEFORE anything is committed. The sanitizers catch memory errors in code that RUNS; a path reached only
+by a release-mode test may not run the same way at all, and "the sanitizer run was clean" is not evidence about
+a configuration that was never built. This is the same shape as the measurement lessons already in this tracker
+(WT-110, WT-115): the question is not only WHAT was measured but WHERE, and now also WHICH BUILD.
+
+**Next attempt, with that rule applied:** implement the classification again, in smaller steps -- first the
+prefix parse and the session check alone with its unit test (all three modes), then the routing change -- and
+keep `test_http3_driver` in the release configuration every time. The design note is above; what failed was the
+implementation, not the design.
