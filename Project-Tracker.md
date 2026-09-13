@@ -567,3 +567,27 @@ symbols to cover the five-bit codes, the thirty-bit ones and the bit packing acr
 That is the general shape for the remaining QPACK work: every table, every representation and every dynamic
 state change needs a check that comes from outside this implementation, because QPACK's whole failure mode is
 two peers disagreeing quietly.
+
+## Addendum: QPACK's field line representations (Phase 6, fifth part)
+
+**Phase 6's fifth part is on `main` at `5a547bd`**: `src/http3/qpack_field.c` reads and writes all seven of
+RFC 9204 section 4.5's forms. The suite count is 49 and the check count 78,410.
+
+The decision that shaped the API is that the **type says which table a line needs** -- static, dynamic or
+post-base -- instead of the decoder assuming. Resolving a dynamic index against the static table is the
+mistake that silently produces a different header section, and it is invisible in any exchange because both
+sides believe they are right. So the two static forms resolve to a name through
+`wt_qpack_field_line_static_name`, while the dynamic and post-base forms return `WT_ERR_STATE` until the
+dynamic table part consumes them deliberately.
+
+Two smaller decisions, both about not taking a decision that belongs to a later layer: the decoder PEEKS
+the first byte rather than reading it, because each form's index (and the literal form's name length) is an
+integer whose prefix lives in that byte and the integer primitive is what reads it; and the N bit and the H
+bits travel in the parsed line rather than being acted on, exactly as the string primitive reports Huffman
+coding rather than decoding it.
+
+Two mistakes of mine in this part, recorded because both are cheap to repeat: a test decoded from an
+uninitialised buffer (the encoder's output lived in the helper's own array, so the helper's assertion passed
+while the decode read garbage), and a hand-written "truncated value" vector began with `0xc1`, which is the
+INDEXED prefix rather than the name-reference prefix it was meant to exercise. The first was caught by the
+test's own assertions, the second by the assertion failing in the direction the vector's name did not predict.
