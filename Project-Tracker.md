@@ -6564,7 +6564,8 @@ answer an Initial with a Retry carrying a token it can validate when the same cl
 resulting connection carries `original_destination_connection_id` and `retry_source_connection_id` that the
 client's own checks accept (the ones `WT-166` added), and a third-party client completes a session through it.
 
-**WT-169** (P2, c99, quic, security) -- **NEW, and it is the obligation the lifecycle now makes reachable.** RFC
+**WT-169** (P2, c99, quic, security) -- **CLOSED** at `0743585`, one round after it was filed, because the
+lifecycle it depends on landed first. RFC
 9001 section 6.6 requires an endpoint to count the packets it protects with one key set and to initiate a key
 update BEFORE the AEAD's confidentiality or integrity limit, or to close the connection if it cannot. Nothing in
 this tree counts them: `wt_quic_connection_initiate_key_update` exists and is correct, but only a caller that
@@ -6575,3 +6576,40 @@ week. Exit criterion: a per-key packet count, an update initiated automatically 
 suite's limit with the exact bound derived from RFC 9001 appendix B rather than guessed, a connection that cannot
 update (no confirmation in time) closing with the code the section names instead of exceeding the limit, and a
 test that drives the threshold down far enough to see all three.
+
+## Addendum: WT-169 CLOSED -- the AEAD usage limits, counted and enforced (WT-169)
+
+**WT-169 CLOSED** at `0743585`. It was filed one round earlier as "the obligation the lifecycle now makes
+reachable", and that is exactly what it turned out to be: the key update existed and was correct, and nothing made
+it happen, so a connection that ran for long enough would have protected more packets with one traffic secret than
+RFC 9001's security proof allows.
+
+**Three things are counted, because section 6.6 counts three different things.** `aead_encrypted[space]` is the
+packets protected with the CURRENT key set, per space, reset when the Application keys move -- "for each set of
+keys". `aead_failed` is the received packets that fail authentication, over the LIFETIME of the connection and
+across EVERY key it has used, because that is the number the integrity limit bounds: an attacker's forgery
+attempts. QUIC ignores an unauthenticated packet rather than closing on the first, which is precisely why the
+count exists at all -- TLS 1.3 gets the same protection by treating one bad record as fatal, and QUIC cannot. And
+the limits themselves are derived from the suite where the suite is known: **2^23 encrypted packets and 2^52
+invalid ones for AES-GCM**, and for ChaCha20-Poly1305 an integrity limit of **2^36** with a confidentiality limit
+"greater than the number of possible packets (2^62) and so can be disregarded" -- recorded as unlimited rather
+than as a number nobody could derive from this code.
+
+**The policy is the section's own.** The send path checks BEFORE protecting a packet, so the limit is never
+exceeded: the Application space rotates its keys, which is what the section asks for and what resets the count,
+and any space that cannot -- including an Application space whose previous update is unconfirmed, which section
+6.1 forbids updating again -- closes with `AEAD_LIMIT_REACHED`. The receive path counts a failed authentication
+and closes with the same code the moment the integrity limit is passed, as the section's MUST requires
+("immediately close the connection... and not process any more packets").
+
+**The limits are fields, not constants**, and that is both a permission and a testability decision. Appendix B
+allows HIGHER confidentiality limits for an endpoint that bounds its packet sizes (2^28 instead of 2^23 for
+packets no larger than 2^11 bytes), so a caller that knows its own bound may raise them; and it is what lets the
+tests drive the thresholds down to two packets, which no test could do with 2^23. 4 new tests and 101 new checks
+in `test_quic_connection` (1761): the count and the rotation at the limit, the close when no update is possible,
+the integrity limit reached by three forged packets each of which is counted, and the two suites' very different
+numbers. Load-bearing: disabling the send-side policy fails 5 checks and disabling the integrity close fails 2.
+
+**State:** `main` at `0743585`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 81,632 checks; 52 of 52
+conformance scenarios; the Windows compile and link checks; the portability inventory; all three containerized
+peers unchanged.
