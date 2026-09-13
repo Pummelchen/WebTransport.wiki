@@ -19,7 +19,7 @@ This status is an implementation claim, not a general certification. The project
 
 The high-level package intentionally exposes a smaller surface than the protocol-core modules. Unidirectional stream handling exists in the core but is not currently part of the application-facing `WebTransportSession` API.
 
-The lower-level libraries are published products too. 1.3.7 changes nothing in them: it is the runtime listener fix described under the release evidence below. 1.3.6 added one entry point to them: `QUICTransportParameters.validated()` enforces the RFC 9000 section 18.2 value rules that `decode` deliberately leaves alone, because `decode` is also the TLS-extension parser and must keep accepting parameters this build does not model. The UDP helper's receive path also gained truncation reporting: an oversized datagram is refused rather than silently shortened.
+The lower-level libraries are published products too. 1.3.8 changes nothing in them -- it is the runtime fix for a peer that ends an inbound stream before writing a byte -- and neither did 1.3.7, the runtime listener fix described under the release evidence below. 1.3.6 added one entry point to them: `QUICTransportParameters.validated()` enforces the RFC 9000 section 18.2 value rules that `decode` deliberately leaves alone, because `decode` is also the TLS-extension parser and must keep accepting parameters this build does not model. The UDP helper's receive path also gained truncation reporting: an oversized datagram is refused rather than silently shortened.
 
 ## Protocol coverage
 

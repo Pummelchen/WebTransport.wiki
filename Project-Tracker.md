@@ -207,7 +207,7 @@ the idle timeout the server advertises is measured and documented as the bound.
 
 ## Addendum: a stream ended before its first byte (WT-86)
 
-**WT-86** (P2, swift, runtime) -- **FIXED** on `main` at `354480f`, in the unreleased section: a peer that
+**WT-86** (P2, swift, runtime) -- **FIXED** on `main` at `354480f` and **released as 1.3.8**: a peer that
 ends an inbound stream before writing to it was reported as
 `QUICCodecError.truncated(needed: 1, available: 0)`.
 
@@ -7465,7 +7465,12 @@ and Ubuntu split those headers across `/usr/include` and the multiarch directory
 script prints which headers it used, because "compiled against a host OpenSSL" and "against a Windows one" are
 different claims and only the output can tell them apart. Verified in an `ubuntu:24.04` container: with the
 target headers, 75 library sources and 104 test and app sources compile and the link step produces 89 PE32+
-executables and one shared library; without them, the host fallback compiles the same 75 and 104.
+executables and one shared library; without them, the host fallback compiles the same 75 and 104. The run that
+closes it, [C99 CI 34756470787](https://github.com/Pummelchen/WebTransport/actions/runs/34756470787), is the
+**first fully green C99 CI in this series**: all three legs -- ubuntu-24.04 with clang, ubuntu-24.04 with gcc and
+macos-26 with clang -- pass the build, the unit tests, the RFC vectors, the release tree, the package consumer,
+the compliance matrix, the portability inventory, the analyzer, cppcheck and both Windows steps, with the
+sanitizer tree on the two clang legs. The Swift job for the same commit is green too.
 
 **WT-185** (P3, swift, ci, tests) -- **NEW, filed**. `listenerServesMoreSequentialSessionsThanTheDefaultCeiling`
 failed the first CI attempt of the 1.3.8 tag with `POSIXErrorCode(rawValue: 50): Network is down` (ENETDOWN)
