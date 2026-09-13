@@ -131,14 +131,15 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
 
 - **Part 32**: issuing connection IDs -- NEW_CONNECTION_ID with the issuer's own bound and the peer's
   `active_connection_id_limit` less the handshake's ID (RFC 9000 section 5.1.1), and the stateless reset
-  token taken from the caller because section 10.3 requires it to be unguessable. Still open from `WT-70`:
-  handling a RECEIVED NEW_CONNECTION_ID and RETIRE_CONNECTION_ID, and using a newly issued ID when the
-  connection migrates.
+  token taken from the caller because section 10.3 requires it to be unguessable. **Closed**: a received
+  NEW_CONNECTION_ID and RETIRE_CONNECTION_ID are handled, and an issued ID can be USED when the connection
+  moves (`WT-70`, closed at `9fb1f96`; the part that stays the caller's is replacing an ID the peer retires,
+  `WT-171`).
 
 - **Part 33**: the peer's connection IDs are stored (NEW_CONNECTION_ID with FRAME_ENCODING_ERROR,
   PROTOCOL_VIOLATION and CONNECTION_ID_LIMIT_ERROR for the cases RFC 9000 section 19.15 and 5.1.1 name).
-  Still open from `WT-70`: RETIRE_CONNECTION_ID, and actually USING an issued ID when the connection
-  migrates.
+  **Closed**: RETIRE_CONNECTION_ID is sent when an ID is abandoned, and using an issued ID is
+  `wt_quic_connection_use_new_connection_id` (`WT-70`, closed at `9fb1f96`).
 
 - **WT-83** (P3, c99, transport): the decoder's refusal of a NEW_CONNECTION_ID whose `retire_prior_to` is
   above its sequence (RFC 9000 section 19.15's FRAME_ENCODING_ERROR) is NOT covered by a test, because the
