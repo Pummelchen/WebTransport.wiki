@@ -5061,3 +5061,37 @@ type bits, which space, which packet number, and what the header protection was 
 or corrected, four of my own readings have been overturned, and the defect is now a single packet whose bytes have
 to be looked at rather than reasoned about. The peer's `SERVER_EXPECT_FINISHED` remains the fact any answer must
 explain, and the keys are no longer a candidate for it.
+
+## Addendum: the packets are right too -- and the RFC 9001 vectors only cover INITIAL (WT-135)
+
+**WT-135** (P1, c99, quic, tls, interop) -- a gated diagnostic now writes what this client ACTUALLY sends
+(`WT_QUIC_PACKET_LOG`), and every packet is right:
+
+```
+sent space=0 type_bits=0 first=0xc6 length=1200 pn=0     Initial
+sent space=1 type_bits=2 first=0xe6 length=80   pn=0     Handshake
+sent space=1 type_bits=2 first=0xee length=46   pn=1     Handshake
+sent space=2 type_bits=0 first=0x49 length=37   pn=0     short header
+```
+
+The Initial is padded to 1200 (RFC 9000 section 14.1), the Handshake packets carry type bits `0b10` -- which header
+protection does NOT mask (RFC 9001 section 5.4.1) -- the 1-RTT packets use a short header, and the packet numbers
+start at zero in each space.
+
+**So three independent things now agree:** the secrets (compared against the peer's own keylog), the packets (read
+off the wire), and the derivations (RFC 8446/8448 labels and vectors). And the peer still says
+`Decryption key is not available` and never leaves `SERVER_EXPECT_FINISHED`.
+
+**Which leaves the PROTECTION of a Handshake-epoch packet, and one fact makes that a specific suspect rather than a
+guess: the RFC 9001 vectors this tree carries are A.1/A.2 -- the INITIAL epoch.** The Handshake epoch calls the same
+functions with different secrets, so a mistake in the parts that differ -- which secret is used for which direction
+at that level, the nonce's packet number at that level, or the header-protection sample offset -- is invisible to
+every vector the tree has and to the pair, which shares it. The Initial epoch cannot show it.
+
+**Next:** protect one Handshake-epoch packet with a chosen secret and packet number, and check the nonce, the AAD
+and the header-protection sample against RFC 9001 section 5.3/5.4 by hand -- or, better, add a Handshake-epoch
+vector: RFC 9001's appendix A uses Initial, so the vector has to be constructed from the RFC's own rules rather than
+copied, which is exactly the kind of test that would have caught this.
+
+**Where this stands:** seventeen measurements, five of my own that were wrong, and three independent artefacts
+(secrets, packets, derivations) now agree while the peer still cannot read one packet. The suspect list has one item.
