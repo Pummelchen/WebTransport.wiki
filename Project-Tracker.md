@@ -2444,3 +2444,36 @@ rather than a gap in kind -- the list to mirror is the Swift suites' own scenari
 (WT-135 interop, needs a host).**
 
 84 CTest tests, green in debug, release and ASan/UBSan; all five check scripts pass.
+
+## Addendum: the platform surface inventoried and checked (WT-134, first step)
+
+**WT-134** (P2, c99, build, docs) -- **first step CLOSED** on `main` at `68ec6cf`; the adaptation and the CI legs
+remain open. FreeBSD and Windows legs are the Definition of Done's CI criterion, and the honest first step is an
+inventory rather than a YAML job: a job that cannot pass is worse than an absent one, because it teaches everyone
+to ignore CI.
+
+`docs/PORTABILITY.md` lists every place this code assumes POSIX and the adaptation each needs: socket headers;
+`WSAStartup` (which has **no home in this library yet**, since the UDP layer is the only place it touches the
+operating system -- a reference count there is the natural one); `ws2_32`; the `SOCKET` type and
+`INVALID_SOCKET`; `closesocket`; `ioctlsocket` for non-blocking mode; `WSAPoll`; `WSAGetLastError` and its
+DIFFERENT error set; `WSABUF` with `WSARecvFrom`/`WSASendTo`; and the one **behavioural** difference that matters:
+
+> **On Windows a `MSG_PEEK` cannot see a datagram's full length**, so a listener must HOLD the datagram it looked
+> at rather than leaving it in the queue. That is exactly the shape the runtime session's pending table already
+> has -- so the Windows port's hardest piece has a design in this tree already, written for another reason
+> (WT-130's prefix assembly).
+
+FreeBSD, by contrast, is close to Debian: the same POSIX calls, and the difference is the toolchain and the
+OpenSSL package rather than the code.
+
+**The inventory is checked, not trusted**, the same pattern as the compliance matrix and for the same reason: an
+inventory that reads like a plan but has gone out of date is worse than none. `scripts/check-portability.sh`
+greps the library for the POSIX-only names a port must replace and fails if one is used without being named in
+the document -- it caught `sendto` and `recvfrom` missing on its first run -- and CI runs it.
+
+**The order for the rest of WT-134 is written down:** the private platform header (`udp_platform.h` naming the
+socket type, close, non-blocking mode, readiness and the error mapping), `WSAStartup` ownership, the peek
+difference, then the CMake branch and the job. Nothing lands unverified: the POSIX path must stay green in all
+three configurations at every step, and the Windows path will be verified on a Windows runner or not claimed.
+
+84 CTest tests, green in debug, release and ASan/UBSan; all six check scripts pass.
