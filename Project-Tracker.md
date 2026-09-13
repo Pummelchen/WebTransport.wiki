@@ -7266,3 +7266,55 @@ hardening files (`WebTransportHardeningTests`, `WebTransportInteropHardeningTest
 conformance tool was not -- the tool a user runs is the one that has to be checked.
 
 92 CTest tests; 82,490 checks over 82 programs; the analyzer and cppcheck still clean.
+
+## Addendum: WT-179 continued -- the parking rule, and WT-180 for the half that is missing (WT-179, WT-180)
+
+**The first fix was too strict, and the draft says why.** Draft-16 section 4.6: "Clients can, however, send a
+SETTINGS frame, multiple WebTransport CONNECT requests, WebTransport data streams, and WebTransport datagrams all
+within a single flight. As those can arrive out of order, a WebTransport server can receive a stream or a datagram
+without a corresponding session. ... To handle this case, WebTransport endpoints SHOULD buffer streams and
+datagrams until they can be associated with an established session. To avoid resource exhaustion, endpoints MUST
+limit the number of buffered streams and datagrams."
+
+`878bdcd` refused ANY datagram whose quarter stream ID did not match, comparing against `0` before the session was
+known. That is right for the client, whose CONNECT stream is the one it chose, and WRONG for a server whose client
+put its CONNECT on a non-zero stream: the datagram that legitimately arrived first would have been refused for a
+session that did not exist yet. At `bb08a50` the behaviour is the section's: a datagram that arrives while
+`session_known` is 0 is **parked** (four datagrams, then dropped and counted -- the MUST), and
+`side_session_known` drains what was parked when the ID becomes known, **delivering** the ones that name this
+session and **dropping** the rest, because a datagram that arrived before the reference point existed was never an
+error. A datagram that arrives once the ID IS known and names another session is still refused with `H3_ID_ERROR`,
+which is the defect `878bdcd` was for. The client knows its ID when it starts its session; the server when it
+accepts the CONNECT.
+
+**The hostile peer had to learn to LISTEN.** The act now waits for the client's CONNECT (a frame handler counts the
+STREAM frames) before performing anything, so what it measures is the refusal and not whichever of "parked" and
+"refused" happened to come first -- a test of a rule that races another rule is a test of neither.
+
+**TWO THINGS ARE RECORDED RATHER THAN CLAIMED:**
+
+1. **The parking path is implemented but not deterministically reachable through the tools.** The client knows its
+   session ID almost at once and the server accepts the CONNECT in the round it arrives, so the window in which a
+   datagram is parked cannot be held open by any act this peer can perform -- it would need a hostile CLIENT mode
+   that sends a datagram before its CONNECT (which is the test that would also exercise the server's side of
+   section 4.6).
+2. **Section 4.6's STREAM half is not implemented at all.** The draft puts a stream that arrives before its
+   session alongside the datagram, bounds it, and names the refusal: "When the number of buffered streams is
+   exceeded, a stream MUST be closed by sending a RESET_STREAM and/or STOP_SENDING with the
+   WT_BUFFERED_STREAM_REJECTED error code." This tree refuses such a stream with `H3_ID_ERROR` instead of parking
+   it, and has no buffered-stream bound or rejection code. `WT-180` below carries it.
+
+**A TEST-HARNESS TRAP, recorded because it is the same class as WT-176's three false-clean modes:** the new
+assertion was written as `grep -q "not-yours" report && fail "..."`. Under `set -e` a failing `grep` as the last
+command of an `&&` list ENDS THE SCRIPT, so the assertion "passed" by killing the run before its own `fail` --
+silently, with no output at all. It is an `if` now, and the lesson joins the list: an assertion that can abort the
+harness instead of failing it is not an assertion.
+
+**WT-180** (P3, c99, tools, tests) -- **NEW, from the section 4.6 work above.** Two halves, both needed before
+section 4.6 can be called implemented:
+  - **The stream half**: buffer a stream that arrives before its session is known (bounded), and when the bound is
+    exceeded close it with `RESET_STREAM`/`STOP_SENDING` carrying `WT_BUFFERED_STREAM_REJECTED` -- today such a
+    stream is refused with `H3_ID_ERROR`, which is the wrong answer for "not yet" as opposed to "not mine".
+  - **The hostile CLIENT mode** that exercises both halves by sending a datagram and a stream BEFORE its CONNECT,
+    asserting that the peer's answer is delivery-after-the-session (datagram) and the buffered-stream rejection
+    (stream), not a refusal and not a silent drop.
