@@ -4268,3 +4268,30 @@ has an HTTP/3 frame decoder and a QPACK decoder, so this is a test or a small to
 verbose peer is what confirms whatever it finds.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
+
+## Addendum: the next hypothesis is timing, and the test of it needs a careful edit (WT-135)
+
+**WT-135** (P1, c99, cli, http3, interop) -- the verbose peer says its HTTP/3 layer never saw a frame, and the
+counters say nothing was lost and our packets were acknowledged. Those two facts together point at a **timing**
+explanation rather than a content one:
+
+> a server installs its **application** read keys when it processes the client's Finished -- one flight after the
+> client considers its own handshake done. A request sent on the client's first 1-RTT packet can therefore reach a
+> peer that cannot read it yet; the probe path would resend it (RFC 9002 section 6.2.4), but **a peer never
+> acknowledges a packet it could not read**, so there is nothing for the loss timer to work from and no sample for
+> the RTT estimator -- which is exactly the state the counters reported (`probes: 0`, no sample, nothing declared
+> lost).
+
+**The cheap test is to wait.** Keep pumping until the handshake is CONFIRMED before starting the session, and see
+whether the peer's HTTP/3 layer then reacts. If it does, the stall is timing and the conservative wait is the fix
+(or the resend path needs to fire on a different trigger); if it does not, the request's CONTENT is next and the
+verbose peer plus this tree's own frame and QPACK decoders are the way to read it.
+
+**That attempt was not landed.** The edit went into the client's CONNECT block rather than before it (`status` came
+out undeclared, the compiler said so immediately), and it was **reverted rather than left broken**: the tree is
+exactly as committed and 85 CTest tests pass in all three configurations. The next round starts from the hypothesis
+and the correct insertion point rather than from the mistake.
+
+**Worth recording about the shape:** this round's first real finding was again from a tool rather than from reading
+-- the peer's DEBUG log -- and the round's only mis-step was a patch placement, caught by the compiler rather than
+by a test failing later.
