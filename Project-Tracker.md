@@ -3100,3 +3100,30 @@ The cross-compile is what makes that plausible rather than hopeful.
 
 85 CTest tests green in debug, release and ASan/UBSan; `check-portability`, `check-matrix`, `check-vectors`,
 `check-package` and `check-windows-platform` all pass.
+
+## Addendum: the whole tree compiles for Windows, and the sweep found two more defects (WT-134)
+
+**WT-134** (P2, c99, build, docs) -- `a4462a3`. The cross-compile started as a check on the platform layer; it now
+sweeps **every source in the tree** -- 72 in `src/`, 92 in `tests/` and `apps/` -- with the same
+warnings-as-errors the POSIX build uses, and **they all compile for Windows**. That is the claim a Windows runner
+needs before it is worth adding, and it is now measured rather than hoped for.
+
+**Two more real defects, both invisible to clang and found by GCC:**
+
+- `src/webtransport/capsule.c` had four assignments to a local `wt_webtransport_capsule_t` that nothing read,
+  left over from a version that built one. clang's `-Wunused-but-set-variable` does not diagnose it; GCC's does,
+  and the mingw compiler is a GCC.
+- `tests/unit/test_runtime_udp.c` compared the socket's handle field with `-1` -- right for a POSIX descriptor,
+  a narrowing conversion for a pointer-sized `SOCKET`. It asserts `WT_UDP_INVALID_FD` now, the sentinel that is
+  both.
+
+**And a lesson about ad-hoc loops:** the first sweep reported eight "failures" that were nothing of the kind --
+three `main.c` files missing `-Iapps/support`, the platform probe missing `-Isrc/runtime`, four test files
+missing the `WT_TRUST_FIXTURE_DIR` define CMake supplies. The script passes all of them now, so a failure in it
+is a real failure. A measurement that does not reproduce the build's own configuration measures the loop.
+
+**What a Windows runner still needs is narrow and named:** a **linked** build (OpenSSL for Windows) and a way to
+run the tests there. The part that could be verified from this machine -- that the tree compiles for the
+platform -- is verified, and it is the part that would otherwise have been discovered by a red CI job.
+
+85 CTest tests green in debug, release and ASan/UBSan; all seven check scripts pass.
