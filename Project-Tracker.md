@@ -6854,3 +6854,53 @@ exercise the flow and should not: it starts a session directly rather than throu
 listener's policy. One new test program (`test_runtime_server_retry`, 45 checks). Counts: 89 CTest tests, 82
 programs, 82,167 checks; `docs/PORTABILITY.md` now records 74 library sources and 100 test/app sources, 87 PE32+
 executables.
+
+## Addendum: WT-172 CLOSED -- the connection validates its path, and migration is out of scope (WT-172, WT-173)
+
+**WT-172 CLOSED** at `415a24f`. RFC 9000 section 8.2 is the liveness test of section 10.1.1, and until this round
+the `PATH_CHALLENGE`/`PATH_RESPONSE` frames existed and were parsed but nothing in the tree ever originated one:
+a caller could hand-build them, and a caller that did was on its own for every rule the section states.
+
+The connection owns them now, because none of those rules is a policy:
+
+- **The challenge.** `wt_quic_connection_validate_path` sends eight unpredictable bytes (`wt_random_bytes`) in a
+  PATH_CHALLENGE, and the path is validated when a PATH_RESPONSE carries those bytes back.
+- **The payload must be NEW on every attempt.** Section 8.2.1 says so by hand -- "endpoints MUST use new random
+  values ... because a repeated one is indistinguishable from an attacker replaying an old challenge" -- and the
+  consequence is that the retry CANNOT ride the loss machinery: a retransmitted PATH_CHALLENGE would carry the
+  payload that must not repeat. The retry is therefore a timer (the connection's own probe timeout) that arms a
+  fresh payload, and `control_frame_is_retained` already refuses to keep a PATH_CHALLENGE for exactly this
+  reason (that exclusion was written in WT-170 with this task in mind).
+- **A PATH_RESPONSE is echoed IMMEDIATELY.** Section 8.2.2: "An endpoint MUST NOT delay transmission of a packet
+  containing a PATH_RESPONSE frame unless constrained by congestion control", so the echo is sent from inside the
+  receive rather than at the next flush, and it carries no retransmission descriptor (section 13.3 sends one just
+  once).
+- **A response that does not match validates nothing** and is not an error: an endpoint may have several
+  challenges outstanding, and anybody can write a PATH_RESPONSE. The bound is
+  `WT_QUIC_PATH_VALIDATION_ATTEMPTS` (three, the shape RFC 9002 uses for a probe), after which the failure is
+  counted for the caller.
+- **The decision, and the reaction, stay the caller's.** A path that stops answering is a diagnostic
+  (`wt_quic_connection_path_validation_failures`), not a close, because only the caller knows whether it has
+  another path to try.
+
+**MIGRATION IS OUT OF SCOPE, and this is the named decision the task asked for.** A connection in this tree has
+ONE peer address, given at `attach`; there is no candidate-path object, no preferred address, and nothing that
+changes the address a connection sends to. A caller that needs to move a session re-establishes it. That is now
+stated in `connection.h` beside the entry point, in the C99 README, and here -- so the next person does not have
+to re-derive it from the absence of code.
+
+Four tests, and two of them taught the test harness something: the echo is read off the wire with NO flush in
+between (the MUST NOT delay as a measurement rather than a claim), and the give-up test has to deliver EVERY
+datagram each timer produces, because the same timeout that sends the next challenge also sends what the probe
+timeout owes -- a test that read one datagram per attempt compared the payload of whichever packet arrived
+first. The Windows sweep then caught a `-Wmaybe-uninitialized` in the new test that this host's compiler does not
+report, which is what that leg exists for. Counts: 82,293 checks over 82 programs, 89 CTest tests.
+
+**WT-173** (P4, c99, quic) -- **still open, and now ONLY the half that is real.** The original row held two
+things: a retained control frame's slot is released only by an acknowledgement (unreachable, because no frame
+kind the retransmission table keeps may legally travel in the Initial or Handshake space), and an endpoint that
+retires every connection ID it is given can make its peer issue one per round for the life of the connection. The
+second is the live one: bounded by the table and counted, but never refused. Exit criterion unchanged: a named
+bound or backoff on replies to a sequence of retires, with a test that drives repeated retires and shows the
+endpoint still answers while refusing to be an amplifier. The unreachable half stays recorded as a latent
+invariant rather than a task.
