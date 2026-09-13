@@ -7318,3 +7318,53 @@ section 4.6 can be called implemented:
   - **The hostile CLIENT mode** that exercises both halves by sending a datagram and a stream BEFORE its CONNECT,
     asserting that the peer's answer is delivery-after-the-session (datagram) and the buffered-stream rejection
     (stream), not a refusal and not a silent drop.
+
+## Addendum: WT-181 CLOSED -- the draft's error codes and the mapping section 4.4 requires, and the two MUSTs they unblock (WT-181, WT-182, WT-183)
+
+**WT-181 CLOSED** at `207b169`. The draft has TWO error spaces and this tree had one of them. A WebTransport
+**application** error is a 32-bit integer the application chose -- the code it passes when it resets one of its
+streams -- and section 4.4 is a MUST: "WebTransport implementations MUST remap those error codes into the error
+range reserved for `WT_APPLICATION_ERROR`, where `0x00000000` corresponds to `0x52e4a40fa8db`, and `0xffffffff`
+corresponds to `0x52e5ac983162`." The remapping is not a shift: RFC 9114 section 8.1 reserves the codepoints of the
+form `0x1f * N + 0x21`, and section 4.4 says they "have to be skipped when mapping", with pseudocode both ways.
+
+The tree had **no mapping at all**, and no definition of four of the five codes section 9.5 registers in HTTP/3's
+own registry. `webtransport/error.h` now defines the range, the two mapping functions, the range test, and all
+five codes in one place -- the flow-control code this tree already had moves there and keeps its old name as an
+alias, so there is one owner for the five numbers. The distinction the header leads with is the one that would
+have been easy to get wrong: the five are HTTP/3 error codes and travel UNMAPPED ("WT_SESSION_GONE is a
+protocol-level error code rather than an application error code", section 6), so a tree that ran them through the
+application mapping would name a code no peer recognises.
+
+`test_webtransport_error` (8,758 checks) checks the two ends of the range as LITERALS from the section, compares
+the mapping against the section's pseudocode **computed a second way** -- an oracle rather than a second reading --
+asserts that no application error maps to a reserved codepoint, that a reserved one is refused in the other
+direction, and that the five registered codes carry their registered values. It was verified by breaking the
+stride: 790 of its checks fail, so it is measuring the arithmetic and not the plumbing. The compliance matrix
+gains four rows (three for section 4.4, one for 9.5), which moves it from **26 of 26 draft-16 requirements to 30 of
+30**, with 56 named symbols.
+
+**WHAT THE CODES UNBLOCK, and both are MUSTs this tree does not implement yet:**
+
+- **WT-182** (P2, c99, webtransport, tests) -- **NEW. Section 6: a terminated session's streams are reset.**
+  "Upon learning that the session has been terminated, the endpoint MUST reset the send side and abort reading on
+  the receive side of all unidirectional and bidirectional streams associated with the session ... using the
+  `WT_SESSION_GONE` error code; it MUST NOT send any new datagrams or open any new streams." Nothing in this tree
+  resets a WebTransport data stream: `wt_webtransport_session_on_close` records the close and stops, the driver
+  knows WHICH streams were classified as WebTransport (`data_stream_ids`), and no caller joins the two. The Swift
+  manager does exactly this and computes it as a set of termination actions, so the mirroring claim has a hole
+  here. Exit criterion: a session that closes (either direction, capsule or CONNECT-stream end) resets each
+  associated stream with `WT_SESSION_GONE` through a reliable reset, sends no further datagrams, and opens no new
+  streams -- asserted on the wire and on the peer's view of the resets.
+- **WT-180** (P3, c99, tools, tests) -- **still open, and now with its code in place**: section 4.6's stream half
+  (buffer a stream that arrives before its session is known, bound it, and reject the overflow with
+  `WT_BUFFERED_STREAM_REJECTED`), plus the hostile-CLIENT mode that would exercise both halves of section 4.6.
+
+**WT-183** (P4, tests, process) -- **NEW, a probe-hygiene finding from this round's own verification.** The
+mapping test was verified by editing `error.c` to the wrong stride, rebuilding, watching it fail, and restoring
+the file with `cp` from a backup. The restore made the source OLDER than the object built from the probe, so ninja
+considered the object up to date: the debug tree then ran the PROBE's binary while the release and sanitize trees,
+built fresh afterwards from the correct source, passed -- a cross-tree disagreement that reads exactly like a
+flaky test, and cost a round of re-running to see. Exit criterion: the probe recipe says to `touch` a restored file
+(or restore, then `touch`, then rebuild), and, where it is cheap, the verification of a check edits the file
+through the same path a change would rather than by copying it back.
