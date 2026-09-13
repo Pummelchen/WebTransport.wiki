@@ -351,3 +351,33 @@ the kind that get undone by accident:
 - **A failed decode leaves the cursor where it was**, so a caller can report *which* frame failed rather
   than only that one did, and an unknown frame type decodes like any other -- a codec that refused one would
   refuse whatever a later revision defines.
+
+## Addendum: HTTP/3 SETTINGS (Phase 5, second part)
+
+**Phase 5's second part is on `main` at `2b85b35`**: `include/webtransport/http3/settings.h` parses and
+encodes RFC 9114 section 7.2.4's identifier and value pairs. The suite count is 40, the check count 76,448.
+
+Three of the section's rules decided the shape, and one of them decided the *data structure* rather than
+the code:
+
+- A reserved HTTP/2 identifier (`0x02` to `0x05`, section 11.2.2) is H3_SETTINGS_ERROR, and so is a value
+  above one for `ENABLE_CONNECT_PROTOCOL`, which RFC 9220 section 3 makes a boolean.
+- A duplicate identifier is a **MAY** in the section ("MAY treat the presence of duplicate setting
+  identifiers as a connection error of type H3_SETTINGS_ERROR") and this build takes the option: a peer
+  that names the same setting twice is disagreeing with itself, and there is no reading of the frame that
+  is not a guess. The same MAY is available to be reversed later, which is why it is recorded here.
+- An unknown identifier MUST be ignored, and the `0x1f * N + 0x21` identifiers exist solely to exercise
+  that rule. The table therefore stores identifiers as well as values: a duplicate of a setting this build
+  does not understand is an error, while the setting itself is ignored. Refusing the exercise identifiers
+  would break the one rule they exist to test.
+
+The table is fixed at sixteen entries, so more settings than that is H3_EXCESSIVE_LOAD rather than a
+peer-authored memory bound, and a payload ending between an identifier and its value is
+H3_SETTINGS_ERROR rather than a short read -- HTTP/3 has no partial frame, the same rule the frame codec
+follows.
+
+Recorded because it is the kind of thing a test is supposed to catch: the first version of the encoder's
+ordering loop emitted entries twice and skipped others. The round trip would have reported only "the
+payload does not parse", with PROTOCOL as the cause; the test that asserts the exact wire bytes by hand
+named the real fault. `check-vectors.sh`-style exact-bytes assertions are cheap and this is why they earn
+their place.
