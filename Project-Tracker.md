@@ -329,3 +329,25 @@ specification requires rather than what the code does.
   packet actually used. Writing the test also found that `wt_quic_connection_issue_connection_id` accepted
   an ID of a length this endpoint could never receive, because a short header carries no connection ID
   length; it is refused at the call now.
+
+## Addendum: Phase 5 has begun (HTTP/3 core)
+
+**Phase 5, the HTTP/3 core, has its first part on `main` at `565b9d6`.** `include/webtransport/http3/frame.h`
+is RFC 9114's frame codec: a varint type, a varint length and that many bytes of payload, with the
+registered frame types of section 11.2.1, the error codes of section 8.1, the stream types of section
+6.2.1, and the section 7.2.8 predicate for the frame types HTTP/2 reserved (`0x1f * N + 0x21`). Six tests
+cover the round trips, the truncated cases, the encode refusals and the stream type prefix; the suite count
+is 39 and the check count 76,388.
+
+Three decisions in it are the ones later parts will lean on, and they are recorded here because they are
+the kind that get undone by accident:
+
+- **The codec interprets nothing.** What a SETTINGS identifier means, what a GOAWAY identifier permits, and
+  whether a frame may appear on the stream it arrived on are the stream layer's rules. One place decides
+  whether a frame is well formed, another decides whether it is allowed.
+- **A frame whose declared length is not in the buffer is a frame error, not a request to wait.** HTTP/3 has
+  no partial frame: the stream layer assembles a frame's bytes before handing them over, so a short buffer
+  means the peer's frame was malformed. A length that does not fit `size_t` is refused rather than narrowed.
+- **A failed decode leaves the cursor where it was**, so a caller can report *which* frame failed rather
+  than only that one did, and an unknown frame type decodes like any other -- a codec that refused one would
+  refuse whatever a later revision defines.
