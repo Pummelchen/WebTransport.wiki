@@ -7559,3 +7559,34 @@ debug, release and ASan/UBSan trees; the analyzer is clean over 94 sources; cppc
 **34 of 34 draft-16 requirements with 64 named symbols** (three rows added: section 4.6's buffering, its
 `WT_BUFFERED_STREAM_REJECTED` for a stream over the bound, and the datagram half's drop); the CLI contract,
 session and hostile checks pass unchanged.
+
+**WT-189** (P4, c99, tools, tests) -- **CLOSED** at `0bb6c95`, one commit after WT-180 filed it. The parking rule was
+implemented, tested at the library level and wired into the CLI, but nothing in the tools could REACH the window it
+lives in: the window is between a client's data streams and its CONNECT, and this tree's client wrote the CONNECT as
+the first thing it did, so a server saw it in the round it arrived and never had a stream to park. Every script
+here drives a well-ordered client, which is why the gap survived a round.
+
+The draft says the order is legal -- "clients can, however, send a SETTINGS frame, multiple WebTransport CONNECT
+requests, WebTransport data streams, and WebTransport datagrams all within a single flight" -- so the missing piece
+was a library capability rather than only a test harness. `wt_http3_driver_start_session` is now
+`wt_http3_driver_open_session_stream` plus `wt_http3_driver_send_session_request`, with the one call kept as the
+two in order; opening the request stream is what makes the session ID known (section 3.2: the session IS its
+CONNECT stream), so a caller can open it, send a stream or datagram naming the right session, and then write the
+CONNECT. `wt-client-c99 --early-stream` is that caller, the flag is refused on a listener with exit 2 because a
+listener would be asking for an order it cannot be in, and `scripts/check-cli-early-stream.sh` runs the client that
+way against the server in BOTH exchange modes and asserts the SERVER's report holds the message's bytes -- the only
+path that can deliver them is the parking one, since the stream names a session the server has not accepted. The
+two runs are registered with CTest as `wt_cli_early_stream` and `wt_cli_early_stream_datagram`, so a machine
+without Docker still checks the rule end to end. `test_http3_driver_streams` asserts the ORDER the split exists
+for -- the session's own control and QPACK streams, then the data stream, then the CONNECT last -- against a
+transport that hands out the stream IDs a real connection would, because the recording transport's 0,1,2,3 cannot
+carry a session ID at all (a session ID must be a client-initiated bidirectional stream ID, and the prefix writer
+refuses the rest).
+
+**WT-190** (P3, c99, tools, docs) -- **CLOSED** at `0bb6c95`, found by reading the new act's report. The server's
+`requestStatus` said **404** for a session the same report calls `accepted` and `established`. The field is
+documented in `session_request.h` as "the answer to send when the outcome is a rejection", and the validator sets
+it to its default rejection (404) before deciding, so an ACCEPTED request carried a refusal's status into the
+report. It is 0 for an acceptance now -- there was no answer to send -- so a script that switches on that number
+cannot read a refusal out of a session that came up. (`h3Error` 256 is `WT_HTTP3_NO_ERROR`, 0x100, which is the
+HTTP/3 error space saying "no error"; that one was already right.)
