@@ -6771,3 +6771,41 @@ send side has no resource-exhaustion ceiling, and an endpoint that retires every
 peer issue one connection ID per round for the life of the connection -- bounded by the table and counted, but
 never refused. Exit criterion: a named bound or backoff on replies to a sequence of retires, with a test that
 drives repeated retires and shows the endpoint still answers while refusing to be an amplifier.
+
+## Addendum: WT-168 part one -- the token and the parameter a Retry needs (WT-168)
+
+**WT-168 is IN PROGRESS, and this round is its library half.** `WT-166` taught this tree's CLIENT to accept and
+answer a Retry; nothing in it can SEND one. The round that closes the task needs three things, and the first two
+are done at `6bcb9a9`:
+
+- **A token the server can validate without keeping state.** RFC 9000 section 8.1.2 lets a server answer a
+  client's first Initial with a Retry, which proves the address before the server has spent anything on it -- the
+  only defence section 21.3 accepts, and the reason quiche's server retries. Statelessness makes the token's
+  integrity the server's own business, and section 8.1.4 names the construction: `quic/retry_token.h` is a format
+  byte, the server's timestamp, the client's address in a canonical byte form (`wt_udp_address_encode`, new, so a
+  hash can be taken of "this peer"), the original destination connection ID the connection must still name after
+  a Retry, and an HMAC-SHA256 tag over all of it truncated to sixteen bytes. Validation checks the tag over the
+  bytes as they ARRIVED, then the address, then the age -- so a token this server did not write, wrote for
+  another peer, or wrote too long ago does not validate. The answers are split by WHOSE fault a failure is:
+  everything about the token bytes is `WT_ERR_AUTHENTICATION` (a server answers all of them the same way, and a
+  forger learns nothing), an authentic but stale token is `WT_ERR_STATE`, and the caller's own mistakes are
+  `WT_ERR_INVALID_ARGUMENT`. That split was itself a fix: the first version answered `WT_ERR_INVALID_ARGUMENT`
+  for a token whose internal length byte had been tampered with, which is the peer's bytes rather than the
+  caller's argument.
+- **The parameter that has to go with it.** `wt_quic_transport_parameters_build` now takes
+  `retry_source_connection_id` and refuses BOTH mistakes rather than sending either: a Retry the parameters do
+  not name (section 7.3: a server that retried MUST send it), and a name for a Retry that was never sent (the
+  same section makes a present one without a Retry a TRANSPORT_PARAMETER_ERROR on the client, which this tree's
+  client has checked since WT-166). Both are one line away from a caller that reuses a leftover value.
+
+One new test program (`test_quic_retry_token`, 34 checks), ten more checks in `test_quic_transport_parameters`,
+and the counts move to 87 CTest tests, 81 programs, 82,122 checks. `docs/PORTABILITY.md`'s Windows inventory is
+73 library sources and 99 test/app sources, 86 PE32+ executables.
+
+**What remains for WT-168:** the server flow itself -- a server that answers a client's first Initial with a
+Retry carrying a token from `wt_quic_retry_token_build`, derives its Initial keys from the Retry's Source
+Connection ID when the client returns (`wt_quic_connection_retry`'s server half, which does not exist yet),
+validates the echoed token against the packet's source address, and builds its transport parameters with
+`retried = 1` and the Retry's Source Connection ID. The exit criterion is unchanged: a third-party client
+completes a session through it, which the container interop script can already drive in the server direction
+with `pywebtransport`'s client.
