@@ -4,12 +4,12 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) was published from commit `1643ed4` on 12 September 2026, with CI green across all three jobs. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
+[WebTransport Swift 1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) was published from commit `3df28f2` on 13 September 2026. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
-| `WebTransportClient` | macOS arm64 | `fa07a2a1d2c1350f3eac03507abf3fdc9e3db9bf55e00e84b61735d110965555` |
-| `WebTransportServer` | macOS arm64 | `956b08f7547ef7049a823d9bdeb00f3294f35c9b81978d0dbffe4e02f2249af4` |
+| `WebTransportClient` | macOS arm64 | `6c2075ec3c603a2b593d7d2d20d5b57362909141c1cee2b2385f653da8619dee` |
+| `WebTransportServer` | macOS arm64 | `cfd88a454753a5d05ec2c6396b5b77de15e617d304e400c6f83e5752d7a9e034` |
 | `SHA256SUMS` | Checksum manifest | Included with the release |
 
 The published assets were downloaded after release, verified against `SHA256SUMS`,
@@ -23,12 +23,42 @@ binary is published.
 
 ### Previous releases
 
+[1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) was published from commit `1643ed4` on 12 September 2026, with artifact sums `fa07a2a1…` and `956b08f7…`.
+
 [1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) was published from commit `b1c5625` on 16 August 2026, with artifact sums `90ceef67…` and `78c09f21…`.
 [1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) was published from commit `a777b26` on 16 August 2026, with artifact sums `5aab556c…` and `2c617c4a…`.
 [1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) was published from commit `56a521e` on 16 August 2026, with artifact sums `e189a3a2…` and `f0923502…`.
 [1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) was published from commit `ac1c71c` on 15 August 2026, with artifact sums `d74e99f6…` and `1113bd10…`.
 [1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) was published from commit `3060a6e` on 15 August 2026, with artifact sums `f975de2c…` and `3dc8d2ca…`.
 [1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) was published from commit `d433de1` on 11 August 2026, with artifact sums `9cbbbdb5…` and `0c22aec9…`.
+
+### What 1.3.7 changed
+
+A defect-fix release for issue #23. No wire-format changes, and nothing added to or
+removed from the public API.
+
+`maxConcurrentConnections` was passed to Network.framework's `newConnectionLimit`,
+which on macOS 26 caps the listener's whole life rather than its concurrency: measured
+with a minimal listener, a limit of 2 hands exactly two connections to its handler and
+never a third, however long ago the first two ended, and a connection that ends never
+returns its slot. A server therefore stopped accepting permanently once it had served
+that many sessions in total — silently, with the process healthy, every other transport
+it served still working, and each new WebTransport session timing out. The runtime now
+counts in-flight connections itself and returns each slot exactly once, when a session
+is closed, when the peer closes it, when a session is released without being closed, or
+when an accept fails; a connection over the ceiling is still refused before its
+handshake is driven.
+
+Two regression tests cover the defect and its bound: five sequential sessions against a
+ceiling of 2, the reported shape of the default ceiling of 16 with twenty sequential
+sessions, and a connection arriving while the ceiling is held by a live session, which
+must still be refused. The package test count rose from 294 at 1.3.6 to 297.
+
+Recorded as `WT-85` while fixing it: a started `NetworkConnection` cannot be cancelled,
+because the Swift `Network` API exposes no `cancel()` for it and ties a connection's
+life to its `NetworkListener.run` handler. A cleanly closed session therefore leaves
+its QUIC connection to the framework until the peer closes it or it idles out, which is
+tracked as remaining work.
 
 ### What 1.3.6 changed
 

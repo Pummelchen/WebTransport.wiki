@@ -22,7 +22,7 @@
 
 - [[Project Tracker|Project-Tracker]]
 - [Source](https://github.com/Pummelchen/WebTransport)
-- [Release 1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6)
+- [Release 1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7)
 - [[Changelog]]
 - [Report a vulnerability](https://github.com/Pummelchen/WebTransport/security/advisories/new)
 - [Audit Phase 05](Audit-Phase-05)

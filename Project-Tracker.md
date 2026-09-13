@@ -4,7 +4,7 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.6. Records two bodies of
+Last updated: 13 September 2026, at release 1.3.7. Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -16,7 +16,7 @@ repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
 This is the **only** project tracker for the repository. If a second list of tasks
 ever appears elsewhere, this page wins and the other one should be folded into it.
 
-**Current release: [1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6)**, published 12 September 2026 from commit `1643ed4`. It is a defect-fix release closing the accept-queue defect and a set of codec, runtime and CLI conformance gaps found by the audit. Nothing in this list is a blocker for it; the open items below are future work.
+**Current release: [1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7)**, published 13 September 2026 from commit `3df28f2`. It is a defect-fix release for issue #23: `maxConcurrentConnections` was handed to `NetworkListener.newConnectionLimit`, which caps a listener's whole life rather than its concurrency, so a server stopped accepting permanently once it had served that many sessions in total (`WT-84`). Nothing in this list is a blocker for it; the open items below are future work.
 
 - A row leaves **Open work** when the change is merged to `main` and the
   documentation is updated, and moves to **Resolved**.
@@ -152,9 +152,9 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
 
 ## Addendum: the listener's connection ceiling is a concurrency cap (WT-84)
 
-**WT-84** (P1, swift, runtime) -- **CLOSED** on `main` at `d94f9f8` (issue #23): a listener
-stopped accepting for the rest of its life once it had served `maxConcurrentConnections`
-sessions in total.
+**WT-84** (P1, swift, runtime) -- **CLOSED** on `main` at `d94f9f8` and **released as 1.3.7**
+from commit `3df28f2` (issue #23): a listener stopped accepting for the rest of its life once it
+had served `maxConcurrentConnections` sessions in total.
 
 The runtime passed the policy's ceiling to `NetworkListener.newConnectionLimit`. Measured
 on macOS 26.6.2 with a minimal listener, that limit is a budget for the listener's whole
