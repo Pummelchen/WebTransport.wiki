@@ -3494,3 +3494,32 @@ before or after the ServerHello. The peer's "duplicate CRYPTO for epoch INITIAL"
 client is re-sending Initial CRYPTO because it never processed what came back.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up after the measurement.
+
+## Addendum: the client derives Handshake and Application keys -- and the handshake state says idle (WT-135)
+
+**WT-135** (P1, c99, interop) -- the oracle now reports the receive keys per packet-number space and the
+handshake state, and **its first readings refute last round's hypothesis**, which is exactly what it is for:
+
+```
+run A: seen=6 discarded=2  keys initial=no  handshake=yes application=yes
+run B: seen=2 discarded=2  keys initial=yes handshake=yes application=no
+run C: seen=0 discarded=0  keys initial=yes handshake=no  application=no
+```
+
+Last round read "discarding most of what it sees" as a client without Handshake keys. **Run A is the
+opposite**: this client derives Handshake *and* Application secrets, so it processes the ServerHello, installs
+1-RTT keys, and still never becomes established. The stall is therefore **after** the key schedule, not before
+it, and the discards are not "keys we never installed".
+
+**Two further facts matter more than the hypothesis they replace:**
+
+- **The shapes differ between runs against the same peer** (three shapes in five runs). That is a timing shape in
+  this endpoint, not a fixed protocol mismatch -- and it is why single-run conclusions have been wrong twice.
+- **The handshake state reads `idle` in every run**, including run A where Initial keys are gone because Handshake
+  and Application keys exist, and run C where Initial keys are present. Those cannot both describe the same state
+  machine. `session->handshake` IS used (the runtime drives it through `wt_quic_handshake_on_frame` and
+  `..._on_lost`), so the question is where `state` is set -- or not set -- on the path the runtime takes. **That
+  is a question for the library, not for the peer**, and it is the next thing to answer: it is also the kind of
+  inconsistency that would explain a handshake that installs keys and never reports CONNECTED.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up after the measurements.
