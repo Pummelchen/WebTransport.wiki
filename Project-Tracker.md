@@ -5552,3 +5552,58 @@ the same shape `run-container-interop.sh` already has for well-behaved ones.
 
 **State:** 86/86 CTest tests pass in debug, release and ASan+UBSan (80 test programs, 80,335 checks), the container
 interop still completes the exchange against `pywebtransport`, and `main` is at `116132b`.
+
+## Addendum: WT-145 is four defects deep -- and each one was invisible from inside (WT-145, WT-148)
+
+**WT-144 closed** at `116132b` (recorded in the previous addendum); this round's work is WT-145, and it is the most
+productive interop round so far: **four real defects found, all four fixed**, none of them visible to any test in
+this tree, because every local test runs both ends of this same code.
+
+**Where quinn is now.** `quinn` used to be "handshake completes, CONNECT unanswered". After the four fixes its
+handshake completes *fully*, the connection stays alive for **179 packets**, its application packets are
+acknowledged (`acks.application` up to 64), and the client probes and retransmits normally -- but the CONNECT is
+still not answered. That is one layer further in, and it is a much more specific question than the one we started
+with.
+
+**The four defects, in the order the measurements found them:**
+
+1. **`max_idle_timeout` in the wrong unit.** RFC 9000 section 18.2 defines it in **milliseconds** and this runtime
+   compared it against a **microsecond** clock, so quinn's 30000 (30 s) became a **30 ms** limit: the connection was
+   closed *silently* (section 10.1 sends nothing) while the peer was still preparing its answer. Local tests never
+   saw it because both ends read the same wrong number, and `test_quic_peer_limits` had **encoded the bug in three
+   places** -- the same value on both sides of the assertion. The conversion now happens once, at the
+   peer-parameters boundary, with a saturating multiply for the varint's huge values, and the test names the wire
+   value in milliseconds and the runtime's in microseconds. pywebtransport's default (60000 ms) had survived only
+   because the exchange finishes inside 60 ms -- the accident that let the container interop start working at all.
+2. **CRYPTO refused in the 1-RTT space.** `frame_forbidden_in_space` said "forbidden in Application" for CRYPTO,
+   but Table 3 of RFC 9000 section 12.4 gives CRYPTO **`IH01`**; only 0-RTT forbids it (RFC 9001 section 4.6.1) and
+   this tree implements no 0-RTT. A consequence of the fix was the next defect, which is how it was confirmed:
+3. **A post-handshake NewSessionTicket failed the whole handshake** with `CRYPTO_ERROR/unexpected_message` (alert
+   10, code 266). RFC 8446 section 4.6: the handshake is not the end of the CRYPTO stream, and a client that does
+   not resume accepts and ignores the ticket; the CONNECTED state now does, while still refusing what really is
+   unexpected there (KeyUpdate changes the keys and is not implemented).
+4. **Two reporting defects, both caught the moment the report was PARSED rather than grepped.** The server's
+   `--json` was **invalid** -- `"pin":"..."closeKind":0`, a missing quote and comma from appending the close fields
+   -- and the client wrote a leftover `DIAG mode=...` line to stderr. Every existing assertion matched a substring,
+   so both shipped. `check-cli-session.sh` now runs a JSON parser over every report line, which is what a caller
+   does. This is the same lesson as WT-144, one level down: the tool's *output* had never been checked as the
+   format it claims to be.
+
+**WT-148** (P3, c99, cli, tests) -- **CLOSED** with this round's commit: `wt_quic_connection_close_was_sent`
+separates a close that was SENT from one that was only decided on. `close_sent` cannot: the silent idle timeout
+sets it too, because it means "send nothing further". Without the distinction the new close reporting would have
+announced an idle timeout as a connection this endpoint told the peer about -- the same untruth as WT-144, in the
+other direction -- and it is what `"closeSent":false` on a healthy session now asserts.
+
+**WT-145** (P1, c99, interop, http3) -- **OPEN, one layer in.** With the handshake healthy the client sends the
+CONNECT, quinn's packets arrive and are acknowledged, and no response headers are ever delivered to the session
+sink. The next measurements are the same ones that localised the exchange: our own `requestStreamId`/stream
+counters (is the CONNECT on the wire complete), and the peer's own view of the request -- quinn's echo server logs
+nothing per connection, so the next step is a capture or a qlog from the peer rather than more of our counters.
+
+**WT-146** (P3, c99, interop, quic) -- **still OPEN and unmoved by these fixes:** `quiche` never completes the
+handshake (5 packets seen, 5 discarded, Initial keys only, `client-waiting`), so its question is still the first
+one: what does quiche refuse in our ClientHello or transport parameters.
+
+**State:** `main` at `78a86ec`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
+80,371 checks; the pywebtransport interop still completes the whole exchange.
