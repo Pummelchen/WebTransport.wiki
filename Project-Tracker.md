@@ -3354,3 +3354,37 @@ That is also how a Linux CI job would run interop, and the C99 tree already buil
 Dockerfile and one script rather than a port.
 
 85 CTest tests green in debug, release and ASan/UBSan; the container was stopped after the measurement.
+
+## Addendum: the client runs in a container now, and the remaining symptom is protocol-shaped (WT-135)
+
+**WT-135** (P1, c99, interop) -- **OPEN**, with the harness solved and the difference now down to the protocol.
+`4d4cf75` adds the second half of the interop loop:
+
+- `C99/tests/interop/client/Dockerfile` -- the C99 tools built on `debian:stable-slim`. The tree already builds
+  there, so interop on Linux is a Dockerfile rather than a port, and a CI job could run the same thing.
+- `C99/scripts/run-container-interop.sh` -- builds a peer from the Swift tree's `interop-docker` contexts, starts
+  it on a private network, runs the client against it, and prints both sides' logs. One command per peer.
+
+**The first run found a policy doing its job.** `--trust local-development` refused to bypass certificate
+verification for a non-loopback address -- "the development bypass is refused for a non-loopback address" -- which
+is exactly right for a flag whose name says *local*. So the client **joins the peer's network namespace** rather
+than sitting beside it: the peer becomes `127.0.0.1`, no NAT is involved in either direction, and the address on
+the command line is the loopback one a developer would use anyway.
+
+**With the harness out of the way the symptom is precise**, and it is not a NAT artefact:
+
+```
+client: timeout, response 0, received 0 byte(s) on a stream
+client: the connection saw 0 packet(s); its last receive said ok
+peer:   Negotiated protocol version 0x00000001 (VERSION_1)
+        Accepting incoming connection
+        New connection accepted: conn_221d5883-...
+```
+
+The peer processes the client's Initial; the client's socket sees **nothing**, and `last receive said ok` means
+the receive call found the socket empty rather than failing. So the next question is a measurement, not a guess:
+**does the peer actually send in that namespace** (its own `OutDatagrams` counter answers it), and if it does,
+where between its socket and ours the datagram goes. The loop for that is one command now.
+
+Nothing about the interop criterion is claimed as met. What changed is that the difference is protocol-shaped
+rather than harness-shaped, which is the state a diagnosis needs.
