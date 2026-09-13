@@ -1425,3 +1425,31 @@ is refused outside loopback, so the three tools cannot disagree about what a usa
 report's field names are asserted as TEXT, because a field that moves changes a machine's input.
 
 72 CTest tests (71 unit suites, 79,653 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the conformance report and the scenarios that can run (WT-106)
+
+**WT-106** (P3, c99, cli, tests) -- **CLOSED** on `main` at `1fe2dcf` (the fifty-sixth part): the conformance
+tool's machine-readable product. `cli/report.h` holds the scenarios this build can genuinely verify and the ones
+it cannot, and its three rules are all about not lying. A scenario that did not run is `unsupported` with a
+reason -- never a pass, never a failure -- because a report whose green line cannot be told from "not attempted"
+is worth nothing. The report is ordered and named by the tool rather than by the run, so two runs compare
+without sorting. And the exit status carries the same information rather than replacing it: 0 when everything
+passed, 1 when anything failed, 3 when nothing failed but something was not attempted -- the status this project
+already uses for a build that cannot do what was asked.
+
+`wt-conformance-c99 --scenario all [--json]` runs the three in-process scenarios this build can truly verify
+(QUIC varints across every form and the boundaries between them, a WebTransport close capsule's round trip with
+the peer's code, and the draft-16 decision on a decoded extended CONNECT) and reports the two local
+session-over-IP scenarios as unsupported with the reason. That is deliberate: the report GROWS into a full
+conformance suite when the packet-session wiring lands, and no unsupported entry is ever quietly deleted.
+
+**The tool found a bug in itself on its first run**, and that is the most useful thing recorded here. The varint
+scenario compared each decoded value against a stale loop index left over from an earlier version of the loop
+and reported `failed` -- while every library test passed. A conformance report that can be wrong about its own
+subject is worse than no report at all. Two fixes came out of it: the scenario now names the failing VALUE in
+its detail instead of saying "a value did not survive its own encoding", which is both better output and what
+made the cause visible in a single run; and the same run showed the draft-16 scenario was missing the `:scheme`
+an extended CONNECT requires, so that assertion was wrong too. Both were the tool's fault and not the library's,
+which is exactly the distinction a conformance report has to be able to make.
+
+73 CTest tests (72 unit suites, 79,751 checks, plus the sample), green in debug, release and ASan/UBSan.
