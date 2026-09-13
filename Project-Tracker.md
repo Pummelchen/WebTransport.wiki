@@ -2898,3 +2898,36 @@ that negotiates one.
 
 85 CTest tests, 79 unit suites, 80,116 checks, green in debug, release and ASan/UBSan; all six check scripts
 pass.
+
+## Addendum: the negotiation is wired into the decision; the append path is what is left (WT-138)
+
+**WT-138** (P2, c99, protocol, tests) -- **still OPEN**, codec and decision **closed** at `bbd6082`. Last
+round's codec had nothing calling it; this round is the decision it exists for:
+
+- `wt_webtransport_protocol_list_from_strings` -- a server's configuration is NUL-terminated strings and the
+  wire is token views, and the bridge is where a MISCONFIGURED endpoint finds out, rather than by sending a
+  field its peer refuses. A configuration longer than the fixed table is `WT_ERR_LIMIT` and not truncated:
+  a truncated list is a different configuration.
+- `wt_webtransport_session_request_negotiate` -- the draft's decision, the **first token offered that is
+  supported**, so client and server compute the same choice from the same two lists. A request already
+  refused for its path is **not** negotiated with, because changing it there would hand the caller two
+  different answers to send. With nothing selectable and selection required, the decision becomes
+  `WT_WEBTRANSPORT_REJECT_PROTOCOL_REQUIRED` (400, the draft's requirements-not-met) rather than a session
+  that quietly speaks no sub-protocol while the client believes one was chosen.
+- `wt_webtransport_session_response_selected_protocol` -- the client's side: a response naming a token **this
+  client never offered** is `WT_ERR_PROTOCOL`, because accepting it leaves the two ends speaking different
+  protocols. The output is cleared on refusal, so a stale token cannot be read as a selection.
+- `wt_webtransport_protocol_write_field` -- the whole field LINE (name plus the **quoted** value), for a
+  caller appending it to a section it already wrote.
+
+Both lists are validated **inside** the negotiation: a caller that decoded a field section and forgot to
+check it cannot negotiate with nonsense. `test_webtransport_protocol` is 101 checks, up from 61.
+
+**What is left, stated plainly: the APPEND path.** `wt_http3_message_encode` writes the pseudo-headers of a
+request or a response and nothing else, so no caller can yet put `wt-protocol` into a section it sends. That
+append path, plus a conformance scenario that negotiates a sub-protocol end to end, is the next step -- and
+the compliance matrix row lands with it, because a matrix row is a claim about what is exercised end to end,
+not about what is compiled.
+
+85 CTest tests, 79 unit suites, 80,156 checks, green in debug, release and ASan/UBSan; all six check scripts
+pass.
