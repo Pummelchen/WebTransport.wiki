@@ -1011,9 +1011,10 @@ Both bounds in this part belong to this endpoint, and both are refusals rather t
 or path too long for the handle's copy is `WT_ERR_LIMIT` instead of being truncated (a truncated authority
 names a DIFFERENT session), and a capsule value over `max_capsule_bytes` is refused with the H3 excessive-load
 code, which is a statement about this endpoint's buffer rather than about the peer's encoding. The test's own
-first draft got the varint spelling wrong twice -- it read "length 63" as a one-byte prefix and expected a
-two-byte prefix for 64 -- which is the same MSB-first lesson this tracker has recorded before, and the reason
-the malformed-input corpus rather than a hand-written list is the real coverage.
+first draft got the varint spelling wrong twice: it wrote the VALUE 64 where a prefix byte belonged, and it
+wrote 63 as a value where 63 was already the prefix. Lengths are measured, not transcribed, which is the same
+MSB-first lesson this tracker has recorded before and the reason the malformed-input corpus rather than a
+hand-written list is the real coverage.
 
 65 suites, 79,083 checks, green in debug, release and ASan/UBSan; `check-vectors.sh` and `check-package.sh`
 clean.
