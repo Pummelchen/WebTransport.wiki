@@ -3635,3 +3635,32 @@ builds, `wt_cli_session_datagram` stalled to its 13-second timeout while `wt_cli
 were green again in the scripted build. The CLI session tests are timing-sensitive under CPU contention, which is
 worth knowing before reading a single red run as a defect -- and is itself a reason the readiness notions should be
 explicit rather than emergent.
+
+## Addendum: DONE and CONFIRMED are separate states now, on purpose (WT-142)
+
+**WT-142** (P2, c99, cli, runtime, tests) -- **first step CLOSED** at the commit that added
+`wt_runtime_session_handshake_done`. The interop rounds established the distinction the hard way: a client that
+waits for CONFIRMATION before speaking stalls a session that is entirely able to proceed, because a QUIC client
+may send 1-RTT data as soon as its handshake is DONE, and confirmation (the server's HANDSHAKE_DONE) is about
+discarding the Handshake keys (RFC 9000 section 7).
+
+- `wt_runtime_session_handshake_done` -- the handshake's CONNECTED state: both Finished messages in, 1-RTT keys
+  installed, this endpoint may speak.
+- `wt_runtime_session_established` -- **unchanged**: the CONFIRMED state, which is what every existing caller and
+  test already meant by it. No call site changes meaning, which is why this lands on its own.
+- `test_runtime_session_pair` asserts **both**, against a real loopback handshake where the server sends the
+  HANDSHAKE_DONE that confirms the client -- so the distinction is tested where both values are TRUE rather than
+  only where one is false. 104 checks; the suite is 80,174.
+
+**What is left, and why it is one pass:** moving the CLI's loops onto the DONE state is the change that made the
+interop session reach CONFIRMED and broke the local pair, because the C99 server's readiness notion still waits
+for its own completion state. Both tools and the three CLI session tests have to move together -- the project's
+own rule about a change that reaches several call sites -- and the accessor is what makes that pass expressible
+rather than a matter of guessing which end is early.
+
+**And one process note:** this round's first attempt to add the accessor reported success while the
+implementation did not reach `session.c`, and the missing symbol only appeared at LINK time. The lesson is the
+same one this interop work keeps producing: a script's own report is not evidence. The verification was the link
+error and then a clean three-configuration run.
+
+85 CTest tests green in debug, release and ASan/UBSan; `check-matrix` and `check-portability` pass.
