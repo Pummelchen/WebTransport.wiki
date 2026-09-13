@@ -5832,3 +5832,49 @@ peer answers something unexpected. The same one-run diagnosis should be possible
 checks. Client direction: pywebtransport and quinn both complete a whole session and the message exchange. Server
 direction: the runner exists, the handshake succeeds against a third-party client, and the CONNECT is one QPACK fix
 away.
+
+## Addendum: WT-154 closed -- a field's bytes must survive the fields after it, and the server now ACCEPTS a peer's session (WT-154, WT-156)
+
+**WT-154 CLOSED** at `1c404c9`. The third-party client's CONNECT had decoded as `:protocol: localhostort`, and that
+value is the explanation: "localhost" is the `:authority` field that comes **later** in the section, written over the
+head of "webtransport" and leaving the tail of the old value behind -- which is what a scratch buffer shared by
+every field line looks like from outside.
+
+`wt_qpack_field_section_next` reset its scratch cursor on **every call**, and `wt_http3_message_decode` keeps
+**pointers** into that scratch. So each literal value was decoded over the previous one, and only the last field's
+bytes were ever readable. The cursor belongs to the SECTION now: it lives in `wt_qpack_field_section_decoder_t`,
+`begin` resets it, and the walker advances through the caller's buffer. This tree's own encoder never produced a
+literal with a literal NAME, which is why every test in it agreed with every other one.
+
+The change needed a bound as well: with an accumulating cursor, `capacity - *scratch_used` **wraps** once the cursor
+passes the end, and the decode would write past the caller's buffer. A section with more inline strings than the
+buffer holds is the caller's LIMIT, which is what it reports now -- and the existing "too small scratch" test is
+what caught it.
+
+**The regression vector is the peer's own section:**
+`0000cf2f00b95d8749c87a3f89f058d360ea4567b13fd7c15086a0e41d139d09`, which pylsqpack decodes to
+`:method CONNECT / :protocol webtransport / :scheme https / :path / / :authority localhost`. The test reads all five
+fields FIRST and asserts them afterwards, so it fails on any decoder that lets a later field overwrite an earlier
+one. 75 checks in `test_qpack_field_section`, up from 57.
+
+**End to end this moved the server runner a long way.** The peer's session is now **accepted**
+(`"connectAccepted":true`, `"requestOutcome":0`) and the client sends its 25-byte message. The server then fails
+with `"closeCause":"truncated"` on a **STREAM** frame -- named by the new `closeCauseFrame` field, which is the only
+reason that is a fact rather than a guess.
+
+**WT-156** (P1, c99, http3, webtransport, tests) -- **NEW, and the state of the server direction.** The CONNECT
+stream carries the *session's* capsules after the response (draft-16 section 5), and the driver parses that stream's
+bytes as HTTP/3 FRAMES: a peer's flow-control capsule is read as a frame type and a frame length, and when the
+length reaches past the end of the stream the driver returns WT_ERR_TRUNCATED at FIN -- which the QUIC layer turns
+into a CONNECTION_CLOSE with INTERNAL_ERROR. Two things to fix, and they are separable: route the CONNECT stream's
+post-response bytes to the session layer's capsule parser, and make an incomplete frame at FIN an H3_FRAME_ERROR
+**stream** error rather than a connection close. This tree's own client sends no capsules, which is why nothing in
+it ever saw either.
+
+**WT-155** (P3, c99, cli, diagnostics) -- still OPEN: the client has no equivalent of the server's new
+`request`/`requestOutcome`/`h3Error`/`closeCauseFrame` reporting.
+
+**State:** `main` at `1c404c9`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
+80,315 checks. Client direction: pywebtransport and quinn both complete a whole session and the message exchange.
+Server direction: the handshake succeeds, the session is accepted, the peer's message is sent -- and the CONNECT
+stream's capsules are the next thing to route.
