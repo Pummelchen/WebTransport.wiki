@@ -1255,3 +1255,23 @@ this wire, never transcribed -- and the fact that the same mistake keeps reappea
 itself the observation: it arrives whenever someone writes wire bytes by hand instead of encoding them.
 
 71 CTest tests (70 unit suites, 79,485 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: starting an endpoint's own streams (WT-99)
+
+**WT-99** (P3, c99, http3, tests) -- **CLOSED** on `main` at `323052f` (the fiftieth part): a connection is only
+usable once the endpoint has opened the streams HTTP/3 requires, so the driver now starts them. The control
+stream's `0x00` prefix and its SETTINGS frame are written by one call, and the QPACK `0x02`/`0x03` prefixes by
+another. The SETTINGS payload is measured into the caller's scratch before the frame is written around it,
+which is the same rule every length on this wire follows: a frame's length is a varint whose width depends on
+its value, so a length computed from a guess lands one byte out and the peer then reads a short frame or refuses
+the stream. That mistake has already cost this project once, in the 1200-byte Initial rule (WT-79), and the
+measure-then-write shape is what prevents it.
+
+Two ordering decisions are worth keeping. The once-per-connection rules are applied BEFORE any bytes go out, so
+a caller that starts a second control stream finds out from a return value rather than from a peer's connection
+error -- and the test asserts that nothing was written in that case. The one failure that DOES leave bytes
+behind is a SETTINGS payload that does not fit the caller's scratch, and the test asserts the prefix is already
+out when that happens, because a caller that cannot tell "nothing happened" from "half of it happened" cannot
+recover from it.
+
+71 CTest tests (70 unit suites, 79,505 checks, plus the sample), green in debug, release and ASan/UBSan.
