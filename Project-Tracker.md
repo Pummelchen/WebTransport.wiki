@@ -381,3 +381,24 @@ ordering loop emitted entries twice and skipped others. The round trip would hav
 payload does not parse", with PROTOCOL as the cause; the test that asserts the exact wire bytes by hand
 named the real fault. `check-vectors.sh`-style exact-bytes assertions are cheap and this is why they earn
 their place.
+
+## Addendum: the HTTP/3 control stream (Phase 5, third part)
+
+**Phase 5's third part is on `main` at `edb67be`**: `include/webtransport/http3/control.h` is RFC 9114
+section 6.2.1's state machine for the peer's control stream. The suite count is 41 and the check count
+76,525.
+
+All four of the section's rules are connection errors, and the interesting one is the set of frames it
+refuses after SETTINGS. DATA, HEADERS and PUSH_PROMISE describe requests and have nothing to describe on a
+control stream; a second SETTINGS is forbidden by section 7.2.4's "MUST NOT be sent subsequently"; and the
+frame types section 7.2.8 reserved for HTTP/2 are checked *before* those, so a reserved type is reported as
+reserved rather than as whatever it resembles. CANCEL_PUSH, GOAWAY, MAX_PUSH_ID and unknown extension
+frames are allowed -- the half an over-eager implementation breaks -- so the tests cover the allowed set as
+carefully as the refused one.
+
+Two design points recorded because later parts inherit them. The machine decides permission and nothing
+else: it takes a frame TYPE rather than a frame, so what a SETTINGS, GOAWAY or MAX_PUSH_ID says stays with
+the part that owns that frame. And a frame arriving before the stream was opened, or after it closed, is the
+caller's own ordering: it returns `WT_ERR_STATE` and names `H3_NO_ERROR`, because there is no error to send
+the peer -- a distinction the first version of the test got wrong by expecting a bare zero, which is why
+the check reads the code rather than the status alone.
