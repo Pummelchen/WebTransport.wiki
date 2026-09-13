@@ -1594,6 +1594,25 @@ count are permanent fields, and the test ASSERTS on them.
 and `deliver_to_handler` -- to see whether the server's receive path reaches the STREAM branch at all. Everything
 outside it has been measured and is behaving.
 
+**Sixth measurement (`2a19e73`), and it found the root cause in one run.** Three permanent diagnostics on the
+connection -- `frames_walked`, `stream_frames_seen`, `frames_delivered` -- showed that the server's walk **does**
+see the client's STREAM frames (`stream_frames_seen` 4, `frames_walked` 2138) and that **both connections are
+CLOSED with transport error code 3, `STREAM_LIMIT_ERROR`**, long before the CONNECT matters.
+`ensure_peer_stream` decided the client had opened more streams than this endpoint granted and closed the
+connection; every later frame is then ignored BY DESIGN, which is exactly why no stream was created for the
+request and no frame reached the HTTP/3 handler.
+
+**Three rounds of inference looked everywhere except at whether the connection was still alive.** That is the
+lesson worth keeping from this item: when a peer "ignores" everything, the first question is not which layer
+dropped the frame but whether the connection is still open -- a counter and a close code would have answered it
+in round 57 instead of round 62.
+
+**Next step (narrow, reproducible in isolation):** the admission check reads
+`local_max_streams[bidirectional ? 0 : 1]`, and the test sets BOTH classes to 8 before any stream is opened, so
+the ACCOUNTING -- not the test -- is what believed a single unidirectional stream was granted. A focused unit
+test (set 8, open peer streams, read the grant, watch for the close) will say whether `set_max_streams`, the
+admission check, or the handshake's peer-parameter application is writing that slot.
+
 **And the previous round's own instrumentation bug, kept because it was real:** it SWALLOWS `WT_ERR_AGAIN` from the connection
 flush, so a refusal has been invisible for three rounds. That is the same class of mistake as a conformance
 report that cannot tell "passed" from "not attempted" (WT-106) -- a pump that cannot tell "nothing to send" from
