@@ -4128,3 +4128,28 @@ a window or a field that did not mean what it appeared to; and this time the rea
 clock*. Nothing here was reachable by reading the library alone.
 
 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the driver retains the request now, and can send it again (WT-135)
+
+**WT-135** (P1, c99, http3, quic, interop) -- `b8f2f2c`-era. The two halves of RFC 9002 section 6.2.4's "send new
+frames or retransmit unacknowledged data" are now both present in the tree:
+
+- **the report** (last round): a probe timeout hands the oldest outstanding packet's descriptor to its owner,
+  without freeing it -- the packet is still in flight and a later acknowledgement retires it;
+- **the retention** (this round): the HTTP/3 driver records the request's stream and length as it sends it and can
+  send those bytes again through `wt_http3_driver_resend_request`.
+
+**What is left is the wiring, not a mechanism:** nothing calls the resend yet. The runtime hook is where the lost
+frame is reported, the driver function is what can answer it, and the CLI is where the two meet -- a small change
+with the relay test as its gate.
+
+**The contract is written down rather than assumed:** the retained bytes are the ones `send_message` left in the
+driver's `scratch`, so they stay valid until the driver sends another message. That is true for a client's CONNECT,
+which is the only message it sends before the response, and `WT_ERR_STATE` when nothing is retained is a caller
+asking at the wrong time rather than a peer doing something.
+
+**And the relay test needs its window past 1.33 seconds** before it can see any of this: the fifth measurement from
+last round (initial PTO 1,333,000 microseconds against a 600-round, 0.6-second loop). Its drop targeting changes
+when the window does, which is the other named task.
+
+85 CTest tests green in debug, release and ASan/UBSan.
