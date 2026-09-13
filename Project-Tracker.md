@@ -2711,3 +2711,27 @@ recorded in WT-137's round: **lengths and encodings are measured, never written 
 38 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass. Four Swift interop matrices remain (connect, datagram, goaway/close/drain, malformed flow) plus
 its two release checks.
+
+## Addendum: the datagram interop matrix (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**: **thirty-nine scenarios** against the Swift suite's
+forty, and the second of its five interop matrices is mirrored. `8b5da6c` adds `interop-datagram-matrix`,
+**eight cases, 8 of 8 holding**:
+
+- a client datagram and a server datagram, each carrying its own quarter id and payload -- the framing is
+  symmetric, so both directions are rows rather than one being assumed from the other;
+- a quarter id and a session id naming each other, which is the mapping a receiver routes with;
+- **an empty datagram, and a quarter id that did not all arrive, are both malformed**: a datagram is a WHOLE
+  unit, so the answer is `MESSAGE_ERROR` and not the wait the same bytes would be on a stream;
+- a datagram naming a session this endpoint does not have: the framing is fine and the owner is nobody, so it
+  is dropped rather than handed to a neighbour;
+- the send-side bound -- nothing fits a peer that accepts no datagrams, or a packet with no room -- and the
+  payload that IS returned is the **largest that fits both the frame and the packet**, asserted by
+  re-deriving the definition with `wt_quic_varint_size` rather than restating the arithmetic it lives in.
+
+The matrix reporter now takes its noun, so a red run reads "2 of 8 datagram interop cases failed" instead of
+borrowing the stream wording.
+
+39 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass. Three Swift interop matrices remain (connect, goaway/close/drain, malformed flow) plus its two
+release checks.
