@@ -7078,3 +7078,39 @@ reader (or a script) looking for "Closed" cannot tell a parked row from a finish
 as an open P2 after `6496ad6` landed it. Exit criterion: a status column, or a one-line closure marker as the FIRST
 thing in each Note (`**CLOSED at <sha>** ...`), plus a check that every addendum closure has a matching marker in
 the table. Until then this addendum is the index.
+
+## Addendum: WT-176 CLOSED -- the Clang Static Analyzer over every source, and the dead store it found (WT-176)
+
+**WT-176 CLOSED** at `6c5e7a6`. The Definition of Done's "sanitizers and static checks are clean" criterion was
+carried by warnings-as-errors alone, and the audit said so in its own note ("No separate static analyser
+(clang-tidy/scan-build) has been run; that would strengthen the claim"). Phase 13 asks for static analysis by
+name. The audit row now carries a measured claim instead: `scripts/check-static-analysis.sh` runs
+`clang --analyze` over **all 92 sources of the library AND the tools**, and the tree is clean.
+
+The flags are the BUILD's, not a second guess at them: the script configures a tree with
+`CMAKE_EXPORT_COMPILE_COMMANDS=ON` and replays each file's own command with the analyzer in place of the compiler,
+so the include paths, defines and C standard are the ones the code is really compiled with. That is the difference
+between analyzing this code and analyzing something like it. It is registered in `c99-ci.yml` beside the matrix and
+portability checks, and a machine without clang reports `unsupported` with its reason (exit 0, like the Windows
+checks for a missing cross-compiler) while a finding fails the job.
+
+**ONE REAL FINDING, and it was a dead store:** `wt_sha256_init` took a view into the caller's storage, cleared
+that storage with the `memset` that must clear it, and took the view again. The first assignment is unreachable on
+every path, which is exactly what the analyzer said, and the fix removes it and keeps the comment explaining why
+the view can only be taken after the clear. It is a small thing; it is also the class of thing a warning flag does
+not see, because nothing is wrong with the statement on its own -- only with its position.
+
+**A PROCESS FINDING WORTH KEEPING: the check reported a clean tree three times before it measured anything.**
+Each version was wrong in a way that produced no findings *and no error*:
+
+1. passing `-c` to `--analyze`, which clang refuses as an unused argument -- and the build's `-Werror` turns that
+   refusal into an error, so every "analysis" was a failed compile whose output has no `warning:` line in it;
+2. dropping `-c` but keeping the source operand from the build command AND appending it, which hands clang two
+   translation units and is refused for that reason;
+3. treating a non-zero exit with no warning as a pass.
+
+The script now FAILS when the analyzer refuses a command, and the check was verified the way this project verifies
+checks: a null dereference planted in `src/core/status.c` made it report
+`warning: Dereference of null pointer (loaded from variable 'bad') [core.NullDereference]`. The lesson is the same
+one WT-175's fuzz probes and every "the check cannot fail" note here carries: a check that has never failed is not
+evidence, and a tool's SILENCE is the hardest failure mode to notice.
