@@ -521,3 +521,30 @@ The pattern across the last three parts is worth noting for the phases ahead: ea
 wrong-first-version, and in every case the failing check was in the test rather than the code (MAX_PUSH_ID's
 direction, `:method`'s index, and now the flag mask). Test-first boundary cases are the cheapest review this
 project has.
+
+## Addendum: QPACK's Huffman decoding (Phase 6, third part)
+
+**Phase 6's third part is on `main` at `df89604`**: RFC 7541 appendix B's Huffman code, which RFC 9204
+section 4.1.2 adopts, is generated into `src/http3/qpack_huffman_table.h` and decoded by
+`src/http3/qpack_huffman.c`. The suite count is 47, the check count 77,331, and `check-vectors.sh` now
+verifies seven vector sets.
+
+Two decisions of substance:
+
+- **The decode index is derived, not assumed.** The appendix prints the table in *symbol* order, so walking
+  the rows to build a canonical (first code, offset, count) index per length does not work; the extractor
+  sorts by (length, code) and then checks the canonical property against every entry before writing it. The
+  decoder walks that index, which is O(1) per bit rather than a 257-entry scan.
+- **The example is a test vector, not implementation data.** Appendix C.4.1's Huffman-coded `:authority`
+  value is written to `tests/vectors/`, where the other RFC vectors live; only the table itself goes into
+  the source tree. That split is worth keeping: the table is code, the example is evidence.
+
+Three extractor findings, each a way a table parser goes wrong, and all three found by the extractor's own
+validation rather than by a failing test:
+
+- The appendix prefixes printable symbols with their ASCII form, including `'|'` for symbol 124 -- the one
+  row a pattern that excludes pipes silently loses (the first version read 256 rows, not 257).
+- The table is in symbol order, not canonical order, which invalidated the first index derivation.
+- C.4.1 prints two hex blocks -- the encoded header block and a per-representation decoding walk -- so the
+  extractor has to take the first and stop at the blank line, or it splices the block together with its own
+  explanation (the first version read 28 bytes for a 12-byte string).
