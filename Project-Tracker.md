@@ -2684,3 +2684,30 @@ would have been testing itself.
 37 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass. The remaining gap to the Swift suite is its five interop matrices and its release checks, both
 of which need tooling this tree does not have yet.
+
+## Addendum: the first interop matrix, and the varint mistake it caught (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**: **thirty-eight scenarios** against the Swift suite's
+forty. The Swift "Interop Matrices" group is not a remote test -- it is a fixed table run in process -- and
+`0ba8d41` brings the first of the five across: `interop-stream-matrix`, **eleven cases in one table, 11 of 11
+holding**.
+
+The cases: a bidirectional and a unidirectional prefix round-tripping; a session that cannot exist refused on
+the writer's side and, for a peer's bytes, with **H3_ID_ERROR**; another stream type as
+**H3_FRAME_UNEXPECTED**; half a prefix as a **wait** rather than a refusal; the classifier on
+encoder-produced bytes, asserting the session it names and the length it consumed; a request start classified
+as a request; the type byte alone deciding nothing; a session id one byte short; and the predicate the four
+directions rest on. The report carries ONE entry with the count and names **every** failing row in the
+detail, so a red run says which row broke.
+
+**Two cases failed on the first run, and both were the test's mistake -- the recurring varint one.**
+`{0x41, 0x02}` is not "type 0x41, session 2": `0x41` is the FIRST BYTE of a two-byte varint, so that input is
+the single value 258, and the library correctly answered `H3_FRAME_UNEXPECTED`. The same error made
+`{0x41, 0x40}` look like a split session id when it is a complete varint. Both cases now start from bytes the
+**encoder wrote** and change one byte, or take a real prefix one byte short, so the table cannot transcribe a
+varint wrongly again -- and the file records why. This is the same lesson as the `0x41`/`0x54` stream prefixes
+recorded in WT-137's round: **lengths and encodings are measured, never written out by hand.**
+
+38 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass. Four Swift interop matrices remain (connect, datagram, goaway/close/drain, malformed flow) plus
+its two release checks.
