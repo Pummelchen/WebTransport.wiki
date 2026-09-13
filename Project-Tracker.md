@@ -6904,3 +6904,31 @@ second is the live one: bounded by the table and counted, but never refused. Exi
 bound or backoff on replies to a sequence of retires, with a test that drives repeated retires and shows the
 endpoint still answers while refusing to be an amplifier. The unreachable half stays recorded as a latent
 invariant rather than a task.
+
+## Addendum: WT-155 CLOSED -- both directions now say why a session did or did not come up (WT-155)
+
+**WT-155 CLOSED** at `1c36332`. The server's report has named why it refused a CONNECT since WT-153
+(`requestOutcome`, `requestStatus`, `h3Error`), and the other direction had nothing to say: a peer that answered
+a non-2xx status, a peer that answered a field section the HTTP/3 layer refused, and a peer that answered nothing
+at all all produced the same `"status":"timeout"` from `wt-client-c99`, because the loop returned before it
+recorded anything.
+
+`wt_loop_result_t` gains `response_outcome` -- one number a JSON reader can switch on: `none` (0, nothing was
+decoded), `accepted` (1, a 2xx), `not-accepted` (2, a status this client will not treat as a session) and
+`refused` (3, the HTTP/3 layer refused the response) -- and fills `h3_error` in the refusal case, which is the
+failure no status can express because it happens before any status exists. The client's JSON now carries
+`responseOutcome` and `h3Error` beside `responseStatus`, and `closeCauseFrame` beside the rest of the close, so
+the two tools report the same shape. The text report names the outcome and, for a refusal, the HTTP/3 error.
+
+`check-cli-session.sh` asserts the outcome is the DECIDED value and not its default -- 0 means "no response was
+decoded", so a report that says the session came up while its own outcome says nothing arrived is exactly the
+field-appended-and-never-wired defect this check exists to catch. The `not-accepted` and `refused` branches are
+wired but only reachable against a peer that answers unexpectedly, which no CLI case drives: the next reader
+should know that the accepted case is the one asserted end to end, and the other two are asserted at the
+enumerated values only.
+
+**A cleanup this round found:** the earlier scripted edit that added the oracle recording had left THIRTEEN
+duplicated `record_oracle()` calls and a misindented `wt_runtime_session_clear()` at the goto sites in
+`session_loop.c` (28 calls where 17 belonged). Harmless -- the function assigns fields rather than accumulating --
+and invisible in every test, which is why it is worth removing rather than leaving for the next person to stop
+and wonder about. Removed in the same commit.
