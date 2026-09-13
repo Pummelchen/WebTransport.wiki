@@ -3664,3 +3664,35 @@ same one this interop work keeps producing: a script's own report is not evidenc
 error and then a clean three-configuration run.
 
 85 CTest tests green in debug, release and ASan/UBSan; `check-matrix` and `check-portability` pass.
+
+## Addendum: the loop change is not a loop change -- the stall is at the first 1-RTT packet (WT-142)
+
+**WT-142** (P2, c99, cli, runtime, tests) -- **still OPEN, and narrower.** The accessor landed last round
+(`wt_runtime_session_handshake_done`). This round attempted the pass it exists for: move **both** tools' handshake
+loops from the CONFIRMED state to the DONE state, in one pass, with the three CLI session tests in the loop.
+
+**It failed, and the failure is informative.** All three CLI session tests fail with both ends on DONE, exactly as
+they did with only the client moved -- so the earlier explanation (\"the server was still waiting for its own
+completion state\") was **wrong**, and the cause is not which end is early.
+
+What the shape points at, and what the next diagnosis must confirm with both sides' oracles rather than by
+reasoning:
+
+- a QUIC client may send 1-RTT data as soon as its handshake is DONE -- the server, however, installs
+  **application** keys only when it processes the client's Finished, which is one flight later;
+- so the client's CONNECT is sent while the server still cannot read it, and the server discards it (correctly:
+  a packet for a key level it does not have);
+- the exchange then depends on the client **retransmitting** that 1-RTT stream data (QUIC's loss recovery), and
+  the tool's loop drives a *simulated* clock in 2 ms rounds, so whether the PTO ever fires is the question.
+
+**The change was reverted, again rather than left half-applied**: `git diff` is empty and 85 CTest tests pass in
+all three configurations. That is twice this specific change has been rejected by the local pair, which is the
+tests doing their job -- the interop peer wanted it, and the pair says the runtime is not ready for it.
+
+**The next step is a measurement, not another edit:** run the local pair with the DONE loops and read BOTH sides'
+oracles (the client's and the server's `packets_discarded`, keys and state), to see whether the server discards the
+CONNECT and whether the client ever retransmits it. If the answer is \"the server discards and nothing
+retransmits\", the task is in the runtime's loss recovery for 1-RTT data, not in the CLI at all -- and the
+interop work has found its next real defect.
+
+85 CTest tests green in debug, release and ASan/UBSan; the tree is exactly as committed.
