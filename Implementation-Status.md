@@ -135,8 +135,8 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phases 0 to 2 are complete and Phase 3 is under way** on `main`,
-the latest at `fafe88e`.
+fourteen phases. **Phases 0 to 4 are complete and Phase 5, the HTTP/3 core, is next**
+on `main`, the latest at `f07b592`.
 Phase 0 is the CMake
 project -- a static and a shared library, the three CLI tools, ten core modules
 (checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
@@ -183,7 +183,18 @@ reported a tag that did not verify as `WT_ERR_PROTOCOL`, while `status.h` define
 the protocol. The five Phase 2 expectations that pinned the old value were the reason it survived; a
 caller cannot choose between discarding a datagram and closing a connection when both arrive as the
 same error.
-**Phase 3 is complete.** Phase 4, the QUIC connection runtime, has begun: its first part is the
+**Phase 4 is complete.** Its completion criteria are met and recorded in `C99/README.md`: two
+connections complete a whole TLS 1.3 handshake and exchange protected, acknowledged packets over both
+IPv4 and IPv6 loopback; the loss, probe-timeout and close-path suites pass; and every suite runs again
+under AddressSanitizer and UndefinedBehaviorSanitizer. The three legs of the C99 CI job -- macOS clang,
+Ubuntu gcc and Ubuntu clang -- were green on the last run. Its tail, after the runtime itself, closed
+RFC 9000 section 14.1's 1200-byte Initial rule, RFC 9001 appendix A.4's Retry integrity tag against the
+document, the decoder's failure to tell a peer that a frame was undecodable, and the receive path's
+inability to accept a packet addressed to a connection ID this endpoint had issued -- all four recorded
+in the [[Project Tracker|Project-Tracker]] as `WT-79`, `WT-82`, `WT-83` and parts 37 to 39.
+
+Phase 4 began with the packet number space, and the account below is kept as it was written:
+Phase 4, the QUIC connection runtime, has begun: its first part is the
 packet number space -- the received set as a bounded range list, ACK construction, the
 acknowledgement debt and the round trip estimator of RFC 9002 section 5; its second is loss
 detection and probe timeouts, section 6's packet and time thresholds with the loss timer they imply

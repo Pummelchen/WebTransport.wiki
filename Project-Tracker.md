@@ -295,3 +295,37 @@ Worth recording as a pattern: both of these were recorded as *test* tasks and bo
 tests could not have been written around honestly -- one a value never checked against its document, the
 other a protocol error never sent. The lesson is not that test gaps are cheap; it is that a test written
 against the specification rather than against the implementation is a review of the implementation.
+
+## Addendum: Phase 4 is complete (parts 34 to 39)
+
+**Phase 4, the QUIC connection runtime, is complete** on `main` at `f07b592`, and Phase 5 (the HTTP/3
+core) is next. The plan's three completion criteria are met and stated in `C99/README.md`: IPv4 and IPv6
+loopback carries a whole TLS 1.3 handshake and protected, acknowledged packets on macOS and Linux in CI;
+the loss, probe-timeout and close-path suites pass; and every suite runs again under AddressSanitizer and
+UndefinedBehaviorSanitizer. The C99 CI job was green on all three legs as of
+[run 34730959272](https://github.com/Pummelchen/WebTransport/actions/runs/34730959272) for the commit that
+carried parts 36 to 38.
+
+The tail of the phase, after the runtime itself was in place, was four parts and four recorded findings,
+and the pattern is worth keeping: three of the four were found by writing a test that asserted what the
+specification requires rather than what the code does.
+
+- **Part 36, `WT-79`**: RFC 9000 section 14.1's 1200-byte Initial rule, on both sides -- the client
+  expands, the server discards. Four earlier attempts had failed on the long header's Length varint, whose
+  width grows with the value it carries; the send path now measures from the packet it just built and trims
+  when a pass overshoots.
+- **Part 37, `WT-82`**: RFC 9001 appendix A.4's Retry packet and its integrity tag, extracted from the
+  document by `tests/vectors/extract_rfc9001_retry.py` and asserted in the test. The tag had existed and
+  been computed consistently; nothing had checked it against the RFC, which a wrong key satisfies just as
+  well.
+- **Part 38, `WT-83`**: the decoder's refusal of a NEW_CONNECTION_ID whose `retire_prior_to` is above its
+  sequence, written by hand because the encoder refuses to produce it. Writing it found that the refusal
+  never reached the peer: the connection returned the error status instead of closing, so a peer that sent
+  an undecodable frame was left uninformed. RFC 9000 section 12.4 makes it a connection error; it now
+  closes with the code the frame's rule names.
+- **Part 39**: packets addressed to a connection ID this endpoint issued are accepted, which is what makes
+  issuing them worth anything -- before this, a peer that used one had its packets discarded as somebody
+  else's. Section 19.16's "cannot retire the ID the packet was addressed to" now uses the sequence the
+  packet actually used. Writing the test also found that `wt_quic_connection_issue_connection_id` accepted
+  an ID of a length this endpoint could never receive, because a short header carries no connection ID
+  length; it is refused at the call now.
