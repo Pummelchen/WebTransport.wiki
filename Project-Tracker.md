@@ -591,3 +591,29 @@ uninitialised buffer (the encoder's output lived in the helper's own array, so t
 while the decode read garbage), and a hand-written "truncated value" vector began with `0xc1`, which is the
 INDEXED prefix rather than the name-reference prefix it was meant to exercise. The first was caught by the
 test's own assertions, the second by the assertion failing in the direction the vector's name did not predict.
+
+## Addendum: QPACK's dynamic table (Phase 6, sixth part)
+
+**Phase 6's sixth part is on `main` at `0fa51ea`**: `src/http3/qpack_dynamic.c` is RFC 9204 section 3.2's
+FIFO -- entries sized as name plus value plus 32, evicted from the oldest end, absolute indices that never
+change meaning. The suite count is 50 and the check count 78,478.
+
+Three decisions worth recording:
+
+- **An evicted index is reported, not resolved.** `WT_ERR_CLOSED` for an index below the oldest live entry,
+  because the alternative -- answering with whatever now occupies that position -- is how a decoder produces
+  a header section the encoder never wrote while both sides believe they agree.
+- **The table is bounded like every other piece of peer-driven state here**: 32 entries and a 4 KiB arena,
+  with refusals rather than growth, and an entry larger than the capacity refused outright because section
+  3.2.1 says the encoder must not insert one.
+- **Eviction compacts the arena**, which is what keeps a long-lived table from running out of bytes after
+  capacity's worth of traffic.
+
+The bug this part found is the most instructive one in Phase 6 so far, and it was found by the test that
+inserts three entries into a two-entry table: the eviction moved the surviving entries' BYTES down but left
+their recorded OFFSETS behind, so the second entry's name pointed into what had been the first entry's value.
+That is a wrong name read out of a well-formed table -- the quietest possible QPACK defect, and one that every
+round-trip test written against this code alone would have passed. It is the second finding in a row that a
+test written against the structure (rather than against the implementation's own output) caught, and it
+argues for the remaining QPACK parts -- the encoder and decoder stream instructions, and the header block
+codec -- being tested the same way.
