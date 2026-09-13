@@ -108,3 +108,8 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   for the next window -- which is RFC 9000 section 4.1's rule applied where arrival is consumption, because
   this runtime hands each frame's bytes to the caller's handler immediately. The test is end to end: the
   peer sends exactly what was granted, and reads the grant the connection sent by itself.
+
+- **Part 28**: a sender can cancel a stream -- `wt_quic_connection_reset_stream` sends RESET_STREAM with the
+  final size computed from what was sent, and refuses a stream that is not this endpoint's to send on or
+  one already finished. With the receive side handling an arriving reset, the phase's "cancellation" item
+  has both directions.
