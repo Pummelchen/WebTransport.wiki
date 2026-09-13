@@ -954,3 +954,36 @@ the first byte with the value, and the hand-built prefix in the same test was a 
 reason. Both QPACK's prefix flags and the flow-control capsule length were the earlier two. **Tests for
 anything varint-shaped should be written across the 63, 16383 and 1073741823 boundaries first**, because
 those are where this tree keeps finding things.
+
+## Addendum: the public API's umbrella header (Phase 8, first part)
+
+**Phase 8, the public C API, has begun on `main` at `86a36ba`** (docs at `2110193`):
+`include/webtransport/webtransport.h` is the one header a consumer includes. The suite count is 64 and the check
+count 79,046.
+
+It is the place where the three rules that hold across *every* layer are written down, which is why it is worth
+more than an include list:
+
+- **Nothing is allocated for a peer.** Every table, buffer and queue has a bound this endpoint chose, and the
+  code for exceeding one says the bound was reached rather than blaming the peer. A caller that conflates the
+  two will close connections over its own limits.
+- **Incomplete is not malformed on a stream**, with a datagram as the deliberate exception because a datagram IS
+  the unit. This is the rule that has now been restated in six parts; having it in one public place is the
+  point of writing it here.
+- **A refusal keeps the peer's code.** RFC 9000's transport codes, RFC 9114's H3_* codes and RFC 9204's QPACK
+  codes all travel as QUIC application error codes; rewriting one would hide what the peer said.
+
+The header also fixes the ownership rule every module follows -- a producer writes into a caller's buffer, a
+reader returns views into the caller's bytes, nothing owns memory, no view outlives its buffer -- and names the
+layers in wire order, so a consumer can find the one it wants.
+
+The test is deliberately a compile-time one: it includes ONLY the umbrella header and uses a piece of every
+layer. A module missing from the umbrella, a header that fails to include what it uses, or a declaration that
+moved fails to build in this test rather than in a consumer's project -- which is the cheapest possible place
+for that failure to surface.
+
+One process note, recorded because it cost a commit: the docs edit and the code commit were scripted together
+and the docs half aborted on an anchor that did not exist, so `86a36ba` claims the documentation in its message
+while containing only code. The follow-up `2110193` has the documentation. The lesson is the one this session
+has already learned twice: **verify an anchor before a scripted edit writes anything, and commit docs
+separately from code when a script does both.**
