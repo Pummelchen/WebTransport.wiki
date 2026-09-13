@@ -3325,3 +3325,32 @@ something this endpoint refused" from "the peer answered and this endpoint did n
 
 The container was stopped after the measurement. 85 CTest tests, 80,172 checks, green in all three
 configurations.
+
+## Addendum: the stall was the harness -- the client's socket saw ZERO packets (WT-135)
+
+**WT-135** (P1, c99, interop) -- `a978d1c` adds two fields to the CLI's oracle (`packets_seen`, `last_receive`)
+and the stall has an answer, in the tool's own words:
+
+```
+client: timeout, response 0, received 0 byte(s) on a stream
+client: the connection saw 0 packet(s); its last receive said ok
+```
+
+**Zero packets**, while the container's own counter reported **six datagrams out**. So the client's socket never
+received the peer's answers at all: the receive path is not stalling, it is never given anything -- and the same
+client against the C99 server receives fine. The loss is the **reply path** from the container back to a host
+socket on an ephemeral port: Docker Desktop's UDP publishing forwards inbound datagrams, and the container's
+answers do not return to a host-initiated flow. That is a **harness limitation**, not a defect in this tree.
+
+**An oracle is what kept this from being misread.** Two rounds ago the same silence meant "the peer refuses our
+connection" (WT-141, real bug, fixed); one round ago it meant "the handshake stalls" (a different class); now it
+means "nothing arrived, and the harness is why". Without `packets_seen` and the receive error surface, all three
+would have looked like the same `timeout` -- and the last one would have been chased in the QUIC parser for a
+round or two.
+
+**The next step is the harness, and it is small:** put the client where the server is -- a C99 client **container**
+on the same Docker network, connecting to the peer by service name -- so no NAT is involved in either direction.
+That is also how a Linux CI job would run interop, and the C99 tree already builds on Debian, so the image is a
+Dockerfile and one script rather than a port.
+
+85 CTest tests green in debug, release and ASan/UBSan; the container was stopped after the measurement.
