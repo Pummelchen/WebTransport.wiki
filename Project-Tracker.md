@@ -4,9 +4,9 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8, with `WT-185`, `WT-186`, `WT-192`, `WT-193` and `WT-194`
-closed afterwards and `WT-191`, `WT-195` and `WT-196` filed (the handover note and the two closing addenda are at
-the end of this page). Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8, with `WT-185`, `WT-186`, `WT-192`, `WT-193`, `WT-194` and
+`WT-195` closed afterwards and `WT-134` partially closed, while `WT-191`, `WT-196`, `WT-197`, `WT-198`, `WT-199`
+and `WT-200` are open (the handover note and the closing addenda are at the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -130,6 +130,11 @@ So the honest count is **five of seven on a fresh peer set** (pywebtransport str
 h3 datagram, erlang stream), with the two datagram proofs blocked by defects in the peers that the plan names as
 the independent implementations. Nothing in this tree is implicated: the h3 datagram proof exercises our client's
 datagram path and passes. |
+
+| WT-199 | open | P2 | c99, transport, tests | `test_runtime_udp` fails 6 of 177 checks on Windows, in the `WT-36` datagram-truncation contract. | **New, found by RUNNING the Windows tree under Wine — the thing compiling and linking cannot do.** The failures are `receiving it into a small buffer is a truncation: want truncated, got limit`, `the sender is still named: want 1, got 0` (twice), `whole: expected ok, got truncated`, and `with its length: want 8, got 0`. That is the `_WIN32` branch of `src/runtime/udp.c`, and it is exactly the surface `C99/docs/PORTABILITY.md` describes: on Windows a peek cannot see past the caller's buffer, so the `FULL_LENGTH` flag is not a truncation report. The branch compiled and linked cleanly and was reasoned about correctly; it had simply never been executed. |
+| WT-200 | open | P2 | c99, quic, tests | `test_quic_connection` fails 6 of 2276 checks on Windows, all in the Retry path (`WT-168`). | **New, found by RUNNING the Windows tree under Wine.** `the destination is the Retry's Source Connection ID, byte for byte` and `and the TOKEN is on the wire as the peer sent it` are both `expected true`, with four further checks following. Nothing in that path is endian- or alignment-dependent by construction, so this is a finding to diagnose rather than a known class — and it is the second defect that only executing the tree could have produced. |
+
+| WT-134 | partially closed at `3700d07` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires CI on macOS 26, Debian, FreeBSD and Windows 11. Windows now compiles, links **and runs**; FreeBSD has no runner. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099. The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and any FreeBSD runner at all, which GitHub does not provide natively. |
 
 ## Addendum: C99 flow control on receive (WT-81)
 
@@ -7893,3 +7898,37 @@ finally made this criterion reachable will go dark within days unless the certif
 proofs, and did not attempt `WT-134` (Wine/FreeBSD). It stopped at two fixes and an honest four-of-seven because
 the crash was worth more than the matrix completion, and because the next VPS step — rebuilding peers — is gated
 on `WT-196`.
+
+## Addendum: the Windows tree RUNS, and running it found two defects (WT-134, WT-199, WT-200)
+
+This is the half of `WT-134` that no amount of compiling could reach. `check-windows-build.sh` links 90 PE32+
+executables and its own output says "linked, not run" so nobody reads it as more;
+`C99/scripts/check-windows-wine.sh` now executes all of them through Wine and reports the aggregate.
+
+**Measured, in an `ubuntu:24.04` container on the VPS with the mingw cross-build: 84 test executables RAN, 82
+passed, 2 failed, 0 hung, and the reported checks sum to 89,099.** It is the first time this tree has executed on
+a Windows target at all.
+
+**The two failures are the point of the exercise.** `test_runtime_udp` fails 6 of 177 and they are the `WT-36`
+datagram-truncation contract on the `_WIN32` socket branch — `want truncated, got limit`, the sender not named, a
+later read wanting `ok` and 8 bytes and getting `truncated` and 0. That branch compiled, linked, and was reasoned
+about correctly in `PORTABILITY.md`; it had simply never run. `test_quic_connection` fails 6 of 2276, all in the
+Retry path (`WT-168`), on two assertions: that the destination is the Retry's Source Connection ID byte for byte,
+and that the token is on the wire as the peer sent it. Both are filed as `WT-199` and `WT-200` and neither is
+fixed here — a fix without a Windows target to re-run it on would be a guess, and Wine is a faithful Win32
+implementation rather than Windows, so both stand as "under Wine".
+
+**Three setup facts, two of which cost a session, are now written into the script and the doc.** `wine64` is not
+on `PATH` on Ubuntu or Debian: the package ships no wrapper and the binary is `/usr/lib/wine/wine64`, so
+`wine64 --version` is "command not found" while the runtime is installed. A test executable imports **two** DLL
+sets — the target's OpenSSL *and* the tree's own `libwebtransport.dll` — and Wine resolves a PE's imports from the
+executable's own directory first, so a missing DLL there is a load failure: status `c0000135`, whose low byte is
+the `rc=53` every test reported on the first run, silently, because the reason appears on stderr only under a
+debug channel. And the `WINEPREFIX` had never been initialized; `wineboot -u` now runs once, bounded and on its
+own, so a hang is attributable to a test rather than to first-use setup. That also disposed of the previous
+session's ten-minute hang on `test_webtransport_buffered.exe`, which now finishes in under a second and passes its
+98 checks.
+
+**What is still owed on `WT-134`.** A real Windows runner, because Wine is not Windows and the two failures above
+need confirming there; and any FreeBSD runner at all, which GitHub does not provide natively — that leg remains
+exactly as it was, a compile-and-link story with no execution behind it.
