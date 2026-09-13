@@ -7955,9 +7955,18 @@ bounded (`WEBTRANSPORT_VPS_INTEROP_ATTEMPTS`, default 4) and what it may clear i
 establishes is still a failure — and every proof file records `attempts` so the evidence can be weighed rather
 than trusted.
 
-**What is left.** `erlang-webtransport`'s datagram path takes the peer down: against a freshly started peer the
-first stream proof passes, the first datagram attempt times out, and every attempt after that times out, with the
-peer's session state machine terminating with `{error,{invalid_state,draining}}`. Its own `echo_server` does
-export `handle_datagram/2` and does `{send_datagram, Response}`, so the defect is in how the session reaches that
-state rather than in the handler being absent — a peer-side trace, not a client one. The C99 client's datagram
-path is exercised and passing by the h3 and quinn datagram proofs.
+**What is left, traced to the line.** `erlang-webtransport`'s datagram path takes the peer down, and the chain is
+now complete rather than a symptom. Our client sends its datagram and closes, so the session drains. The peer's
+`echo_server:handle_datagram/2` returns `{ok, State, [{send_datagram, Response}]}` — it does echo, so the handler
+is not the problem — and the session dispatches that action through `apply_do_result(do_send_datagram(..))`. By
+then the QUIC connection is draining, and the `quic` dependency's **generic catch-all** in
+`quic_connection:handle_common_event/4` replies `{error, {invalid_state, StateName}}` to any call it does not
+handle in that state. The peer's action dispatch does not tolerate that reply, so the session state machine
+terminates — and every later attempt fails, which is why the stream proof passes only against a freshly started
+peer. **The fix belongs in the peer and it is a small one**: a failed datagram send must not be fatal, because a
+datagram is unreliable by definition and losing one during drain is expected rather than exceptional. It is
+recorded rather than patched here because it is a third-party state machine and the round's remaining budget was
+better spent making the other two peers work, which it did.
+
+The C99 client's own datagram path is exercised and passing — by the h3 and quinn datagram proofs, on two
+different QUIC implementations.
