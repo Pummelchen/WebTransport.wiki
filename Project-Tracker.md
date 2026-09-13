@@ -4,7 +4,7 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8. Records two bodies of
+Last updated: 13 September 2026, at release 1.3.8 (handover note at the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
@@ -7590,3 +7590,99 @@ it to its default rejection (404) before deciding, so an ACCEPTED request carrie
 report. It is 0 for an acceptance now -- there was no answer to send -- so a script that switches on that number
 cannot read a refusal out of a session that came up. (`h3Error` 256 is `WT_HTTP3_NO_ERROR`, 0x100, which is the
 HTTP/3 error space saying "no error"; that one was already right.)
+
+## Addendum: session handover -- where things stand and where the next session continues
+
+**This section is the handover.** It was written at the end of a session that is being moved to another machine, so
+it records the exact state rather than the history above it.
+
+### What is on `main` right now
+
+`main` is at **`0bb6c95`** ("C99 cli: a client that sends before its CONNECT, so the server's parking is reachable"),
+pushed and verified. The wiki is at the commit that adds this section. The five commits this session landed, oldest
+first:
+
+| Commit | What it did |
+| --- | --- |
+| `785b384` | **WT-184**: the Linux legs of the Clang Static Analyzer found seven `core.NonNullParamChecker` findings that macOS cannot see (glibc declares `memcpy`/`memcmp` nonnull); each call is length-guarded now. |
+| `52d7449` | The README's published-binary instructions: `chmod +x`, and which two conformance scenarios need a checkout (**WT-186**'s documentation half). |
+| `cd30a12` | **WT-187**: the Windows cross-compile was being handed `-I /usr/include` and resolving `stdint.h` to the host's glibc; CI now unpacks the Windows OpenSSL before the compile step and the host fallback uses `-idirafter`. First fully green C99 CI in this series. |
+| `ca53fee` | **WT-180 + WT-188**: section 4.6's STREAM half in `wt_webtransport_buffered_t` (park, bound, drain in arrival order, reject over the bound with `WT_BUFFERED_STREAM_REJECTED`), and the inverted STOP_SENDING direction test that writing it exposed. |
+| `0bb6c95` | **WT-189 + WT-190**: `wt_http3_driver_open_session_stream`/`wt_http3_driver_send_session_request` split the session start so a caller can send before its CONNECT, the CLI's `--early-stream` does, and the server's report no longer says `requestStatus: 404` for a session it called accepted. |
+
+**The Swift 1.3.8 release is published** (this session's other thread): tag `1.3.8` on `13d29fd`,
+[the release](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8) with `WebTransportClient`,
+`WebTransportServer` and `SHA256SUMS`, assets downloaded back and verified against the sums, both 40-scenario
+conformance suites passing on those downloads from the tagged checkout, and Swift CI green **on the tag**
+([run 34755613646](https://github.com/Pummelchen/WebTransport/actions/runs/34755613646)). `WT-101` is closed;
+`WT-185` and `WT-186` are open (below).
+
+### Verified state of the C99 tree
+
+- 96 CTest tests pass in the **debug**, **release** and **ASan+UBSan** trees: 84 unit test programs and **91,552
+  checks**, plus the 200,000-input parser fuzz smoke run and the six CLI process tests.
+- The **Clang Static Analyzer** (94 sources) and **cppcheck** are clean on macOS; the analyzer is clean on
+  **Debian/glibc** too (verified in a container, and the pre-fix worktree reproduces the seven findings exactly).
+- **Windows**: the whole tree compiles (75 library + 104 test/app sources) and links (90 PE32+ executables + 1
+  shared library) under the mingw cross-compiler with a real Windows OpenSSL.
+- **Container interop**: the client completes a session and the message exchange against **pywebtransport/aioquic,
+  quinn and quiche**, and the server direction has its own runner.
+- **Matrix**: 34 of 34 draft-16 requirements with 67 named symbols (`scripts/score-matrix.sh`,
+  `scripts/check-matrix.sh`).
+- **CI**: C99 CI is green on all three legs for `0bb6c95` and `ca53fee`. Swift CI is green for both: `0bb6c95`'s
+  TSan job failed once on the `WT-185` flake below and **passed on rerun**, so the push is green and the flake is
+  the only thing that was ever red.
+
+### Open work, in the order the next session should take it
+
+1. **`WT-185` -- the ENETDOWN flake, now REPEATED and therefore actionable (P3 -> P2).**
+   `listenerServesMoreSequentialSessionsThanTheDefaultCeiling` failed twice in one session with
+   `POSIXErrorCode(rawValue: 50)` ("Network is down"): once on the tag's first CI attempt (run 34755613646) and
+   again in the **TSan** job of the `0bb6c95` push (run 34757623858, 8.7 s in; green on rerun). It has never
+   reproduced locally, and the rerun passing is what makes it a flake rather than a defect -- but two failures in
+   one session is a pattern, so it is P2 now.
+   The note this tracker carried was "a second recurrence is the case for making it serial or retrying it on that
+   specific errno" -- this is the second. The cheapest correct fix is probably to retry the accept on `ENETDOWN`
+   (or to make the test's listener loop tolerant of a transient `POSIXErrorCode` 50) rather than to serialise the
+   suite, but the diagnosis comes first: the test is the longest network loop in the suite (20 sequential sessions
+   against the default ceiling of 16) and it runs in parallel with everything else under TSan, where the process is
+   much slower than the runner's network stack expects.
+2. **`WT-186` -- the conformance runner has no notion of "skipped" (P3).** Two of the forty scenarios
+   (`release-products`, `release-script-stale-spikes`) read `Package.swift` and
+   `Swift/build-release-apple-silicon.sh` from the working directory, so the released binaries report
+   `passed=38 failed=2` outside a checkout -- a missing file rather than a skip. The documentation half is done
+   (README, release page, Known Limitations); the code half is a precondition on a scenario plus a summary that
+   counts skipped cases with their reason, which touches the suite's output contract that several Swift tests
+   assert.
+3. **The Windows-under-Wine experiment, STARTED AND UNFINISHED (no task number yet -- this is the next session's
+   first decision).** The DoD's Windows criterion is "compiles and links"; *running* the PE32+ binaries needs
+   Windows or Wine, and Wine is the half a Linux runner could actually do. The experiment reached: `wine64`
+   installed from the `wine64` package in an `ubuntu:24.04` container (the binary lives at
+   `/usr/lib/wine/wine64` with **no wrapper on `PATH`** -- `wine64 --version` is "command not found", so the
+   package's layout has to be handled), the Windows tree built and linked in the same container (90 executables),
+   the MSYS2 OpenSSL DLLs copied beside the test executable, and then a run of
+   `test_webtransport_buffered.exe` under `/usr/lib/wine/wine64` that **hung for the full ten-minute bound** and
+   had to be killed. Next steps, in order: run `wineboot -u` first and check the prefix was created; set
+   `WINEDEBUG=+all` (or `+winsock`) on a single short test to see whether it is stuck in prefix setup, in
+   winsock, or in the test's own wait loop; try `WINEARCH=win64` explicitly and a longer, quieter first run; only
+   then decide whether the `RUNNING` half of the criterion is reachable in CI at all. If it is not, that is a
+   *demonstrated* blocker with the container recipe and the log as evidence, which is what the DoD wants recorded
+   instead of a claim.
+4. **The DoD's two partial criteria remain host-dependent**: the FreeBSD and Windows CI *runners* GitHub does not
+   provide, and the VPS five-implementation interop matrix (three peers run in containers here; the other two are
+   not containerized). Both are recorded in `scripts/score-matrix.sh`'s output and in `Implementation-Status`.
+5. **Smaller open rows**: `WT-1` (the Swift codec's Retry integrity tag is never verified -- needs an API
+   decision), `WT-39` (XAIOS's 16-listener registry, XAIOS side), `WT-153`/`WT-134`/`WT-135` as above, and the
+   three Swift hardening files named as the next audit candidates in the WT-181 addendum.
+
+### Environment facts a fresh clone needs
+
+The development clone used here was `/tmp/wt-clone` (main) with a second worktree `/tmp/wt-release` at tag
+`1.3.8`; the wiki clone was `/tmp/wt-wiki` (master). On macOS the C99 builds live in `C99/out/macos26/{build,
+build-release,build-sanitize}`, the analyzer tree in `C99/out/analyze`, and the Windows tree in
+`C99/out/windows/build`. A **Windows OpenSSL** is unpacked at `/tmp/windows-openssl/mingw64` (MSYS2
+`mingw-w64-x86_64-openssl-3.6.4-1`, fetched by the CI workflow; `WT_WINDOWS_OPENSSL` points both Windows scripts
+at it). Docker is required for the interop scripts and for the Debian/Ubuntu cross-checks; the images
+`wt-interop-*` are built by the scripts themselves. Every commit in this repository is made with
+`-c user.name="Pummelchen" -c user.email="0xa0b1@gmail.com"`, and the push is always to `main` (the wiki to
+`master`) -- never a branch, per the standing instruction.
