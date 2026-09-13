@@ -1570,7 +1570,21 @@ rather than the HTTP/3 layer:
 - The control stream's own send DID create a stream on the server (stream 2 exists), so packets flow and the
   fault is specific to STREAM data on a stream this endpoint opened AFTER the handshake.
 
-**Next step (narrow and specific):** a minimal reproduction against the handshake suite's own pair, which DOES
+**Fourth measurement (`6ae4c72`), on the WIRE, and it settles which half is at fault.** Across the pump rounds
+after the CONNECT, the client's `connection.packets_sent` does NOT move -- it stays at **9** -- while the frame
+was accepted and the stream recorded it, and the packets the server reads in that time are the SERVER's own
+retransmissions. So the CONNECT is written, recorded, and **never leaves the host**:
+`wt_quic_connection_flush` is where that is decided, and neither the HTTP/3 layer nor the receive walk is
+involved.
+
+**And the measurement exposes a bug in this phase's own pump:** it SWALLOWS `WT_ERR_AGAIN` from the connection
+flush, so a refusal has been invisible for three rounds. That is the same class of mistake as a conformance
+report that cannot tell "passed" from "not attempted" (WT-106) -- a pump that cannot tell "nothing to send" from
+"refused to send". **Next round's first change is therefore to stop swallowing it**: keep the status, report it,
+and assert on it, before looking at the flush gating itself (keys per space, owed acks, congestion window, and
+whether the application space is open for sending at all once the handshake is confirmed).
+
+**Previous next step (superseded but kept, because it is what led here):** a minimal reproduction against the handshake suite's own pair, which DOES
 exchange stream data -- its `g_stream_*` records prove it -- plus an assertion on `send_offset`. The difference
 between that setup and the session's is the answer, and one of the two candidates is worth checking first: in the
 handshake suite `local_max_stream_data` is set immediately after `wt_quic_connection_init`, while in the session
