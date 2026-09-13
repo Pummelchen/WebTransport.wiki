@@ -8,7 +8,8 @@ Last updated: 13 September 2026, at release 1.3.6. Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
 repository under `C99/` (`WT-54` to `WT-67`, Phases 0 to 2 complete on `main` at
-`53a86ec`).
+`53a86ec`). `WT-84` records the Swift runtime defect fixed on `main` at
+`d94f9f8` (issue #23).
 
 ## How to use this page
 
@@ -148,3 +149,49 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
 
   Also recorded: the commit for part 33 was pushed while one suite failed, because the shell gate matched
   "tests passed", which prints even when tests fail; the gate now checks for zero failures.
+
+## Addendum: the listener's connection ceiling is a concurrency cap (WT-84)
+
+**WT-84** (P1, swift, runtime) -- **CLOSED** on `main` at `d94f9f8` (issue #23): a listener
+stopped accepting for the rest of its life once it had served `maxConcurrentConnections`
+sessions in total.
+
+The runtime passed the policy's ceiling to `NetworkListener.newConnectionLimit`. Measured
+on macOS 26.6.2 with a minimal listener, that limit is a budget for the listener's whole
+life and not a concurrency cap: a listener built with a limit of 2 hands exactly two
+connections to its handler and never a third, even after both have ended and been
+cancelled, and an ended connection does not return its slot. The default ceiling of 16 is
+low enough to reach in normal operation — a desktop app that reconnects on each launch
+reaches it in a handful of runs — and the failure was silent: the process stayed healthy,
+every other transport it served kept working, and only new WebTransport sessions timed
+out. The issue was reported after that symptom was chased as a client-side problem; with
+the ceiling raised to 4096 the same loop got 90/90, which is what identified the limit as
+a lifetime budget.
+
+The fix: the listener runs without a framework limit and the runtime counts in-flight
+connections itself (`InteroperableQUICConnectionBudget`). A connection is admitted only
+while fewer than the ceiling are being served, and its slot is returned exactly once —
+when the session is closed, when the peer closes it, when a session is released without
+being closed, or when an accept fails — through a one-shot lease
+(`InteroperableQUICConnectionLease`). Connections over the ceiling are still refused before
+their handshake is driven, which is unchanged in effect from before.
+
+Recorded alongside it, because it constrains any future teardown work: **a started
+`NetworkConnection` cannot be cancelled.** The Swift `Network` API exposes no `cancel()`
+on `NetworkConnection` (it does on the legacy `NWConnection`), and the new API ties a
+connection's life to its `NetworkListener.run` handler instead. This runtime takes the
+connection out of that handler after `start()`, which is what lets a session outlive the
+accept, so the framework keeps the QUIC connection until the peer closes it or it idles
+out. That is why the framework slot is not something this code can give back explicitly,
+and why `maxConcurrentConnections` is now the runtime's own accounting rather than the
+framework's. `WT-85` records the consequence that remains open.
+
+**WT-85** (P3, swift, runtime): a session that ends cleanly leaves its QUIC connection to
+the framework instead of closing it, so both peers keep a connection until the peer closes
+it or QUIC's idle timeout expires. Nothing in the runtime can cancel it (`WT-84`), and the
+WebTransport session close it does send — `CLOSE_WEBTRANSPORT_SESSION` plus a FIN on the
+CONNECT stream — is a session-level ending that the transport does not treat as a reason
+to stop. The observable cost is bounded resource use, not incorrect behaviour, and the
+listener no longer depends on those connections ending. Exit criterion: either a supported
+way to end the underlying connection promptly is found and used in session teardown, or
+the idle timeout the server advertises is measured and documented as the bound.
