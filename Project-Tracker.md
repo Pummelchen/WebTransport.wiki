@@ -617,3 +617,28 @@ round-trip test written against this code alone would have passed. It is the sec
 test written against the structure (rather than against the implementation's own output) caught, and it
 argues for the remaining QPACK parts -- the encoder and decoder stream instructions, and the header block
 codec -- being tested the same way.
+
+## Addendum: QPACK's encoder stream instructions (Phase 6, seventh part)
+
+**Phase 6's seventh part is on `main` at `e5663b2`**: `src/http3/qpack_encoder_stream.c` applies RFC 9204
+section 4.3's four instructions to the dynamic table and writes each of them from this implementation's own
+side, so the writers and the reader are checked against each other on the wire. The suite count is 51 and the
+check count 78,533.
+
+Two errors are only visible at this layer, and both are the kind that must be errors rather than adjustments:
+
+- **A capacity above the SETTINGS limit this endpoint advertised** (section 4.3.1) is
+  QPACK_ENCODER_STREAM_ERROR, not a clamp to the limit. Clamping would accept a peer's instruction while
+  doing something else, which is the disagreement QPACK has no way to detect later.
+- **An index naming an evicted entry** is an error for the same reason the dynamic table reports
+  `WT_ERR_CLOSED`: resolving it to whatever now occupies that position is precisely the quiet corruption the
+  previous part's offset bug produced.
+
+The Huffman-coded insertion is refused explicitly (`WT_ERR_STATE`) rather than decoded here: the encoder
+stream stores DECODED bytes, so a coded name or value needs a decoder buffer that belongs with the part that
+owns the insertion path end to end. That is recorded as remaining work rather than papered over.
+
+One C detail worth keeping: **an enum member may not share a name with a macro.** The error codes were
+already `#define`d, so the first version of the error enum was macro-replaced before the compiler saw it and
+the header failed to parse in every translation unit that included it -- a whole-tree build failure from one
+line, caught immediately but worth remembering as a layout rule for this header.
