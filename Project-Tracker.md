@@ -195,3 +195,25 @@ to stop. The observable cost is bounded resource use, not incorrect behaviour, a
 listener no longer depends on those connections ending. Exit criterion: either a supported
 way to end the underlying connection promptly is found and used in session teardown, or
 the idle timeout the server advertises is measured and documented as the bound.
+
+## Addendum: a stream ended before its first byte (WT-86)
+
+**WT-86** (P2, swift, runtime) -- **FIXED** on `main` at `354480f`, in the unreleased section: a peer that
+ends an inbound stream before writing to it was reported as
+`QUICCodecError.truncated(needed: 1, available: 0)`.
+
+Issue #24 asked whether a client that connects and then waits can lose its session to an empty stream read.
+Measured against the real framework on macOS 26.6.2, with a plain `NetworkListener<QUIC>` and a raw
+`NetworkConnection<QUIC>` client: `receive(atMost:)` waits for a byte, because `atLeast` defaults to 1, and
+a stream the peer opens without writing to is not even delivered to the inbound-stream handler until its
+first byte arrives. The interleaving the report feared therefore does not exist, and the consumer's "speak
+first" workaround can be deleted with its note corrected.
+
+An empty read does happen in one case -- the peer FINs a stream with nothing on it -- and the runtime
+discarded the `endOfStream` flag that says so, so the empty buffer reached the codecs and a peer protocol
+violation was reported as an internal truncation. `InteroperableQUICHelpers.decideFirstChunk` now
+classifies a chunk as bytes, a wait, or a peer ending; an empty chunk on a stream that has not ended is
+waited out; and `WebTransportNetworkRuntimeError.peerClosedStreamWithoutData(streamID:)` is raised on the
+four reads whose protocol requires data: the extended CONNECT request stream, an inbound WebTransport
+stream, the peer's HTTP/3 control stream, and the CONNECT response. Three tests cover it, 300 package tests
+pass, and the strict build, strict test run and formatting lint are clean.
