@@ -1757,6 +1757,20 @@ function to call rather than a paragraph to implement.
 **WT-115** (P2, c99, http3, quic, tests) -- **OPEN**: the response cannot be sent over a live connection, and the
 measurement is exact.
 
+**Update (`1345703`): the probe produced a contradiction the TEST has to explain about itself first.** After the
+milestone assertions pass -- the CONNECT assembled and decoded on the server side -- the server's CONNECTION
+reports `is_closed = 0`, close code 0, **`stream_frames_seen = 0`**, and **no streams in its table at all**. A
+connection that walked zero STREAM frames cannot have delivered one to the HTTP/3 driver, and a table with no
+streams cannot answer on any of them. So either the counters belong to a different object than the handler is
+bound to, or the chained handler runs on a session whose connection is not the one being inspected.
+
+The next probe is therefore ONE print: the CONNECTION pointer inside the chained handler beside the side pointer
+(`side_on_frame` is bound to `&server` and the session to `&pair.server`, both visibly). A test-shaped hypothesis
+is recorded FIRST because the evidence points that way: every library suite passes, and
+`test_runtime_session_pair` is the only place in this tree where the two sides are wired by hand. If the objects
+turn out to be the same, the library is where to look -- and either answer removes a round of guessing, which is
+what the last five rounds of this item have cost.
+
 **What works now.** `wt_http3_endpoint_on_response_headers` decodes a response with the RESPONSE pseudo-header
 rules and a once-per-stream rule, and `wt_http3_driver_send_response` sends a status. They are separate from the
 request path on purpose: RFC 9114 section 4.1 gives the two DIRECTIONS of one exchange their own HEADERS frames
