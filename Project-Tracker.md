@@ -4060,3 +4060,38 @@ reading was wrong because it came from a window or a field that did not mean wha
 what make the sixth reading cheap.
 
 85 CTest tests green in debug, release and ASan/UBSan; 80,212 checks.
+
+## Addendum: the root cause is the probe path -- a PTO sends a PING, not the data (WT-135)
+
+**WT-135** (P1, c99, quic, interop, tests) -- the fourth measurement names the defect, and it is arithmetic plus
+one rule from the RFC:
+
+```
+count=6 packets remembered        ack_eliciting_in_flight=2 (the dropped CONNECT among them)
+pto_count=0   loss_time=0
+application-space RTT: smoothed=0 rttvar=0 latest=0 min=0 has_sample=0
+```
+
+**The application space's RTT estimator has no sample at all**, because the peer never acknowledged anything in
+that space (our client sent its 1-RTT burst before the peer had keys, so nothing came back to measure). With no
+sample there is **no time-threshold loss time**, so nothing is ever declared lost -- which is why the counters from
+last round read zero -- and when the **probe timeout** fires, the probe path builds a **PING** rather than resending
+the outstanding frames.
+
+**RFC 9002 section 6.2.4 says a PTO MUST send new frames or RETRANSMIT unacknowledged data.** So a lost STREAM frame
+is never resent in either path, and that is the interop stall exactly: the CONNECT goes out once, before the peer
+can read it, and no mechanism in this tree ever sends it again.
+
+**The fix is one place and one rule:** the probe path must carry the outstanding frames (the connection already
+keeps a descriptor per sent packet, with the stream id and the byte range, and the runtime now has a lost-frame
+hook to hand it to the layer that owns the bytes). The relay test's final assertion flips from "the exchange did
+NOT complete" to "the exchange completed" on the day it does.
+
+**Sequence worth keeping, because it is the whole method working:** a third-party peer stalled -> captures showed
+the CONNECT sent once and never again -> three rounds of reading cleared the timer, the receive path and the send
+path -> the structural gap (no test could lose a packet) was closed with a relay -> and then four measurements, each
+one eliminating a candidate: the hook is never called, nothing is declared lost in any space, the descriptor exists,
+and finally the RTT has no sample and the probe carries a PING. None of it was reachable by reading alone, and none
+of it was visible to 80,215 checks before the relay existed.
+
+85 CTest tests green in debug, release and ASan/UBSan; 80,215 checks.
