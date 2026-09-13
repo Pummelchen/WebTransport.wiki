@@ -3158,3 +3158,47 @@ nothing. `--force-with-lease` (not `--force`) is what makes that safe when the p
 old.
 
 85 CTest tests green in debug, release and ASan/UBSan on the host; the Windows compile and link checks pass.
+
+## Addendum: --help told the truth about a tool that no longer existed, and the interop path opened (WT-139, WT-135)
+
+**WT-139** (P2, c99, cli, docs) -- **CLOSED** at `d816f2d`. All three tools printed this for several phases after
+they started driving real sessions:
+
+> "the tool does not yet drive a session over a socket: that wiring is the rest of Phase 9. It exits 3 rather
+> than 0 so a script cannot read this as a successful run."
+
+while `wt_cli_session_stream` and `wt_cli_session_datagram` passed twice a minute. A user reading `--help` was
+told the tool could not do the thing it does. Each tool now says what it does -- connect and exchange, listen and
+serve, or run the scenario suites with their exit codes -- in its own words.
+
+`scripts/check-cli-contract.sh` asserts the **phrase** rather than the wording: every tool's `--help` must exit 0
+and must not contain "does not yet", so a future tool cannot reintroduce the claim that it is unimplemented. That
+is the check that would have caught this one, and it is now the check that keeps it caught.
+
+**WT-135** (P1/P2, c99, interop) -- **the path to evidence opened this round, and the first attempt is
+recorded rather than claimed.** Docker is available on the development machine, and the Swift tree already
+carries the containerized peers the VPS matrix normally uses (`Swift/interop-docker/{pywebtransport,quinn,quiche}`).
+So the five-implementation matrix's "needs a host" is not the whole story: three of its peers can be built and run
+**locally**, which is what `run-docker-interop.sh` exists for on the Swift side.
+
+What was done: built `wt-interop-pywebtransport` (python:3.12-slim + `pywebtransport==0.1.2` + `aioquic==1.3.0`)
+and ran it on 54001. It starts, generates a self-signed certificate and listens.
+
+What happened when the C99 client was pointed at it:
+
+```
+wt-client-c99 --connect 127.0.0.1:54001 --trust local-development --exchange stream --json
+{"role":"client","status":"timeout","established":false,"connectAccepted":false,...}
+```
+
+The client reached the socket, waited its five seconds, and reported `timeout` -- and the **server logged
+nothing at all**, not even a rejected handshake. So this is a first measurement, not an interop claim: either
+the Initial is being dropped (ALPN, QUIC version, transport parameters) or the client's datagrams are not
+leaving. The next step is the one this project always takes with a silent peer: capture what the client sends,
+compare it against what the local C99 server accepts (where the same client works), and let the difference name
+the cause -- a containerized peer is a faster loop than a VPS, and that is the point of having done this.
+
+Nothing about WT-135 is claimed as met. What changed is that "needs a host" is now "needs a diagnosis".
+
+85 CTest tests green in debug, release and ASan/UBSan; all check scripts pass; the container was stopped after
+the measurement.
