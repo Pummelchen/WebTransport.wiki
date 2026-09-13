@@ -1373,3 +1373,29 @@ transport that cannot open a stream right now (congestion, `WT_ERR_AGAIN`) passe
 because that is a connection condition and not an HTTP/3 one.
 
 71 CTest tests (70 unit suites, 79,581 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the transport bound to a real QUIC connection (WT-104)
+
+**WT-104** (P3, c99, http3, quic, tests) -- **CLOSED** on `main` at `aa8badc` (the fifty-fourth part):
+`wt_http3_driver_quic_transport` fills the three-call transport table with adapters onto
+`wt_quic_connection_open_stream`, `wt_quic_connection_send_stream` and `wt_quic_connection_send_datagram`, so
+the transport seam is closed end to end: the HTTP/3 layer produces bytes, the connection moves them, and
+neither has to know the other's internals.
+
+The design decision worth keeping is where the SEND OFFSET comes from. The adapter reads it from the
+connection's own stream state (`stream->send_offset`) rather than counting for itself. An adapter with its own
+counter would be a second opinion about a number the connection already owns, and the two would disagree the
+first time a send was retried after a loss -- which on this transport is not an exceptional event but the
+normal one. This is the same class as WT-103's orphaned stream and WT-99's half-sent control stream: **one
+number, one owner.**
+
+A stream the connection does not know is refused by this layer as the caller's error, because only the
+connection's own open call can bring one into existence. A datagram has no stream state and goes straight
+through, which is why QUIC's DATAGRAM frame has no retransmission either.
+
+The test checks the adapter by FORWARDING rather than by a session: a freshly initialised connection has no
+keys and no room, so it refuses, and the assertion is that the adapter returns exactly what the connection
+returns rather than inventing a status. That is the only part of a thin layer that can be wrong without a
+handshake, and therefore the only part worth a unit test.
+
+71 CTest tests (70 unit suites, 79,589 checks, plus the sample), green in debug, release and ASan/UBSan.
