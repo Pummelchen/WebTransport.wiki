@@ -3969,3 +3969,31 @@ process, and now localised to an early return. Nothing about it was visible to 8
 because none of them could lose a packet.
 
 The tree is unchanged this round, and the record is the result.
+
+## Addendum: the hook is installed, and the test says the loss is never reported (WT-135)
+
+**WT-135** (P1, c99, quic, tests) -- two things this round, and the second is the finding.
+
+**Added: the lost-frame hook.** `wt_quic_connection_set_handlers` takes a received-frame handler **and** a
+lost-frame one; the runtime installed its own for both, and the lost one went to the handshake alone -- whose
+handler returns immediately for anything that is not CRYPTO (`if (!frame->is_crypto) return;`). A lost STREAM frame
+therefore reached **nobody**. `wt_runtime_session_set_lost_frame_handler` is that missing path, with the handshake
+always told first because CRYPTO frames are its business whatever else is listening.
+
+**Found: the hook is never called.** The relay test installs it on the client, drops the CONNECT packet -- and the
+hook does not fire. So the dropped frame is not merely unresendable: **its loss is never reported at all**. The
+probe timeout does not fire for the application space, which refutes the earlier reading ("the mechanism is written
+and has never been tested"): there is nothing to retransmit *from*, because nothing knows anything was lost.
+
+**Why this matters more than the first part:** three rounds of reading had cleared the timer, the receive path and
+the send path as suspects, and the conclusion was "untested mechanism". The deterministic test says otherwise, and
+it says it in one process: the gap is in the **in-flight ack-eliciting accounting for the client's 1-RTT packets**,
+which is what the probe timeout is armed from (`wt_quic_loss_ack_eliciting_in_flight` is the check at the top of
+`probe_time`'s path).
+
+Both facts are in the test in the direction that is true today -- the drop happened, the handshake completed, the
+hook did not fire, the exchange did not complete -- so the suite stays green and the reproduction stays in it. Each
+line flips when the loss path works, and the next task is one question: **why does a sent 1-RTT STREAM packet not
+count as an ack-eliciting packet in flight?**
+
+85 CTest tests green in debug, release and ASan/UBSan; 141 checks in this suite; 80,208 in the tree.
