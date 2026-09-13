@@ -6011,3 +6011,36 @@ document the gated diagnostics on one page.
 
 **State:** `main` at `177b332`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,510
 checks. Both interop directions work.
+
+## Addendum: WT-159 closed -- a refusal driven end to end, and the peer is told which rule it broke (WT-159, WT-160)
+
+**WT-159 CLOSED** at `15c1a1a`. The chain from a received frame to what the peer is TOLD is three layers long -- the
+connection delivers it, the HTTP/3 driver refuses it with an HTTP/3 error code, and the driver states that refusal
+as an APPLICATION close -- and nothing drove the whole of it. That is exactly how the reporting could be in the
+wrong layer twice in two rounds: first the connection's generic `INTERNAL_ERROR`, then a translation in the app that
+a second caller would have had to repeat.
+
+`test_runtime_session_pair` now drives it: the pair completes a handshake, the client sends a HEADERS frame whose
+declared length never arrives and ends the stream, and the test asserts what **both** ends know -- the server's
+close is of the APPLICATION kind with `H3_FRAME_ERROR`, it names no frame (which is what distinguishes that form on
+the wire), and the peer reads the same HTTP/3 code out of the close it receives.
+
+**The harness was already there.** Sockets, certificates, both runtimes, both HTTP/3 sides and a pump that waits on
+the sockets: `test_runtime_session_pair.c` has had all of it since the WT-142 work, and this test needed **no new
+plumbing** -- about sixty lines. That is worth recording against WT-160: the reusable pair harness existed in the
+*unit* tests all along, and the conformance tool's inline copy is the outlier.
+
+The conformance tool's drivers are bound the same way, so a refusal in a scenario behaves as it does in the tools:
+46 scenarios still pass.
+
+**WT-160** (P2, c99, conformance, quality) -- **still OPEN, and now clearly a quality task rather than a blocker.**
+`scenario_session.c` stands a whole two-endpoint session up inline (~200 lines) while `test_runtime_session_pair.c`
+has the same thing factored. Factoring the conformance copy is worth doing for the next scenario author, but it no
+longer stands between anything and a test.
+
+**WT-149** (P2, c99, quic, transport, tests) -- still OPEN: the empty `reset_stream_at` transport parameter draft-16
+section 3.1 requires of both roles. **WT-146** (P3): quiche never completes the handshake. **WT-157** (P3): document
+the four gated diagnostics on one page. **WT-155** (P3): client-side reporting parity.
+
+**State:** `main` at `15c1a1a`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and 80,543
+checks; 46 conformance scenarios pass; both interop directions work.
