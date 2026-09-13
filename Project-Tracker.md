@@ -1729,7 +1729,27 @@ onto the end of another round. The edit list for the next attempt is the four fi
 `grant_receive_room` in the conformance scenario apply what those callers advertise, by hand, and both are
 asserted. That is the state WT-113 exists to remove.
 
-## WT-113 (P3, c99, runtime, quic) -- OPEN
+## WT-113 (P3, c99, runtime, quic) -- CLOSED on `main` at `afbf491`
+**CLOSED (`afbf491`), in one focused pass as the previous attempt's rule required.**
+`wt_runtime_session_advertise(session, initial_max_data, initial_max_stream_data, initial_max_streams_bidi,
+initial_max_streams_uni)` puts what an endpoint ADVERTISED in its transport parameters into force: the
+session-level data limit, the per-stream limit and the stream counts. Deliberately a SEPARATE call rather than
+four more parameters on `start_client`/`start_server` -- a call that already takes seven numbers does not need
+four more, and a caller's arguments cannot drift when they are not there. It is idempotent (the limits are
+monotonic), and a caller that advertises nothing does not call it.
+
+Every caller that advertises now uses it -- the session pair test, the conformance tool's IPv4/IPv6 scenarios,
+and both CLI session loops -- and the manual `grant_receive_room` helpers those call sites needed are GONE.
+That is the point: the pairing lives in the driver, once, instead of in every caller's memory. The pair test
+asserts the RESULT (the grants in force before any stream is sent) rather than the mechanism.
+
+The failure this closes is the one that cost several rounds of measurement in WT-110: an endpoint that
+advertises a limit, grants nothing, and closes its own connection on the FIRST stream frame as
+FLOW_CONTROL_ERROR -- which presents as a peer that says nothing rather than as a missing grant. The
+three-attempt history of this item (failed, reverted, then done in one pass) is itself the evidence for the rule
+the phase now carries: **a change that reaches several call sites is made in one focused pass, with the edit
+list written down and all three configurations in the loop.**
+
 
 **Pair the advertised transport parameters with the local grants.** The session driver cannot see the
 `initial_max_data` / `initial_max_streams_*` / `initial_max_stream_data_*` values its caller advertises, so the
