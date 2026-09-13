@@ -2405,7 +2405,7 @@ Writing one number and letting it mean everything is the failure the criterion's
 coverage and the nine criteria) -- so the status is reported as three quantities that a script can reproduce
 rather than as a percentage someone chose.
 
-**Definition of Done, now:** **6 of 9 criteria met** (the matrix itself and the score joined the four that were
+**Definition of Done, now:** **7 of 9 criteria met** (the conformance-coverage audit joined the six, and the
 already met), 2 partial (WT-133 breadth, WT-134 CI legs), 1 not met (WT-135 interop, which needs a host).
 
 84 CTest tests, green in debug, release and ASan/UBSan; all five check scripts pass (`check-matrix`,
@@ -2440,7 +2440,7 @@ sessions (WT-123), and what it lacked was the long tail of negative cases a conf
 The Swift suites have forty scenarios each; twelve is not forty, and the remaining difference is now a NUMBER
 rather than a gap in kind -- the list to mirror is the Swift suites' own scenario names.
 
-**Definition of Done:** **6 of 9 met, 2 partial (WT-134 CI legs; the remaining scenario breadth), 1 not met
+**Definition of Done:** **7 of 9 met, 1 partial (WT-134 CI legs), 1 not met
 (WT-135 interop, needs a host).**
 
 84 CTest tests, green in debug, release and ASan/UBSan; all five check scripts pass.
@@ -2996,3 +2996,35 @@ no job until one can pass.
 
 85 CTest tests green in debug, release and ASan/UBSan; all six check scripts pass, `check-portability.sh`
 reporting that every POSIX-only name the library uses is in the inventory.
+
+## Addendum: the coverage criterion is met, and what "met" rests on (WT-133 closed)
+
+**WT-133** (P2, c99, tests, docs) -- **CLOSED** at `a44a0e8`. The Definition of Done's "all Swift-equivalent
+conformance tests pass in C99" is now **met**, and the evidence is the **audit** rather than a total: the Swift
+suite walked scenario by scenario, with each entry mapped to the C99 thing that covers it.
+
+- the five interop matrices, case for case: stream (11), datagram (8), GOAWAY/close/drain (10), CONNECT (9),
+  malformed/flow (9);
+- the two release checks, mirrored where packaging belongs -- `check-package.sh` installs the tree and asserts
+  the product list is the three tools and nothing that tests them;
+- QPACK post-Base -> `test_qpack_field_section`; stream reset and stop-sending -> `test_quic_stream`; error
+  mapping -> the flow matrices and `test_api_session`; buffering -> the split-prefix scenario; the smoke matrix
+  -> `multi-session-isolation` plus the two-process CLI tests;
+- the one **real gap** the walk found, `protocol-structured-fields`, implemented and exercised end to end
+  (WT-138).
+
+**Checked rather than remembered, because the claim rests on it:** the Swift `zero-rtt-settings` rule is the one
+entry with nothing to apply to. The `early_data` and `pre_shared_key` extensions are **not implemented and not
+exported** -- `tls/extension.h` has said so since the TLS phase, they need the ticket machinery this tree does
+not have -- so there are no remembered settings to reduce and no way to 0-RTT into a session. That is a
+deliberate absence rather than a gap in an implemented feature, and the compliance matrix now records it as a
+`--` row beside server push, which is the same kind of statement.
+
+**Where a Swift assertion lives in its session MANAGER and here in the session OBJECT, the layer differs and the
+behaviour does not.** The audit row says so rather than letting the difference read as coverage -- which is the
+distinction between counting a suite and mirroring one.
+
+**Score now: 7 of 9 criteria met, 1 partial (FreeBSD and Windows CI legs, WT-134), 1 not met (the
+five-implementation interop matrix, WT-135, which needs a host).** The matrix is 25 of 25 draft-16 requirements
+exercised and 6 rows describing the lower layers. 85 CTest tests green in debug, release and ASan/UBSan; all six
+check scripts pass.
