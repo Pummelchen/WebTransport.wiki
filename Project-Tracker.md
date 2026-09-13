@@ -3246,3 +3246,42 @@ strict peer expects.
 
 85 CTest tests green in debug, release and ASan/UBSan; all check scripts pass; the container was stopped after
 the measurement.
+
+## Addendum: WT-141 closed -- the peer stopped refusing, and the next difference is TLS (WT-141, WT-135)
+
+**WT-141** (P1, c99, quic, interop) -- **CLOSED** at `7fbc72e`. The parameter a third-party peer named is sent now,
+and the peer's own log is the evidence:
+
+```
+before:  Connection close sent (code 0x8, reason initial_source_connection_id does not match)
+after:   Negotiated protocol version 0x00000001 (VERSION_1)
+         Accepting incoming connection
+         New connection accepted: conn_15785690-06c5-42d0-96d8-1a4d9197b03a
+```
+
+**The fix is one owner rather than two patches.** `wt_quic_transport_parameters_build(params, is_server, scid,
+len, odcid, len)` adds what RFC 9000 section 7.3 requires -- a client's own Source Connection ID; a server's own
+**plus** the Destination Connection ID the client's first Initial carried -- and the limits this library
+advertises, so the two callers cannot drift about those either. `is_server` is explicit rather than inferred from
+a NULL, and a server that cannot say which connection ID it was addressed by is refused here rather than sending
+a list a peer would close over.
+
+- `session_loop.c` and `scenario_session.c` call it; the scenario keeps **two** lists, because the two sides do
+  not send the same parameters. One buffer for both was the shape that made the omission invisible.
+- `test_quic_transport_parameters` asserts the parameter is present and equal to the SCID, that a server's
+  original destination is the **client's** ID and not its own, and that both refusals hold: **144 checks, up
+  from 128**.
+
+**This is the first defect in the protocol layers that only a foreign implementation could find.** Every test in
+this tree passed with the parameter missing -- 80,000 checks, the conformance tool's 46 scenarios, two real
+sessions over IPv4 and IPv6 -- because the peer on the other end was this same code and shared the omission. The
+interop criterion's whole justification is that sentence.
+
+**WT-135** (P1, c99, interop) -- **still OPEN, and now diagnosable rather than blocked.** The client still
+reports `timeout` against the container, so the handshake does not complete, and the difference is now inside
+TLS rather than in a connection the peer refuses before TLS begins. The loop that produced this result is worth
+keeping: `-p <port>:<port>/udp` (not TCP), `--timeout-ms` meaning what it says (WT-140), the peer's own log as
+the oracle, and one difference at a time.
+
+85 CTest tests, 79 unit suites, 80,172 checks, green in debug, release and ASan/UBSan; the Windows compile and
+link checks still pass; the container was stopped after the measurement.
