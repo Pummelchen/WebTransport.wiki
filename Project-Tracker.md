@@ -133,3 +133,8 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   token taken from the caller because section 10.3 requires it to be unguessable. Still open from `WT-70`:
   handling a RECEIVED NEW_CONNECTION_ID and RETIRE_CONNECTION_ID, and using a newly issued ID when the
   connection migrates.
+
+- **Part 33**: the peer's connection IDs are stored (NEW_CONNECTION_ID with FRAME_ENCODING_ERROR,
+  PROTOCOL_VIOLATION and CONNECTION_ID_LIMIT_ERROR for the cases RFC 9000 section 19.15 and 5.1.1 name).
+  Still open from `WT-70`: RETIRE_CONNECTION_ID, and actually USING an issued ID when the connection
+  migrates.
