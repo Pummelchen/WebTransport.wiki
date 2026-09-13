@@ -4889,3 +4889,40 @@ the socket and the request, and the fourteenth now has both sides of the value i
 `SERVER_EXPECT_FINISHED` as the fact any answer has to explain.
 
 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: this client's client_handshake_secret reads as ALL ZEROS (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the differential test ran, and it produced a value that explains the asymmetry:
+
+```
+ours:  CLIENT_HANDSHAKE_TRAFFIC_SECRET 00 0000000000000000000000000000000000000000000000000000000000000000
+peer:  CLIENT_HANDSHAKE_TRAFFIC_SECRET 00 e43a270c41b31ad36c1948dc9c586d9bfdc2ead241dbf37e18ea68cc00eedc6b
+```
+
+**This client's client-side handshake traffic secret reads as thirty-two zero bytes**, while the peer derived a real
+one. If that is the value the keys are built from, the whole symptom follows exactly:
+
+- our client's **write** keys come from zeros, so the peer cannot decrypt our Handshake-level packets -- which is
+  what it says, and why it never leaves `SERVER_EXPECT_FINISHED`;
+- our client's **read** keys come from the peer's secret, which is derived correctly, so this client decrypts the
+  peer's messages -- which the transcript proves it does;
+- and **both ends of the C99 pair derive the same zeros**, so the pair completes and only a peer that computes the
+  RFC's value disagrees. That is the shared-mistake shape this investigation has been chasing for a dozen rounds.
+
+**Two possibilities, and one measurement separates them:**
+
+1. **the secret really is never derived** -- a defect in the TLS client's handshake-secret step, or the derivation
+   writing elsewhere;
+2. **the field is cleared after use** -- in which case my dump reads a cleared struct and this is the FOURTH time in
+   this interop work that the instrumentation was the thing at fault.
+
+The discriminator is one dump at derivation time rather than after the handshake: print the secret inside
+`wt_tls13_handshake_traffic_secrets`'s caller (or immediately after it), and read it again. Everything else about the
+comparison is now in place -- both sides write keylogs, and the peer's value is captured.
+
+**Why the dump exists at all is worth repeating:** it is a gated diagnostic (`WT_TLS_SECRET_LOG`) written to answer a
+question that reading could not, and the first thing it produced was a value nobody expected. That is the
+fourteenth measurement, and the first that produced a *specific suspect* rather than another elimination.
+
+**Next:** dump at derivation time, and if the value is still zero, read `wt_tls13_handshake_secret`'s inputs (the
+early secret and the ECDHE shared secret) for the same handshake.
