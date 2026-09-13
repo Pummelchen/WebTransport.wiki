@@ -3928,3 +3928,44 @@ the next change verifiable rather than hopeful.
 85 CTest tests green in debug, release and ASan/UBSan; 138 checks in this suite; 80,206 checks in the tree. The
 commit message was repaired with a `--force-with-lease` amend seconds after the push, for the second time in this
 interop work: backticked identifiers in a `-m` argument are shell command substitutions.
+
+## Addendum: the root cause is one early return -- lost STREAM frames go nowhere (WT-135)
+
+**WT-135** (P1, c99, interop, quic) -- the deterministic test from last round localised the defect in one reading,
+and it is smaller and more serious than any of the four suspects:
+
+```c
+/* src/runtime/session.c */
+static void session_on_lost(void *context, const wt_quic_tx_frame_t *frame) {
+  ...
+  wt_quic_handshake_on_lost(&session->handshake, frame);   /* and nothing else */
+}
+
+/* src/quic/handshake.c */
+void wt_quic_handshake_on_lost(void *context, const wt_quic_tx_frame_t *frame) {
+  ...
+  if (!frame->is_crypto) return;                           /* <- here */
+```
+
+**A lost frame is reported to the handshake and to nobody else**, and the handshake's handler returns immediately
+for anything that is not CRYPTO. So a lost **STREAM** frame -- which is what the HTTP/3 CONNECT travels in -- is
+dropped on the floor: no retransmission, no notification, nothing. That is the interop stall exactly, and it
+explains why the client's small 1-RTT burst went out once and was never seen again.
+
+**What the fix needs, and why it is not a one-liner:**
+
+1. the runtime needs a **lost-frame hook** beside `wt_runtime_session_set_frame_handler` (which is for RECEIVED
+   frames -- `driver.h` has no loss entry point at all: the word does not appear in it);
+2. the HTTP/3 driver needs to **resend a stream range** when told that the bytes at `offset`/`length` in a space
+   were lost, which means it must either retain what it sent or be able to rebuild it from its own state.
+
+**And the gate already exists**: `test_a_lost_packet_is_retransmitted` fails the moment the retransmission is
+missing and passes when it is there, with the drop and the handshake-completed facts asserted either side of it.
+The assertion flips with the fix, which is what it was written for.
+
+**This is the fourth interop-only defect and the first one in the QUIC runtime's loss path** -- found by a
+third-party peer, narrowed by captures, cleared of three suspects by reading, reproduced deterministically in one
+process, and now localised to an early return. Nothing about it was visible to 80,206 checks before this round,
+because none of them could lose a packet.
+
+The tree is unchanged this round, and the record is the result.
