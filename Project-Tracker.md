@@ -1954,6 +1954,27 @@ output proves nothing about whether anything can trust it.
 
 ## Addendum: a change that was reverted, and why that is the right outcome (WT-120)
 
+**Step 1 done (`548fb6f`): the classifier is isolated and proven.** `wt_http3_driver_classify_bidi_start` decides
+whether a peer's opening bytes on a bidirectional stream are an HTTP/3 request (a QPACK field-section prefix) or
+a WebTransport bidirectional stream (the draft's `0x41` type and the session ID). It is a PURE function -- it
+reads, it does not route, and the caller decides -- and that separation is exactly the rule this item earned:
+the ROUTING is where the first attempt's release-build crash lived, so the classifier is proven in debug,
+release AND ASan+UBSan before anything is routed by it.
+
+Its contract is the streaming layer's rather than a buffer parser's: a prefix that has not fully arrived is
+`WT_ERR_TRUNCATED`, which on a stream is a WAIT and not a refusal (a peer may open a stream and send its first
+bytes in the next packet); a stream with no bytes at all is a request stream until proven otherwise; and the
+number reported as consumed is the PREFIX's length rather than the body's -- which the test asserted wrongly at
+first, expecting two bytes where the type `0x41` needs a two-byte varint of its own (the MSB-first lesson, for
+perhaps the sixth time in this project).
+
+**Step 2, next:** route by it -- in the driver's bidirectional branch, when the stream is not already tracked,
+ask the classifier and hand a WebTransport stream's bytes after the prefix to the session sink, with the session
+check (a stream naming another session is refused). That is the change that crashed in release, so it lands on
+its own, with `test_http3_driver` in the release configuration from the first build and the frame path's three
+configurations checked before the commit. If it crashes again, the crash is now reproducible against a proven
+classifier, which narrows it to the routing alone.
+
 **WT-120** (P2, c99, http3, tests) -- **OPEN**: the `--exchange stream` classification for WebTransport
 BIDIRECTIONAL streams, with its implementation withdrawn.
 
