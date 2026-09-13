@@ -1481,3 +1481,38 @@ one chain. The follow-up `acb0b72` has the documentation. The rule this tracker 
 anchor separately, and commit docs on their own when a script touches two files -- now has a second data point.
 
 74 CTest tests (73 unit suites, 79,779 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the packet session driver (WT-108)
+
+**WT-108** (P3, c99, runtime, tls, quic, tests) -- **CLOSED** on `main` at `4f3509a` (the fifty-eighth part):
+`runtime/session.h` is the one place where the socket, the QUIC connection and the TLS handshake meet. Each
+already existed and none knew about the others: the connection needs somewhere to send, the handshake needs a
+connection carrying Initial keys, and the socket needs a caller to pump it.
+
+Three of its rules are the ones that are invisible when they are wrong, and they are worth keeping in writing:
+
+1. **The Initial keys come from the DESTINATION CONNECTION ID, in both directions, with the `from_server`
+   flag OPPOSITE for the receive direction.** Backwards, the connection encrypts and decrypts nothing, and the
+   symptom is a peer that never answers -- not a key-schedule error. This is RFC 9001 section 5.2's rule and
+   the single most misleading failure mode in the whole handshake path.
+2. **The handshake's frame handler is CHAINED, not replaced.** That is exactly why the handshake driver
+   returns WT_OK for frames that are not its business; a session that installed its own handler instead would
+   stop the frame walk before the layer behind it saw anything -- and the HTTP/3 driver IS the layer behind it.
+3. **A pump never waits.** It reads what is there, flushes what is owed and returns. A tool that waited inside
+   a library call could not honour its own `--timeout-ms` or be interrupted; the caller owns the clock and
+   passes `now`. One packet per call, deliberately, because a pump that drained the socket would starve the
+   other endpoint in a two-session test.
+
+The test covers the session's own contract rather than the handshake's (which has its own suite with the trust
+fixtures): arming an endpoint, a bounded pump with an empty socket -- the ORDINARY case in a two-endpoint loop,
+so it must not be an error -- an unstarted session refusing to pump, clearing twice because an error path that
+unwinds would otherwise double free, and a server with NO CERTIFICATE refused at START rather than at the first
+ClientHello, where the reason is far harder to see. That last one is the library's own rule, found by trying to
+arm a server with a zeroed TLS configuration: the refusal is correct and the test now asserts it.
+
+**What remains for the plan's "run local IPv4 and IPv6 packet sessions":** the two-endpoint handshake over
+loopback, which needs the repository's trust fixtures, and then the HTTP/3 driver installed behind the handshake
+so a session can be established and used. That is the next part, and it is the last one before the tools can
+claim the criterion.
+
+75 CTest tests (74 unit suites, 79,805 checks, plus the sample), green in debug, release and ASan/UBSan.
