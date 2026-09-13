@@ -1607,7 +1607,27 @@ lesson worth keeping from this item: when a peer "ignores" everything, the first
 dropped the frame but whether the connection is still open -- a counter and a close code would have answered it
 in round 57 instead of round 62.
 
-**Next step (narrow, reproducible in isolation):** the admission check reads
+**Seventh measurement (`0bcbeda`): the suspect is ELIMINATED, and the question moves again.** Two facts, both
+measured on the very connections that closed:
+
+- The grants the admission check reads are **8 in both classes on both sides** -- so the setter, the getter and
+  the admission field agree, and the previous round's "the accounting believed one stream was granted" reading
+  was wrong.
+- Instrumenting `ensure_peer_stream` itself showed it runs **exactly ONCE** on the server (stream 2, `bidir=0`,
+  `index=0`, `granted=8`) and admits it. It never refuses anything, so `STREAM_LIMIT_ERROR` does not come from
+  the admission check at all.
+
+What is left is a sharper and different question: the server's walk saw **four STREAM frames, all for stream
+2**; the client's data for streams 6, 10 and 0 never appears in it, although `wt_http3_driver_start_own_streams`
+and `send_message` both returned OK and the frames were recorded against their streams. The server originated the
+close with code 3 and the client closed in response.
+
+**Next step:** the CLIENT's send path for its SECOND, THIRD and FOURTH stream -- accepted, recorded, walked by
+nobody. That is the fourth distinct hypothesis this item has produced, and all three previous ones were
+ELIMINATED by measurement rather than argued away -- which is the right shape for this item even though it has
+taken several rounds.
+
+**Superseded (kept because it is what the evidence first suggested):** the admission check reads
 `local_max_streams[bidirectional ? 0 : 1]`, and the test sets BOTH classes to 8 before any stream is opened, so
 the ACCOUNTING -- not the test -- is what believed a single unidirectional stream was granted. A focused unit
 test (set 8, open peer streams, read the grant, watch for the close) will say whether `set_max_streams`, the
