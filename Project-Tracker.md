@@ -113,3 +113,9 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   final size computed from what was sent, and refuses a stream that is not this endpoint's to send on or
   one already finished. With the receive side handling an arriving reset, the phase's "cancellation" item
   has both directions.
+
+- **Part 29** (`847cedc`): a lost stream packet names what to send again -- a STREAM send carries a
+  retransmission descriptor (the stream, the offset, the length) which the connection hands to the owner
+  when loss detection declares its packet lost. The same shape the CRYPTO stream uses. The test also
+  records two rules worth keeping: an ACK must be in the SAME packet number space as the packets it
+  acknowledges, and a burst of losses reports several packets in send order.
