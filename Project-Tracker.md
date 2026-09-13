@@ -1975,7 +1975,7 @@ its own, with `test_http3_driver` in the release configuration from the first bu
 configurations checked before the commit. If it crashes again, the crash is now reproducible against a proven
 classifier, which narrows it to the routing alone.
 
-**WT-120** (P2, c99, http3, tests) -- **OPEN**: the `--exchange stream` classification for WebTransport
+**WT-120** (P2, c99, http3, tests) -- **CLOSED** on `main` at `2d80ca0`: the `--exchange stream` classification for WebTransport
 BIDIRECTIONAL streams, with its implementation withdrawn.
 
 **What the piece needs.** A WebTransport bidirectional stream is a peer-initiated bidirectional stream whose
