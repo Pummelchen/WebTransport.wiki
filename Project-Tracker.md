@@ -1757,7 +1757,26 @@ function to call rather than a paragraph to implement.
 **WT-115** (P2, c99, http3, quic, tests) -- **OPEN**: the response cannot be sent over a live connection, and the
 measurement is exact.
 
-**Update (`1345703`): the probe produced a contradiction the TEST has to explain about itself first.** After the
+**Correction (`7821f37`): the "contradiction" was MY OWN INSTRUMENTATION.** The diagnostic that reported
+`stream_frames_seen = 0`, an empty stream table and a live connection was printed **BEFORE** the pumps that
+carry the CONNECT, so it described a connection that had not yet seen a packet. That reading was then treated as
+the post-pump state and became a library hypothesis, and it cost a round. The test now tells its sinks which
+stream carries the exchange the moment the stream exists -- where that assignment belongs -- and the item
+records the rule: **a diagnostic belongs AFTER the traffic it describes; a counter read at the wrong point is a
+coincidence, not a measurement.**
+
+This is the THIRD time this item has turned on WHERE a number was read rather than what it said: the
+`packets_sent` window in round 61 (read after the send it meant to measure), the transport error SPACE in round
+64 (0x03 read as stream limit when it is flow control), and now the pump phase. The pattern is the entry, not
+the three incidents: **every measurement in this tracker should say WHERE in the sequence it was taken**, and
+the two that did not were both read as evidence of a library bug.
+
+What is open is unchanged and one reading away: whether the server's connection holds the request stream AFTER
+the pumps, which decides whether a response can be sent on it (and hence whether Phase 9's "tools run a local
+session" criterion can be met).
+
+**Superseded update (`1345703`), kept because it is what the misplaced print produced:** the probe produced a
+contradiction the TEST has to explain about itself first. After the
 milestone assertions pass -- the CONNECT assembled and decoded on the server side -- the server's CONNECTION
 reports `is_closed = 0`, close code 0, **`stream_frames_seen = 0`**, and **no streams in its table at all**. A
 connection that walked zero STREAM frames cannot have delivered one to the HTTP/3 driver, and a table with no
