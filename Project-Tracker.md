@@ -7147,3 +7147,42 @@ documentation edit, in a project whose CI budget is already carrying the sanitiz
 portability, fuzz and static-analysis legs. The convention plus the addendum index is the mechanism instead, and
 that is a decision rather than an oversight: a check that cannot run where the document is edited would be the
 "check that cannot fail" this tracker has now recorded three times (WT-175's fuzz probes, WT-176's analyzer).
+
+## Addendum: WT-177 CLOSED -- cppcheck, and the eight things the second engine found (WT-177)
+
+**WT-177 CLOSED** at `15f9593`. The plan names two static analysers by hand -- "static analysis with clang-tidy or
+cppcheck" -- and only the Clang Static Analyzer was running (WT-176). cppcheck is a DIFFERENT engine with different
+heuristics, and it finishes in **2.6 seconds** over this tree where the analyzer takes about ninety, which is cheap
+enough to put in front of every CI run. `scripts/check-cppcheck.sh` gates the warning, performance and portability
+categories over the library AND the tools, with `--error-exitcode=1` so a finding fails the job, and it reports
+`unsupported` on a machine without cppcheck rather than passing quietly. Verified the way this project verifies
+checks: a null dereference planted in `src/core/status.c` made it exit 1.
+
+**It found eight real things, none of which the compiler or the analyzer reported.** They are small individually
+and they are the class of defect a second engine exists for -- each one is dead, redundant or misleading code that
+compiles cleanly and has no failing test:
+
+- **All three tools chose their default mode with a literal compared against a literal.** `strcmp("connect",
+  "none")` in the client and `strcmp("listen", "none")` in the server are always true, so the assignment always ran
+  and nothing looked wrong; `strcmp("none", "none")` in the conformance tool is always FALSE, so that tool's
+  assignment had NEVER run -- correct only by accident, because its mode is NONE anyway. Each is now the plain
+  assignment with a comment saying what the default is, and the conformance tool's block is gone with the reason.
+- An always-false report boolean in a capsule scenario, inside the branch that runs when the pair did NOT open:
+  `capsules_add(report, k_bound, result == WT_CLI_RESULT_PASSED, detail)` read as if the outcome were still open.
+- A duplicated `if (is_server)` block in the settings builder, merged into one with both comments kept.
+- Two conditions the surrounding checks already establish (an original destination connection ID length already
+  known non-zero, tested for zero anyway) and a redundant NULL check after the NULL check that covers it.
+- A struct member nothing read (`loop_side_t::status`), removed.
+
+**The style category is off ON PURPOSE, and the script says so with the measurements.** cppcheck's
+cross-translation-unit heuristics do not see a library's own headers or another unit's use of a struct member, so
+`--enable=all` reports 63 `staticFunction` items for public API functions, `wt_udp_platform_acquire()` as an
+always-false condition (it belongs to the platform layer, not to `udp.c`) and a poll entry's fields as unread (the
+platform wait reads them) -- 100-odd items of noise around the eight real ones. The categories kept are the ones
+that stand on the file in front of them, and the path-sensitive class cppcheck would add is what the analyzer
+already covers. `check-cppcheck.sh --all` runs the style category for a look rather than as a gate.
+
+**Two engines agreeing is evidence; one engine alone is a habit.** The C99 tree now runs the compiler's
+warnings-as-errors, the Clang Static Analyzer (92/92 clean), cppcheck (clean), the sanitizers on every test in
+three build trees, and a 200,000-input parser fuzz run (WT-175). The Definition of Done's "sanitizers and static
+checks are clean" row carries that list rather than the word "clean".
