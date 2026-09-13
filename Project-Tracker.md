@@ -669,3 +669,22 @@ packet-shaped layer is the one place where "not all here" really is malformed, b
 A smaller note: the first version of the truncation test used `0x80` as its vector, which is a COMPLETE
 section acknowledgement of section zero -- the seven-bit prefix holds the whole value. `0x7f` is the
 instruction whose prefix is full and whose continuation is missing.
+
+## Addendum: QPACK's field section prefix (Phase 6, ninth part)
+
+**Phase 6's ninth part is on `main` at `980cc77`**: `src/http3/qpack_header_prefix.c` is RFC 9204 section
+4.5.1's Required Insert Count and Base, with both of the section's error exits and `wt_qpack_max_entries` to
+derive the window from the capacity. The suite count is 53 and the check count 78,616.
+
+The finding is the kind only an exact-byte check catches, and it is worth recording as a reading rule for the
+rest of RFC 9204: **the S bit is the MOST significant bit of the Base byte**, not the bit below it. The RFC's
+figures number their bits left to right from the top, so `| S | Delta Base (7+) |` means S = 0x80 and the
+prefix = 0x7F. Reading it as 0x40 puts the sign inside the seven-bit prefix, which this module's own flag
+check then rejected -- so the encoder refused every prefix whose Base was below its required count, and the
+tests that failed were the ones asserting a valid prefix *encodes*, not the ones asserting it round-trips.
+
+That is the third time in Phase 6 that the failure was caught by a check written against the specification
+rather than against the implementation's own output, and the second time the bit-level reading of a figure
+was the issue (the earlier one was the flag mask in the integer primitive). The rule those two share: RFC
+9204's bit figures are drawn MSB-first, and anything that reads a figure's bit positions has to say so out
+loud in a comment, because both readings look plausible in code.
