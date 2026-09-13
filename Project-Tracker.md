@@ -1098,3 +1098,31 @@ Second half still open: the trust surface and the endpoint/connection configurat
 that go with the CLI tools.
 
 68 CTest tests (67 unit suites, 79,222 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: endpoints and trust on the public API (WT-93)
+
+**WT-93** (P3, c99, api, docs, tests) -- **CLOSED** on `main` at `9304a5b` (the forty-fourth part): the
+endpoint and trust surface, which was the last of the plan's Phase 8 documentation requirements. A program now
+says which side it is (`WT_ENDPOINT_ROLE_CLIENT` or `SERVER`), the name it is reached at, the port, the
+authority and path its CONNECT request carries, and how the peer's chain is judged; `check` refuses a
+misconfiguration before a packet is sent, and `wt_endpoint_session_config` produces the session configuration
+from it, so the authority a request carries comes from one place instead of from whichever string was nearest.
+
+Two decisions are worth keeping. The development bypass is tied to a loopback name, and the check in the new
+API layer calls the TRUST LAYER's function -- now exported as `wt_tls_trust_host_is_loopback` and used by the
+handshake as well -- rather than reimplementing the rule. A security rule with two implementations is a rule
+that will eventually disagree with itself, and the disagreement would be found by an attacker rather than by a
+test. And a SERVER must leave the trust policy unset: draft-16 has no client authentication, so a server has no
+peer certificate to judge, and accepting a policy would be a promise the library cannot keep. Ignoring the
+field instead would be worse than refusing it, because a caller would come to believe their clients are
+authenticated.
+
+Small compiler lesson of the part: a `case` label for a value outside an enum does not compile under `-Wswitch`,
+which is the compiler stating what the code was trying to say -- an unknown mode falls through to "not a
+policy" rather than being named.
+
+With this, the Phase 8 documentation requirement is met: trust, endpoints, sessions, streams, datagrams,
+backpressure, close, drain and ownership are all covered in `C99/docs/PUBLIC-API.md`. What remains in the phase
+is the optional blocking helpers, which belong with the CLI tools.
+
+69 CTest tests (68 unit suites, 79,263 checks, plus the sample), green in debug, release and ASan/UBSan.
