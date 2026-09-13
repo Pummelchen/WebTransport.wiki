@@ -3559,3 +3559,42 @@ then compare that against what aioquic sends after its handshake completes. The 
 harness are both one command away.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
+
+## Addendum: CONNECTED and never confirmed -- even with twenty seconds (WT-135)
+
+**WT-135** (P1, c99, interop) -- the previous round ended with "run 1 reaches CONNECTED and still reports
+established=false", and the obvious alternative explanation was a race with the deadline: the handshake completes
+during the last pump, so the loop exits before it can notice. **That explanation is wrong**, and one run says so:
+
+```
+--timeout-ms 20000
+{"status":"timeout","established":false,"firstReceiveError":"ok","receiveErrors":0,
+ "packetsSeen":6,"packetsDiscarded":2,
+ "keys":{"initial":false,"handshake":true,"application":true},"handshakeState":"connected"}
+```
+
+Twenty seconds, no receive errors at all, the handshake state **CONNECTED**, Handshake and Application keys
+installed -- and `established` still false. So the handshake completes and stays complete, and the session never
+becomes established. `wt_runtime_session_established` is `session->handshake.confirmed`, and `confirmed` is set in
+exactly two places in `src/quic/handshake.c`: in the client's handling of a received **HANDSHAKE_DONE** frame, and
+on the server's own completion. So **the client never processes a HANDSHAKE_DONE**.
+
+Two questions follow, and they are different questions:
+
+1. **Does aioquic send one?** A server sends HANDSHAKE_DONE when *its* handshake is confirmed, and the peer's log
+   shows it accepted the connection. It should -- unless it never considered its own handshake confirmed, which
+   would itself be a consequence of what it receives from us.
+2. **Would we process it if it did?** The frame type is implemented (`WT_QUIC_FRAME_HANDSHAKE_DONE`, 0x1e, with
+   `handshake_done_pending` and the `confirmed` transition), and this run discarded 2 of 6 packets -- so a
+   HANDSHAKE_DONE inside a discarded datagram is a candidate.
+
+**And one design question the run exposes:** a QUIC client may send 1-RTT data as soon as its handshake COMPLETES;
+it does not need confirmation (RFC 9000 section 7: a client's handshake is *confirmed* by HANDSHAKE_DONE, which
+matters for discarding Handshake keys, not for being allowed to talk). The CLI's loop waits for
+`wt_runtime_session_established` -- the CONFIRMED state -- before it sends its CONNECT, so a peer that is slow to
+confirm, or that never does, stalls a session that is perfectly able to proceed. That is worth separating whether
+or not it turns out to be the interop cause: the tool should distinguish "the handshake is done" from "the
+handshake is confirmed".
+
+Nothing is claimed as met; what changed is that the question is now about one frame and one accessor rather than
+about the peer's packets in general.
