@@ -5324,3 +5324,48 @@ routing while aioquic does. The same three tools compare that one byte range.
 **Where this stands:** twenty-four measurements, five of my own that were wrong, and the positive results now
 outnumber the eliminations -- the secrets match, the packets are right, and the transcript's first message is
 byte-identical to what was sent. The investigation is one routing field away from the end of its list.
+
+## Addendum: THE ROOT CAUSE -- this client never adopts the server's chosen connection ID (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- the routing candidate from last round is not a candidate. Reading our own
+logged packets side by side:
+
+```
+Initial:    c3 00000001 08 1122334455667788 08 1122334455667788 ...
+Handshake:  e5 00000001 08 1122334455667788 08 1122334455667788 ...
+                     ^--- DCID ------------^
+```
+
+**Both carry the same Destination Connection ID** -- the one hardcoded in the tool's configuration
+(`1122334455667788`) -- and that is wrong: **RFC 9000 section 7.2 requires a client to use the SERVER's Source
+Connection ID as the Destination Connection ID of every packet after the ServerHello.** The server chose its own ID
+in that message, and this client never adopts it.
+
+And the code says why: `connection->peer_connection_id` is written **once**, from the configuration at start
+(`src/quic/connection.c`), and the peer's `initial_source_connection_id` transport parameter is only *named* and
+*checked* (`src/quic/transport_parameters.c`) -- **nothing adopts it**.
+
+**That explains every measurement in this investigation at once:**
+
+- our packets are well formed, correctly typed, numbered and protected -- verified by an independent decryptor with
+  the peer's own key;
+- our transcripts and secrets are right -- verified against the peer's own keylog;
+- and the peer drops our Handshake packets because they are addressed to a connection ID **it did not choose**,
+  which a receiver does *before* consulting any key. Hence "Decryption key is not available", the endless CRYPTO
+  retransmissions, and `SERVER_EXPECT_FINISHED` that never advances.
+- It is invisible to the C99 pair because **this tree's own server does not enforce CID routing** -- both ends
+  accept the hardcoded ID -- which is the shared-mistake shape every defect in this investigation has had.
+
+**The fix is narrow and its home is known:** `wt_quic_connection_set_peer_parameters` (which already parses the peer's
+parameters) should adopt the peer's `initial_source_connection_id` as the destination connection ID for sending --
+updating `connection->peer_connection_id`, its length and `config.peer_connection_id`, which is what the packet
+builder reads. A Retry's `retry_source_connection_id` is the same idea one message later and belongs in the same
+place.
+
+**The test that would have caught it does not exist** and is worth adding with the fix: a connection whose peer
+chooses a DIFFERENT source connection ID must send its next packet to that ID -- a unit assertion over the built
+packet's header bytes, which is exactly the kind of thing this tree's packet tests can read.
+
+**Where this stands:** twenty-five measurements, five of my own that were wrong, and the interop criterion has
+produced a defect that no test in the tree could see: **the client speaks to the right address and the wrong
+connection ID**.
