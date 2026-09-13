@@ -5095,3 +5095,26 @@ copied, which is exactly the kind of test that would have caught this.
 
 **Where this stands:** seventeen measurements, five of my own that were wrong, and three independent artefacts
 (secrets, packets, derivations) now agree while the peer still cannot read one packet. The suspect list has one item.
+
+## Addendum: the peer now writes a qlog, which is the artefact this needed (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- the keylog peer also sets `configuration.quic_logger = QuicFileLogger(...)`,
+because a keylog says what the peer's secrets are and a **qlog says what the peer DID with each packet** --
+including the ones it could not read, and why. It is the only artefact in this investigation that can say *why* a
+packet was dropped rather than that it was, and the whole last three rounds have been asking exactly that question
+from the outside.
+
+The first run wrote no qlog (the path handling or the image rebuild needs checking), so the next round starts there:
+confirm the peer image carries the change (`docker logs`), give the logger a directory it can create files in, and
+then read the events -- `quic:packet_dropped`, `quic:packet_received` and the TLS handshake events, per connection,
+with the reason each carried.
+
+**Why this is the right next step rather than another derivation check:** three independent artefacts now agree --
+this client's secrets match the peer's keylog exactly, its packets are correctly typed and numbered, and the
+derivations are RFC-verified -- while the peer still cannot leave `SERVER_EXPECT_FINISHED`. Every remaining
+hypothesis is about *why* a correctly-keyed packet was not processed, and that is a question only the receiver can
+answer. The qlog is the receiver answering.
+
+**Where this stands:** eighteen measurements, five of my own that were wrong, three artefacts agreeing, and one
+question left that no amount of reading this tree can settle -- the peer has to say what it did with the packet.
+The harness for that is one line of configuration away.
