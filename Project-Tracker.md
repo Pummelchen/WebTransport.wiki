@@ -1577,7 +1577,24 @@ retransmissions. So the CONNECT is written, recorded, and **never leaves the hos
 `wt_quic_connection_flush` is where that is decided, and neither the HTTP/3 layer nor the receive walk is
 involved.
 
-**And the measurement exposes a bug in this phase's own pump:** it SWALLOWS `WT_ERR_AGAIN` from the connection
+**Fifth measurement (`0e1700a`) CORRECTED the fourth, and the correction matters more than the number.**
+`packets_sent` was 9 BEFORE the measurement window and 9 after it; the previous round read that as "the packet
+never leaves", but the counter had already been incremented BY THE SEND ITSELF -- the CONNECT packet WAS sent.
+The window was wrong, not the path. This is the second time in this item that a correct measurement was given a
+wrong reading, and the pattern is now explicit: **the reading belongs beside the number, and a window that
+starts after the event can only ever see the aftermath.**
+
+What the measurements establish now: both sides read packets, **neither refuses any** (the pump counts receives
+that are neither success nor "nothing there": zero on both sides), both flushes report **OK**, application keys
+are installed in both directions -- and still **no stream is created on the server and no frame reaches its
+handler**. And the pump no longer swallows the statuses at all: `last_flush`, `last_receive` and the refusal
+count are permanent fields, and the test ASSERTS on them.
+
+**Next step, now the only unmeasured place:** a counter inside the connection's FRAME WALK -- `ensure_peer_stream`
+and `deliver_to_handler` -- to see whether the server's receive path reaches the STREAM branch at all. Everything
+outside it has been measured and is behaving.
+
+**And the previous round's own instrumentation bug, kept because it was real:** it SWALLOWS `WT_ERR_AGAIN` from the connection
 flush, so a refusal has been invisible for three rounds. That is the same class of mistake as a conformance
 report that cannot tell "passed" from "not attempted" (WT-106) -- a pump that cannot tell "nothing to send" from
 "refused to send". **Next round's first change is therefore to stop swallowing it**: keep the status, report it,
