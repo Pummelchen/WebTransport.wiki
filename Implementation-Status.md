@@ -135,7 +135,7 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phases 0 to 7 are complete and Phase 8, the public consumer API, is under way**
+fourteen phases. **Phases 0 to 9 are complete and Phase 10, the test port, is under way**
 on `main`.
 Phase 0 is the CMake
 project -- a static and a shared library, the three CLI tools, ten core modules
