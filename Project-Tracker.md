@@ -3758,3 +3758,33 @@ packet reader.
 
 The harness mode is committed, so the next round starts with the pcap rather than with a guess. 85 CTest tests
 green in debug, release and ASan/UBSan; the C99 pair is unaffected; containers cleaned up.
+
+## Addendum: the retransmissions were pre-ACK and stopped -- the question moves past the handshake (WT-135)
+
+**WT-135** (P1, c99, interop) -- a correction to the previous round's reading, from the code and the capture
+together.
+
+The code says both ends discard the Handshake keys at the RFC's moment: a **server** when it verifies the client's
+Finished, a **client** when it receives `HANDSHAKE_DONE` (`src/quic/handshake.c`, the two
+`wt_quic_connection_discard_keys(..., WT_QUIC_SPACE_HANDSHAKE)` calls). `wt_quic_connection_flush` sends for every
+packet-number space, and the ACK sender only skips a space it has no OUTPUT keys for -- so "we stop acknowledging
+the Handshake" would require us to have discarded those keys, which for a client happens only after
+`HANDSHAKE_DONE`.
+
+And the capture's own ordering says the client did receive one: the peer's retransmissions of `1200 + 336` are at
+`43.052` and `43.461`, and the peer's next packet is a **342 at `44.264`** -- the 1-RTT packet carrying
+`HANDSHAKE_DONE`, after which our client reports `established:true`. So the retransmissions were the ordinary
+"not acknowledged yet" behaviour, they **stopped**, and the handshake completed on both ends.
+
+**That moves the question to where it belongs: after the handshake.** The client sent its CONNECT in the burst of
+small packets (`46, 80, 46, 37, 30, 30, 121, 34, 48`), the peer sent nothing but `HANDSHAKE_DONE`, and the
+exchange timed out with `connectAccepted:false`. So the next question is what aioquic makes of our HTTP/3 request
+-- the control streams, the SETTINGS, the QPACK section -- and the next step is a capture that runs PAST the
+handshake (the previous one was limited to 30 packets and ended on the peer's `HANDSHAKE_DONE`), plus the peer's
+log at a level that says something about HTTP/3. Both are harness settings rather than code.
+
+**One process note worth keeping:** the previous round's reading ("the two ends disagree about the handshake")
+was drawn from a capture cut off at the moment the disagreement would have resolved. A capture is evidence only
+about the window it covers -- the same lesson as the counter that is never written.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
