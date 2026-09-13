@@ -89,7 +89,7 @@ ever appears elsewhere, this page wins and the other one should be folded into i
 | WT-196 | open | P1 | infra, interop | The VPS interop peers are on a certificate that expires **18 September 2026**, and their certificate files no longer exist on the host. | **New, found while running the matrix.** All five containers mount `/etc/letsencrypt`, which is a symlink to `/var/minecraftai/web/letsencrypt` — a path that no longer exists — so the peers hold their certificates only in memory from startup and **cannot be restarted or renewed**: a restart fails on a missing `fullchain.pem`. The leaf is `CN=pummelchen.91.99.176.243.nip.io`, issued 20 June 2026, expiring 18 September 2026, so the whole environment goes dark in days. Rebuilding it needs the certificate restored (or new peers provisioned) before any further VPS matrix work. |
 
 | WT-197 | open | P2 | swift, transport, tests | A raw framework error still escapes through the inbound-stream and connection queues, so a bare `POSIXErrorCode` can still reach `listenerServesMoreSequentialSessionsThanTheDefaultCeiling`. | **New, found by CI on `df6d03d`** — the TSan job failed on that test with `POSIXErrorCode(rawValue: 57)` (ENOTCONN) *after* `WT-185` was closed, which is the useful part: it proves the fix was incomplete rather than wrong. `WT-185` named the error at `waitForReady`, and that path works. The remaining escapes are `InteroperableQUICConnectionQueue.dequeue` and `InteroperableQUICInboundStreamCollector.next`, which `throw failure` with whatever the framework handed them. The adversarial audit of `WT-185` predicted exactly this and the commit documented it rather than closing it; CI has now shown it is not only theoretical. The fix is to translate at those two boundaries as well — the open design question is that both are used *after* establishment too, so `connectionEstablishmentFailed` would mislabel a mid-session failure, which is why this is a row and not a one-line change. |
-| WT-198 | open | P2 | c99, interop | Two of the seven Phase 11 proofs are blocked by the **peers**, not by this tree, and both are measured: `web-transport-quinn` never advertises QUIC DATAGRAM, and `erlang-webtransport` sends a leaf-only certificate chain. | **New, found by running the matrix with the runner `WT-195` added.** Neither is a defect in the C99 client and neither is a guess. **erlang**: `openssl s_client -quic -alpn h3` reports `Certificate chain` with a single entry (index 0) and `Verify return code: 21 (unable to verify the first certificate)` for erlang, against `depth=0..3` and `Verify return code: 0 (ok)` for h3 presenting the *same* leaf — and the cause is in the peer's own source, not its configuration: `webtransport.erl`'s `read_cert_file/1` keeps only the first certificate of the PEM (`[{_, CertDer, _} ...]`), and the QUIC listener path passes `cert => CertDer` with no chain, while the library's chain support exists only on its SNI-callback path, which builds `certs_keys` with the leaf followed by the chain. Pointing `CERTFILE` at a four-certificate fullchain does not help, which was tested rather than assumed. **quinn**: the peer echoes datagrams it receives but its `ServerBuilder` is never given a datagram transport config, so it never advertises one and our client correctly declines to send. Closing these means changing the peers and rebuilding them, which is gated on `WT-196`.
+| WT-198 | partially closed at `0e78365` | P2 | c99, interop | The Phase 11 blockers, all of them in the peers rather than in this tree: `erlang-webtransport` sent a leaf-only chain — **fixed** by a peer patch — while `web-transport-quinn` still never advertises QUIC DATAGRAM and erlang's datagram path takes the peer down. | **Found by running the matrix with the runner `WT-195` added.** Neither is a defect in the C99 client and neither is a guess. **erlang**: `openssl s_client -quic -alpn h3` reports `Certificate chain` with a single entry (index 0) and `Verify return code: 21 (unable to verify the first certificate)` for erlang, against `depth=0..3` and `Verify return code: 0 (ok)` for h3 presenting the *same* leaf — and the cause is in the peer's own source, not its configuration: `webtransport.erl`'s `read_cert_file/1` keeps only the first certificate of the PEM (`[{_, CertDer, _} ...]`), and the QUIC listener path passes `cert => CertDer` with no chain, while the library's chain support exists only on its SNI-callback path, which builds `certs_keys` with the leaf followed by the chain. Pointing `CERTFILE` at a four-certificate fullchain does not help, which was tested rather than assumed. **quinn**: the peer echoes datagrams it receives but its `ServerBuilder` is never given a datagram transport config, so it never advertises one and our client correctly declines to send. Closing these means changing the peers and rebuilding them, which is gated on `WT-196`.
 
 **A second pass turned the matrix into a script and the two blockers into evidence.** `WT-195` is closed: the
 seven proofs now run from `C99/scripts/run-vps-third-party-interop.sh`, which emits the plan's aggregate by
@@ -105,7 +105,31 @@ That is how the erlang blocker stopped being a guess. Reproducing it against a p
 certificate proved the configuration was never the problem: erlang's own `read_cert_file/1` keeps only the first
 certificate and its QUIC listener passes a bare `cert`, so no fullchain file can fix it. The fix belongs in the
 peer, and the peer is third-party. `WT-198` records both remaining blockers with that measurement, and the two
-are now genuinely peer defects rather than unknowns. |
+are now genuinely peer defects rather than unknowns.
+
+**The erlang chain is fixed, in the peer, and the fix is in the repository.** `C99/tests/interop/peer/patch-erlang-chain.py`
+patches `erlang-webtransport`'s h3 listener to send its chain, and it records why the obvious fix does not work:
+the chain has to ride inside `quic_opts`, because `quic_h3:build_server_quic_opts/1` lifts only
+`cert`/`key`/`cacerts` from the top level and merges `quic_opts` last. The first attempt put `cert_chain` at the
+top level and did nothing at all — `openssl` still reported a single-entry chain and the client still reported
+`status=trust`, which is how the drop was found rather than assumed. With the patch, `openssl` reports
+`depth=0..3` and `Verify return code: 0 (ok)`, and the **erlang stream proof passes**. It lives in this repository
+rather than only on the VPS because the matrix depends on it, and an interop result whose peer setup is not
+recorded is not reproducible.
+
+**What is left is two datagram proofs, and both are peer faults.** `web-transport-quinn` never advertises QUIC
+DATAGRAM — its `ServerBuilder` is never given a datagram transport config — so our client correctly declines to
+send one. And `erlang-webtransport` **takes itself down** on the datagram path: against a freshly started peer the
+first stream proof passes and the first datagram attempt times out, after which every proof times out, and the
+peer's log shows its session state machine terminating with `{error,{invalid_state,draining}}`. That is a peer
+crash, reproduced across a container restart, and it is why the erlang stream proof passes only against a **fresh**
+peer — a reproducible matrix for it needs a peer restart per proof, which is a note for the runner rather than a
+change to it.
+
+So the honest count is **five of seven on a fresh peer set** (pywebtransport stream, quinn stream, quiche stream,
+h3 datagram, erlang stream), with the two datagram proofs blocked by defects in the peers that the plan names as
+the independent implementations. Nothing in this tree is implicated: the h3 datagram proof exercises our client's
+datagram path and passes. |
 
 ## Addendum: C99 flow control on receive (WT-81)
 
