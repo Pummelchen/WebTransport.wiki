@@ -5607,3 +5607,57 @@ one: what does quiche refuse in our ClientHello or transport parameters.
 
 **State:** `main` at `78a86ec`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
 80,371 checks; the pywebtransport interop still completes the whole exchange.
+
+## Addendum: the draft-16 settings a WebTransport endpoint MUST send, and the ones this tree did not (WT-145, WT-149, WT-150)
+
+**WT-145 is three more defects deep.** The measurement that opened the round was the packet pattern of the quinn
+run: 115 of our 150 application packets were 29 bytes (acknowledgements and probes), quinn sent two packets for
+every one of ours, and our client acknowledged quinn's application packets -- a live connection in which the
+CONNECT was simply never answered. Then the *peer's own source* answered the question: `web-transport`'s
+`supports_webtransport()` requires **`ENABLE_DATAGRAM == 1`** (0x33) **and** a WebTransport setting, and the only
+codepoints it looks for are `WEBTRANSPORT_MAX_SESSIONS` (0xc671706a) and the pre-draft-06 pair (0x2b603742/0x2b603743)
+-- not the draft-16 `SETTINGS_WT_ENABLED` (0x2c7cf000) this tree sends. Its check returned zero, so its server never
+saw a WebTransport endpoint and never answered.
+
+**Three defects, all of them draft requirements, none of them visible to a suite whose two ends are this code:**
+
+1. **The client advertised only `SETTINGS_WT_ENABLED`.** Draft-16 section 3.1's list for a client is
+   `SETTINGS_H3_DATAGRAM = 1` plus, for a draft version, the version codepoint. `wt_webtransport_settings_apply`
+   now owns the whole set for both roles -- the same precedent as `wt_quic_transport_parameters_build` owning the
+   mandatory transport parameters -- and it sends the pre-rename enabling codepoints too, because section 7.1
+   negotiates a version with **one codepoint per version** and a deployed peer recognises none of the others. A
+   server also sends `SETTINGS_ENABLE_CONNECT_PROTOCOL`, without which RFC 9220 makes a `:protocol` request
+   illegal.
+2. **The client never sent `initial_max_stream_data_bidi_remote`.** RFC 9000 section 18.2: the credit for data the
+   *peer* sends on streams *this* endpoint opened -- the response, and every answer on a WebTransport data stream.
+   Absent means zero, and a peer that honours the limit may send nothing back at all, which is the entire session.
+   aioquic's server answered anyway, which is the only reason the container interop ever worked; quinn's does not.
+3. **The server never opened a control stream and never sent a SETTINGS frame.** RFC 9114 section 6.2.1 makes both
+   mandatory for *any* HTTP/3 endpoint, and draft-16 section 3.1 makes the settings the thing a client waits for
+   before establishing a session -- so `wt-server-c99` was not a server a third-party client could have talked to.
+   This tree's own client never checked, which is why nothing failed: the same "both ends are this code" blind spot
+   as every other defect in this interop story.
+
+**Tests:** `test_webtransport_session_request` asserts the whole advertised set for both roles (35 checks), and
+`test_quic_transport_parameters` reads the credit parameters back off the wire (150 checks).
+
+**WT-145** (P1, c99, interop, http3) -- **OPEN, and the next measurement is the PEER's view.** quinn still does not
+answer the CONNECT (handshake healthy, connection alive, its packets acknowledged, no response headers, no close).
+Our own counters have now said everything they can: seven defects have been extracted from them and each fix moved
+the peer further without producing an answer. The next step is to read the wire, not our counters.
+
+**WT-149** (P2, c99, quic, transport, tests) -- **NEW.** Add the empty `reset_stream_at` transport parameter that
+draft-16 section 3.1 lists for both roles. This tree implements the RESET_STREAM_AT *frame* (`test_reset_stream_send`)
+but never advertises the extension, so the mandatory "both endpoints send an empty reset_stream_at parameter" is
+unmet. The parameter's codepoint must come from the reliable-stream-reset draft rather than be guessed, which is why
+it is a task and not a line in this commit.
+
+**WT-150** (P2, c99, interop, tooling) -- **NEW.** Make BOTH directions of the wire readable from this tree. The
+client can already dump its own packets (`WT_QUIC_PACKET_LOG`) and dump the TLS secrets at derivation
+(`WT_TLS_SECRET_LOG`), and `tests/interop/peer/decrypt_packet.py` opens an Initial packet -- but nothing opens a
+1-RTT packet, so "did the peer answer our CONNECT, and with what?" cannot be asked of a peer that logs nothing.
+Extending the decryptor to the application space, driven by the keylog the client already writes, is what turns
+WT-145 from a search into a reading.
+
+**State:** `main` at `a2fda05`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
+80,390 checks; the pywebtransport interop still completes the whole exchange.
