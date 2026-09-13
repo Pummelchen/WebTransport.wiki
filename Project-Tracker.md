@@ -402,3 +402,28 @@ the part that owns that frame. And a frame arriving before the stream was opened
 caller's own ordering: it returns `WT_ERR_STATE` and names `H3_NO_ERROR`, because there is no error to send
 the peer -- a distinction the first version of the test got wrong by expecting a bare zero, which is why
 the check reads the code rather than the status alone.
+
+## Addendum: HTTP/3 GOAWAY (Phase 5, fourth part)
+
+**Phase 5's fourth part is on `main` at `54549ae`**: `include/webtransport/http3/goaway.h` carries RFC 9114
+section 7.2.6 with section 5.2's shutdown rules, and `http3/role.h` is new alongside it because several
+HTTP/3 rules are one-directional. The suite count is 42 and the check count 76,596.
+
+The payload is one varint, so the work is in what it means. A server's identifier is a client-initiated
+bidirectional stream ID -- section 7.2.6 makes any other stream type H3_ID_ERROR, and RFC 9000 section
+2.1's two low bits are zero exactly for that type -- while a client's is a push ID. That asymmetry is why
+the state carries the sender's role rather than just the identifier.
+
+Three rules are worth recording because they are easy to get subtly wrong:
+
+- **The identifier may not grow.** A larger one later is H3_ID_ERROR, and the reason is not tidiness: a
+  client may already have retried the requests it was told were not processed, so a server that raised the
+  number would be contradicting a decision the client has acted on. An equal or lower identifier is fine.
+- **Rejected means `>=`, not `>`.** Section 5.2: "Requests or pushes with the indicated identifier or
+  greater are rejected". Zero is therefore the "nothing was processed" case that rejects every request,
+  which the tests pin.
+- **A payload that is not exactly one varint is a frame error**, for the same reason the frame codec gives:
+  reading the first field and ignoring the rest would accept a frame this implementation cannot interpret.
+
+`http3/role.h` was added rather than folded into the frame header: a role is not a frame property, and the
+request-stream constraints, the push frames and the WebTransport session layer all need it.
