@@ -3202,3 +3202,47 @@ Nothing about WT-135 is claimed as met. What changed is that "needs a host" is n
 
 85 CTest tests green in debug, release and ASan/UBSan; all check scripts pass; the container was stopped after
 the measurement.
+
+## Addendum: interop found a real protocol bug -- the missing initial_source_connection_id (WT-141, WT-140, WT-135)
+
+**WT-135** (P1, c99, interop) -- **the first third-party handshake ran, and the peer named the defect.** Two
+harness mistakes had to be fixed before anything could be measured, and both are worth writing down because they
+looked like a silent peer:
+
+1. `docker run -p 54001:54001` publishes **TCP**. A UDP peer needs `-p 54001:54001/udp`. Without it the
+   container's `Udp: InDatagrams` counter stayed at **0** while the client waited -- so the first "the server
+   logs nothing" measurement was the harness, not the implementation. With `/udp` the counter moves.
+2. The C99 client's own timeout was four times the flag (below), which made a five-second wait look like a hang.
+
+**And then the actual finding, from pywebtransport/aioquic's log:**
+
+```
+Connection close sent (code 0x8, reason initial_source_connection_id does not match)
+```
+
+`0x8` is `TRANSPORT_PARAMETER_ERROR`. RFC 9000 section 7.3 requires a client to send the
+`initial_source_connection_id` transport parameter set to the Source Connection ID it used in its Initial
+packets, and `src/quic/transport_parameters.c` knows the parameter's ID and its NAME -- `0x0f` is defined, the
+decoder has a string for it -- but nothing in the endpoint **sends** it. A missing parameter is a mismatch to a
+strict peer, which is what aioquic is.
+
+**This is what the interop criterion is for.** The C99 client and the C99 server agree with each other because
+they share the omission: `wt_cli_session_stream`, `wt_cli_session_datagram` and the two session scenarios all
+pass. Only an implementation this project shares no code with could name it, and it did so on the first
+handshake that reached one.
+
+**WT-140** (P2, c99, cli, tests) -- **CLOSED** at `e330136`. The CLI's deadline was arithmetic dressed as a
+timeout: `deadline_rounds = timeout_ms * 2U + 100U` rounds, where each round waits 2000 microseconds -- so "two
+rounds per millisecond" is four times the timeout asked for, and the server's peer-discovery loop (5000 rounds
+at ten times the interval) was a **hundred seconds** whatever `--timeout-ms` said. The rounds are now derived
+from the interval they are counted in (`WT_LOOP_ROUNDS_FOR`, `WT_LOOP_PEEK_ROUNDS_FOR`), measured after the
+change at six seconds for `--timeout-ms 5000`, with the three CLI session tests still green.
+
+**WT-141** (P1, c99, quic, interop) -- **OPEN, and the next task**: send `initial_source_connection_id` in the
+endpoint's transport parameters (the client's own Source Connection ID; a server's is its own plus the
+`original_destination_connection_id` it received), with a unit test that the parameter is present and equal to
+the SCID in the Initial, and then re-run the containerized handshake. The Swift side is the reference for what a
+strict peer expects.
+
+85 CTest tests green in debug, release and ASan/UBSan; all check scripts pass; the container was stopped after
+the measurement.
