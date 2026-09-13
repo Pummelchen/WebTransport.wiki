@@ -4353,3 +4353,28 @@ require. That is a test with a captured byte stream as its fixture, or a small t
 confirms the result afterwards.
 
 The tree is unchanged this round; the record is the result. 85 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the prefixes and the direction flag are right -- the frames inside are left (WT-135)
+
+**WT-135** (P1, c99, http3, interop) -- the last candidate is "the content of what we send on the control and request
+streams", and this round checked the two coarsest parts of it:
+
+- **the stream type prefixes are the RFC's own numbers**: `WT_HTTP3_ENDPOINT_STREAM_CONTROL = 0`,
+  `..._QPACK_ENCODER = 2`, `..._QPACK_DECODER = 3`, `..._WEBTRANSPORT = 4` -- matching RFC 9114 section 6 and
+  draft-16's WebTransport stream type. The driver writes those, so a peer cannot be mis-reading a stream by its type;
+- **the direction flag is not inverted**: the driver opens the control and QPACK streams with the transport's flag
+  `0` and the request with `1`, and `quic_open_stream` passes that straight to
+  `wt_quic_connection_open_stream(connection, bidirectional, ...)`, whose parameter is named for what it means. A
+  mix-up here would be an interop-only defect that the local pair (same code both ends) could never show, so it was
+  worth checking explicitly rather than assuming.
+
+**What is left is the frames inside those streams**: the SETTINGS payload's contents on the control stream, the QPACK
+stream prefixes' payloads, and the request's HEADERS frame with its QPACK field section. aioquic reports frame-level
+problems at DEBUG and reported none, which still points at "not what a peer expects" rather than "malformed".
+
+**Next, and it is a test rather than a capture:** a recording transport -- the driver's own transport interface, with
+a stub that keeps every byte written per stream -- driving `wt_http3_driver_start_session`, then decoded with this
+tree's own HTTP/3 frame and QPACK decoders. That turns "what do we send" into a fixture with assertions, and the
+verbose peer is what confirms the answer on the wire afterwards.
+
+The tree is unchanged this round; the record is the result. 85 CTest tests green in debug, release and ASan/UBSan.
