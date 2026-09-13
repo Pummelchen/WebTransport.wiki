@@ -6380,3 +6380,63 @@ this and is already implemented, so WT-166 is the connection half and should ref
 **State:** `main` at `cd589b3`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80,805 checks; 52 of 52
 conformance scenarios; both interop directions complete with pywebtransport/aioquic and quinn (re-verified after
 the capsule work); quiche now has a NAMED cause.
+
+## Addendum: WT-146 CLOSED -- quiche's server sends a Retry, and the client answers it (WT-146, WT-166, WT-167)
+
+**WT-146 CLOSED** at `91a31b5`, and the answer was not in the handshake at all. quiche's server answers a client
+Initial with a **Retry**: first byte `f0`, Destination Connection ID = the client's own Source Connection ID, a
+20-byte Source Connection ID, a 44-byte token ending in the version plus that connection ID, and a 16-byte
+integrity tag. The connection discarded an inbound Retry *by name* -- the comment said "A Retry is not read here
+either" -- and its `packets_discarded` was exactly the five the tool reported, so the client retransmitted a
+token-less Initial until it timed out. The primitives had been written and tested for three phases
+(`wt_quic_retry_packet_decode`, `wt_quic_retry_packet_encode`, `wt_quic_retry_integrity_verify`, and RFC 9001
+A.4's vector extracted by `tests/vectors/extract_rfc9001_retry.py`); nothing called any of them.
+
+**WT-166 CLOSED** at the same commit. `on_retry_packet` is RFC 9000 section 17.2.5.2's rules in the section's own
+order, and each discard is COUNTED because "the peer retried us and we could not answer" must not look like a
+peer that never spoke: a server discards every Retry; a client accepts at most one per connection attempt and
+discards one that arrives after the server has been heard; a wrong version, a zero-length token, a Source
+Connection ID equal to the client's own destination, and an integrity tag that does not verify are each
+discarded. On acceptance the token goes in every later Initial (section 17.2.5.3), the Retry's Source Connection
+ID becomes the destination of every later packet (section 17.2.5.1), and the packet numbers are deliberately NOT
+reset -- the section's MUST NOT, which a "reset everything" implementation would have broken.
+
+**The keys are the part the connection cannot do alone**, and that shaped the design. The Initial keys are a
+function of the destination connection ID (RFC 9001 section 5.2), so accepting a Retry makes them the wrong keys.
+The connection records that it is waiting (`wt_quic_connection_retry_pending_keys`), REFUSES to send an Initial
+until it is cleared, and the runtime session derives them again from the Retry's connection ID on the pump that
+read it -- before either flush, because a flush first would protect the new Initial with the keys the server
+threw away. The handshake re-offers the SAME cryptographic handshake message through the existing retransmission
+path, which needed one new function: `wt_quic_loss_discard_space` forgets everything a space has in flight and
+hands each descriptor back, because those packets can never be acknowledged and holding them would hold the
+congestion window against bytes that will never arrive.
+
+**RFC 9000 section 7.3's client half came with it**, because a Retry is what makes it load-bearing: a client must
+check the server's `original_destination_connection_id` against the destination IT chose, and
+`retry_source_connection_id` must be present exactly when a Retry was received and name its Source Connection ID.
+The client did not even RECORD its own original destination ID -- nothing had ever needed it -- which
+`wt_runtime_session_start_client` now does. The check runs only when there is something to check against: a bare
+connection object that was never told (which only a caller bypassing the runtime can build) has nothing to
+compare, and inventing a requirement it cannot satisfy would make conformant parameters impossible. That
+distinction is what kept the connection-level tests honest instead of rewriting them around a rule they cannot
+meet.
+
+**The result is the interop criterion's best evidence yet:** `quiche` completes the handshake AND the whole
+session (`client: ok, response 200, received 13 byte(s) on a stream`; the peer logs `session established` /
+`stream in: 13 bytes` / `stream echoed`), so the CLIENT direction is **three of three** peers, and pywebtransport
+still completes both directions. Re-verified after the change: all three peers, both directions. 20 new checks in
+`test_quic_connection` (1434 total) including the token and destination read back off the WIRE by unprotecting the
+header with the new keys; load-bearing, since removing the integrity check fails 3 and removing the loss discard
+fails 2.
+
+**WT-167** (P3, c99, quic, interop) -- **NEW, and it is a loose end the success exposed.** The quiche run
+completes, and its report says `"firstReceiveError":"protocol","receiveErrors":1`: ONE received packet produced a
+protocol error that did not stop the session. The most likely cause is an ACK naming a packet from the Initial
+space the Retry discarded -- RFC 9000 section 13.1 lets an endpoint treat an acknowledgement of a packet it never
+sent as PROTOCOL_VIOLATION, which is legal but is not what a peer that retried us should be able to provoke. Exit
+criterion: say which packet and which rule, decide whether the refusal is right now that a space can be discarded
+mid-flight, and either tolerate it or record why refusing is better.
+
+**Also filed, unchanged and worth the same pass:** `wt-client-c99`/`wt-server-c99` still cannot send a Retry
+themselves (the parameter builder and the server path have no token), which is the other half of section 8.1.2
+and is not needed for any peer in this matrix.
