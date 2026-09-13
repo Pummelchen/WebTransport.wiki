@@ -3060,3 +3060,43 @@ a job that cannot pass teaches people to ignore CI.
 
 85 CTest tests green in debug, release and ASan/UBSan; `check-portability`, `check-matrix`, `check-vectors`,
 `check-package` and the new `check-windows-platform` all pass.
+
+## Addendum: udp.c compiles for Windows, and the compiler named four more differences (WT-134)
+
+**WT-134** (P2, c99, build, docs) -- the platform layer is now one header *in fact* rather than in intention, and
+`udp.c` **compiles for Windows** under mingw-w64 with the same warnings-as-errors the POSIX build uses
+(`18e98df`). The CI criterion is still partial -- there is no Windows runner -- but the difference between "a
+Windows port is described" and "a Windows port compiles" is exactly this round.
+
+**What moved behind the header** (all in `src/runtime/udp_platform.h`, one implementation per branch):
+
+- `wt_udp_platform_address_to_storage` / `..._from_storage` -- the two directions of the address conversion;
+- `wt_udp_platform_family_domain`, `..._parse_address`, `..._format_address` -- `AF_INET`/`AF_INET6`,
+  `inet_pton`, `inet_ntop`;
+- `wt_udp_platform_set_v6_only` -- the option whose **value pointer** differs (`const void *` against
+  `const char *`);
+- `wt_udp_platform_status_of_error` -- the error **classification**, not just the number.
+
+`udp.c` now includes no socket header at all: `struct sockaddr_in`, `socklen_t`, `htons`, `ntohs`, `inet_pton`
+and `inet_ntop` are the header's business, and `udp.c` speaks this library's own address type.
+
+**Four differences the inventory had NOT named, every one found by the compiler rather than by reading:**
+
+- `EHOSTDOWN` does not exist on Windows *at all*, so the error classification has to be per platform -- one
+  mapping with `#if`s inside it could not compile;
+- `inet_ntop` takes a `size_t` there and a `socklen_t` here, so the capacity needed a platform name;
+- `setsockopt` wants `const char *` for its option value there and `const void *` here;
+- a `SOCKET` is unsigned and pointer-sized, so storing it in the `intptr_t` field takes an explicit cast.
+
+**And one mistake of this round's own, kept because it is the shape of the trap:** the platform probe named only
+the six operations, so as soon as the seven new helpers existed the cross-compile failed the whole header with
+`-Werror=unused-function`. The probe now names **every** function the branch defines, which is what keeps the
+next helper from being discovered by the next person to add one.
+
+`scripts/check-windows-platform.sh` compiles the probe and `udp.c`, and reports "compiled, not run" -- the exact
+claim. The Windows **runner** is still absent and deliberately so: a job that cannot pass teaches people to
+ignore CI, and what it would need is a linked build (OpenSSL for Windows) plus a way to run the tests there.
+The cross-compile is what makes that plausible rather than hopeful.
+
+85 CTest tests green in debug, release and ASan/UBSan; `check-portability`, `check-matrix`, `check-vectors`,
+`check-package` and `check-windows-platform` all pass.
