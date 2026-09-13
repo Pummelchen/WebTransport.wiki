@@ -2212,3 +2212,27 @@ written when it finishes and the client cannot learn a chosen port from it in ti
 fine; a suite with several would need the port passed through a file.
 
 82 CTest tests, green in debug, release and ASan/UBSan.
+
+## Addendum: the split bidirectional prefix, attempted and reverted (WT-130)
+
+**WT-130** (P3, c99, http3, tests) -- **OPEN**: the narrow edge WT-120 left open -- a WebTransport bidirectional
+prefix that arrives in PIECES -- was attempted and is REVERTED.
+
+**The design is sound and is kept in writing**, because it is the part worth having: hold the first bytes in the
+same pending table the unidirectional path uses, re-run the proven classifier when more arrive, and then either
+deliver what follows the prefix to the session or **REPLAY** the held bytes into the HTTP/3 request path -- which
+must see a stream's first bytes, not the middle of them. The prefix bound also has to rise from eight bytes to
+**sixteen**, because a draft-16 prefix is the TYPE plus the session ID and each may be a varint of up to eight
+bytes; a table sized for the type alone would refuse a legal prefix.
+
+**The measurement is the useful part of the round:** the SECOND frame of a split prefix came back as
+`WT_ERR_LIMIT` with nothing delivered, while the existing 174 checks stayed green. That says the assembly refused
+before it could decide -- but the round had no budget left to find where, and a frame path is not a place to
+guess. The tree is back to the last verified state: **82 CTest tests, green in debug, release and ASan+UBSan**,
+and nothing half-working was committed (the revert is `a488039`).
+
+**Next attempt starts from the measurement rather than the design:** put a counter at each refusal in the
+assembly path -- the pending-table bound, the classifier's status, and `on_stream_bytes`'s frame table -- and
+read which one fires on the second frame. This is the third time this phase has recorded the same rule in a new
+shape, and it is perhaps the most reliable thing this project has learned: **a frame path is changed with a
+counter in it, not with a theory about it.**
