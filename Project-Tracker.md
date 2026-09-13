@@ -5878,3 +5878,57 @@ it ever saw either.
 80,315 checks. Client direction: pywebtransport and quinn both complete a whole session and the message exchange.
 Server direction: the handshake succeeds, the session is accepted, the peer's message is sent -- and the CONNECT
 stream's capsules are the next thing to route.
+
+## Addendum: BOTH DIRECTIONS INTEROPERATE -- the server answers a third-party client (WT-156, WT-153)
+
+**A third-party client now completes a whole WebTransport session with `wt-server-c99`, sends a message and receives
+the server's answer:**
+
+```
+peer:   established true, sentBytes 25, receivedBytes 13, received "pong-from-c99"
+server: status ok, connectAccepted true, receivedBytes 25
+```
+
+Together with the client direction (pywebtransport/aioquic and quinn/web-transport), this tree now speaks the
+protocol with independent implementations **both ways**, which is what the interop criterion was always about.
+
+**WT-156 CLOSED** at `7228b3b`. The driver classified the WebTransport prefix correctly and then **forgot it**.
+aioquic sends the prefix in one STREAM frame and the message in the next, so the next frame on the same stream took
+the request-stream path: its bytes were parsed as HTTP/3 frames, a frame type was read out of the message text
+itself, and the parser waited for a length that never came until FIN -- where the driver returned WT_ERR_TRUNCATED
+and the QUIC layer closed the connection with `INTERNAL_ERROR`. That is the `"closeCause":"truncated"` the
+`closeCauseFrame` field (added last round) named.
+
+This tree's own client writes the prefix and the message in **one** frame, which is exactly why every test in the
+tree passed. The gated `WT_HTTP3_STREAM_LOG` dump -- the diagnostic added this round -- showed the peer's two
+frames and made it a fact rather than a theory:
+
+```
+stream=4 offset=0 has_length=1 length=3  fin=0 bytes=404100
+stream=4 offset=3 has_length=1 length=15 fin=1 bytes=68656c6c6f2d66726f6d2d70656572
+```
+
+`wt_http3_driver_is_data_stream` now answers for **both** directions: the table holds every stream whose prefix is
+SETTLED, whether this endpoint opened it or classified the peer's, and the receive path consults it first.
+`remember_data_stream` is the one place that records one, bounded like the endpoint's request table (32, refused
+with WT_ERR_LIMIT rather than silently mis-routed). `test_a_data_stream_the_peer_splits_across_frames` is the
+regression test.
+
+**The server direction reached that in two runs and found three defects:** the authority comparison (`:authority`
+carries the port a real client is talking to), the QPACK value bug (a field's bytes must survive the fields after
+it, WT-154), and this one. That is what a runner is for: none of the three was visible from inside.
+
+**WT-157** (P3, c99, http3, diagnostics) -- **NEW.** Three gated dumps now exist for interop work
+(`WT_QUIC_PACKET_LOG`, `WT_TLS_SECRET_LOG`, `WT_HTTP3_SECTION_LOG`, `WT_HTTP3_STREAM_LOG`) and each was added under
+pressure during an investigation. They deserve one page in `C99/docs/` saying what each one records, how to turn it
+on, and what question it answers -- so the next person does not rediscover them, and so the cost of having them in
+the library is a documented decision rather than an accumulation.
+
+**WT-158** (P2, c99, http3, webtransport) -- **NEW, and the other half of WT-156.** An HTTP/3 frame that ends part
+way through at FIN is an **H3_FRAME_ERROR stream error** (RFC 9114 section 7.1), and this driver returns
+`WT_ERR_TRUNCATED` to a handler whose only option is to close the CONNECTION with INTERNAL_ERROR. The peer's bug is
+fixed, but a peer that really does end a frame early should lose the stream and not the session.
+
+**State:** `main` at `7228b3b`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 80 test programs and
+80,469 checks. Client direction: pywebtransport and quinn. Server direction: pywebtransport's client. quiche does
+not complete the handshake at all (WT-146).
