@@ -4175,3 +4175,31 @@ probe is not firing in the real run, where the clock is real rather than simulat
 receiving a request it does not answer, and the HTTP/3 content is the next thing to capture.
 
 85 CTest tests green in debug, release and ASan/UBSan; 80,215 checks.
+
+## Addendum: the retransmission path never ran -- resends = 0 (WT-135)
+
+**WT-135** (P1, c99, cli, quic, interop) -- one counter answers the question the last round asked, and the answer is
+negative:
+
+```
+"established":true  "connectAccepted":false  "packetsSeen":8  "resends":0
+```
+
+**The retransmission path did not run against the real peer.** "Is the mechanism there" and "did the mechanism
+run" are different questions, and until this counter the tool could only answer the first. The relay test had said
+the same thing in its own clock (a probe needs past 1.33 seconds, and its window was 0.6); now the real run says it
+with a counter rather than with a timeout.
+
+**That puts the next question in one place, on the connection rather than in the tool:** does the probe timeout
+fire at all in a real run? The loss counters already in the tree cannot tell "no probe" from "probe with nothing to
+report" apart, because **a probe is not a loss** -- so the next change is a `probes_sent` counter (by space) beside
+them, and the same container run reads it.
+
+**Worth noting about the shape of this whole investigation:** five rounds have gone into one stall, and every round
+has produced a fact that eliminated a candidate -- the hook is never called, nothing is declared lost, the
+descriptor exists, the RTT has no sample in the test, the probe needs 1.33 s the test did not have, and now the
+path does not run in a real run either. Each of those was a *measurement*, and two of them corrected a reading that
+had looked conclusive. The mechanism being correct and the mechanism being reached are different things, and this
+tree had no way to ask the second question until the counters existed.
+
+85 CTest tests green in debug, release and ASan/UBSan.
