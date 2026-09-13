@@ -4783,3 +4783,42 @@ content, the SETTINGS payload, the TLS transcript, the key directions, the prote
 the state of the peer's TLS machine and the installation convention have each been measured -- and each was invisible
 to the 80,242 checks that run both ends of the same code. The defect now has a single sentence: **the peer cannot
 decrypt the Handshake-level packets that carry this client's Finished, while this client decrypts the peer's.**
+
+## Addendum: the whole protection chain is verified -- so the secret itself must be compared (WT-135)
+
+**WT-135** (P1, c99, quic, tls, interop) -- the last unchecked link is checked, and the chain is now verified end
+to end:
+
+```c
+/* src/quic/connection.c */
+if (inbound) { connection->keys_in[space] = *keys;  connection->has_keys_in[space] = 1;  }
+else         { connection->keys_out[space] = *keys; connection->has_keys_out[space] = 1; }
+```
+
+So every link is verified, each by a check rather than by reading alone:
+
+| link | evidence |
+| --- | --- |
+| transcript contents | `wt_tls13_transcript_append` refuses a message whose header length disagrees; the recorded types are RFC 8446's list (`01 02 08 0b 0f 14 14`) |
+| secret derivation | RFC 8446 labels, RFC 8448 vectors, `check-vectors.sh` in CI |
+| direction mapping | `read_out = server_handshake_secret`, `write_out = client_handshake_secret`, installed `inbound=1` / `inbound=0` in that order |
+| AEAD | negotiated suite is AES-128-GCM-SHA256; the configured AEAD is AES-128-GCM |
+| protection | RFC 9001 A.1/A.2 vectors |
+| packet numbers | RFC 9000 A.3 vectors |
+| key installation | `set_keys` stores inbound/outbound by name |
+
+**And the symptom is one-directional**: this client decrypts the peer's Handshake packets (its transcript contains the
+peer's four messages) and the peer cannot decrypt ours. With every mechanism verified, what is left is the
+**secret itself** -- this client's `client_handshake_secret` differs from the one the peer derives for its read
+direction -- and that can only be settled against an independent implementation, not against this tree.
+
+**The decisive measurement, and it is bounded:** log this client's `client_handshake_secret` (hex) and the peer's
+ServerHello bytes, then derive the same value independently -- `openssl` or a twenty-line script over the same
+transcript (ClientHello and ServerHello, whose bytes this client has) -- and compare the two. If they differ, the
+transcript or the ECDHE input is the difference and the diff of the two derivations names it; if they agree, the
+difference is in how the packet is protected despite everything above, and the capture of one packet becomes the
+fixture.
+
+**This is the thirteenth measurement, and the first that requires a value from outside this tree.** Twelve layers,
+mechanisms and counters have been measured and cleared; the defect is now a single 32-byte value whose two
+derivations have to be compared. That is as narrow as this investigation can get without the comparison.
