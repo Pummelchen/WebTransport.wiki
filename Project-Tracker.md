@@ -1453,3 +1453,31 @@ an extended CONNECT requires, so that assertion was wrong too. Both were the too
 which is exactly the distinction a conformance report has to be able to make.
 
 73 CTest tests (72 unit suites, 79,751 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the tools' local socket (WT-107)
+
+**WT-107** (P3, c99, cli, runtime, tests) -- **CLOSED** on `main` at `5cfa4c8` (the fifty-seventh part), with its
+documentation at `acb0b72`: the socket half of the plan's "run local IPv4 and IPv6 packet sessions".
+`cli/endpoint.h` turns a `host:port` into a bound or targeted UDP endpoint; a listener binds and reports the port
+it ACTUALLY got, a client parses without binding (two clients on one machine must be able to reach one server),
+and both tools report the endpoint in their `--json` output. The family comes from the ADDRESS rather than a
+flag, because the runtime sets `IPV6_V6ONLY` explicitly -- the platform default differs between Linux and the
+BSDs -- so an IPv4 address on an IPv6 socket is not reachable and a tool that guessed would work on one machine
+and fail on the next.
+
+Two smaller rules, both of the same family as earlier parts. A wildcard is spelled `0.0.0.0:4433`, not
+`:4433`: a host with no family is a guess about which family was meant, and the runtime refuses to make it --
+the test's first draft expected `:4433` to work and was corrected to assert the refusal, the same shape as the
+trailer rule in WT-96 and the limiter ordering in WT-89. And a refused bind is passed through as the system's
+own status rather than translated, for the reason WT-104 gives: a layer that renames a system refusal hides the
+reason for it. The test asserts IPv4 unconditionally and treats IPv6 as available-or-skipped, because a test
+that fails on a machine without an IPv6 loopback is a test about the machine.
+
+**Process note, recorded because it happened twice today.** The part's first commit (`5cfa4c8`) contains the
+code and the message's documentation claims but NOT the documentation: a scripted edit asserted an anchor that
+belongs to the plan file while editing the README, aborted before writing either file, and the `&&` chain that
+should have stopped did not, because the docs script and the git commands were separate statements rather than
+one chain. The follow-up `acb0b72` has the documentation. The rule this tracker already carries -- verify each
+anchor separately, and commit docs on their own when a script touches two files -- now has a second data point.
+
+74 CTest tests (73 unit suites, 79,779 checks, plus the sample), green in debug, release and ASan/UBSan.
