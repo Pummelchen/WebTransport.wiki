@@ -717,3 +717,25 @@ Four points worth recording:
 That last point is the pattern for what is left in Phase 6: the decoder side is now complete enough to read
 a section, and the encoder side -- Huffman strings on the way out, the section encoder, the reference
 tracking that decides what may be evicted -- is what the remaining parts have to build.
+
+## Addendum: Huffman strings on the way out (Phase 6, eleventh part)
+
+**Phase 6's eleventh part is on `main` at `265d25d`**: `wt_qpack_string_encode_coded` writes a string with
+the H bit set, and `wt_qpack_field_line_encode_coded` does the same for a line's inline name and value, which
+closes the gap the previous part recorded. The suite count is 54 and the check count 78,673.
+
+Two decisions:
+
+- **The scratch buffer is the caller's, and it is not optional.** The coded length has to be known before the
+  length byte that precedes it, so the string must be built somewhere before it is written; a field line goes
+  into a buffer whose size the caller chose, so the buffer comes from the caller too.
+- **The plain field-line encoder now REFUSES a line whose flags ask for coding** (`WT_ERR_STATE`) rather than
+  writing it plainly. This corrects the compromise of the previous part: the H bits are part of the
+  representation, so a plain string with the H bit clear is a *different* line, and an encoder that silently
+  wrote one would produce bytes the decoder reads as something else -- quietly, with both sides believing they
+  agree. That is the same class of defect as the dynamic table's stale offsets, and it is now impossible to
+  write through this API.
+
+The test keeps both halves deliberately: the coded line written by this build's encoder says the two sides
+agree on the wire format, and the hand-built line from the previous part says the reader is not merely reading
+its own writer's dialect. For a codec whose failures are silent, both checks are needed.
