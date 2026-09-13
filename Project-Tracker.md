@@ -4025,3 +4025,38 @@ from a measurement rather than from the code.
 
 **Next:** add those two counters (a few lines, no behaviour change), re-run the relay test, and read which of the
 two it is. The tree is otherwise unchanged this round and the record is the result.
+
+## Addendum: no packet is declared lost in any space (WT-135)
+
+**WT-135** (P1, c99, quic, tests) -- the two counters landed
+(`packets_declared_lost[space]`, `lost_without_descriptor`, incremented in `on_lost`) and the relay test reads
+them. The answer eliminates the second candidate outright:
+
+```
+initial=0  handshake=0  application=0  without_descriptor=0
+```
+
+**No packet is declared lost in ANY space.** So the loss is not "declared with nothing to name": the **loss
+detector never ran at all**, and the hook is not called for the simplest possible reason -- there is nothing to
+call it about. The descriptor-reuse theory is dead.
+
+That leaves the **timer arithmetic, or the arming of the loss module**, as the thing to read, and the shape of the
+remaining question is now narrow enough to be answerable from the tree:
+
+- `wt_runtime_session_pump` **does** call `wt_quic_connection_on_timeout` on every pump (the `WT_ERR_AGAIN` path
+  does not return early -- checked), so the timers are being asked;
+- `on_timeout` declares losses only when `wt_quic_loss_time(...)` says a loss time has arrived, then arms the PTO
+  through `probe_time(...)`, whose first branch is `wt_quic_loss_pto(...)` with the space's RTT and max ACK delay;
+- the relay test advances a **simulated** clock by 1000 microseconds per round, 600 rounds to a little over a
+  second, against an initial PTO of 100 ms -- so a PTO that never fires within that window means the computed
+  time is far larger than the arithmetic suggests, which is exactly the kind of thing a "what is the PTO, in
+  microseconds, at this moment" reading answers in one line.
+
+**Next:** read the PTO and the RTT estimate out of the connection at the moment of the drop (two more fields, or a
+call to `wt_quic_loss_pto` from the test), and the answer is arithmetic rather than architecture.
+
+**The pattern is worth naming:** five times in this interop work a reading has replaced a guess, and twice the
+reading was wrong because it came from a window or a field that did not mean what it looked like. The counters are
+what make the sixth reading cheap.
+
+85 CTest tests green in debug, release and ASan/UBSan; 80,212 checks.
