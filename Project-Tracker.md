@@ -2288,3 +2288,43 @@ check what the PROCESS does.**
 
 83 CTest tests (78 unit suites, 80,056 checks, plus the API sample, both CLI session modes and the contract),
 green in debug, release and ASan/UBSan.
+
+## Addendum: the Definition of Done audit -- what is met, what is not (WT-132 to WT-136)
+
+**An audit, not an aspiration.** The plan's nine completion criteria were assessed against what exists, each with
+its evidence, and the gaps are now tracker items rather than prose. The audit itself lives in
+`C99/IMPLEMENTATION_PLAN.md` (section "Definition of Done audit") and the README carries the summary.
+
+**Met (4).** The CLIs run local IPv4 and IPv6 sessions -- `wt_conformance_scenarios` covers both families and
+`wt_cli_session_stream`/`_datagram` cover the two tools over IPv4 in two processes; sanitizers and static checks
+are clean (every round runs debug, release and ASan+UBSan, and the build is warnings-as-errors with conversion,
+sign-conversion, cast-qual, switch-enum, pedantic and shadow among them); the public API is documented and
+compiled against by `wt-api-sample` and `test_public_api`; and no placeholder, facade or test-only runtime is
+exposed as production.
+
+**Partial (3).**
+
+- **Full draft-16 spec matrix** (`WT-132`): every layer is written and tested and the session layer runs end to
+  end, but this tree has no COMPLIANCE MATRIX -- the Swift side maps draft-16 requirements to code and tests, and
+  without the equivalent document there is nothing to measure "full spec matrix" against.
+- **Swift-equivalent conformance tests** (`WT-133`): the unit suites mirror the Swift suites layer by layer (78
+  suites, 80,052 checks) and the malformed corpora exist for QUIC and for HTTP/3/QPACK/session, but the
+  conformance TOOL has five scenarios where the Swift tools have two 40-scenario suites. The tools have also not
+  been driven over IPv6 themselves; the conformance tool has.
+- **CI on macOS, Debian, FreeBSD and Windows** (`WT-134`): `c99-ci.yml` covers macOS and Debian with sanitizers,
+  the package consumer and a CLI smoke, and its last completed run was green. FreeBSD and Windows are absent, and
+  a job for them is NOT a YAML edit: Windows needs a sockets/poll adaptation (`WSAPoll`, `ws2_32`) and a
+  toolchain decision first, or the job would simply be red.
+
+**Not met (2).**
+
+- **The five-implementation VPS interop matrix** (`WT-135`): the C99 tree has no interop runner and no host is
+  reachable from this work. The Swift side has `run-docker-interop.sh` and a VPS matrix; the C99 side needs its
+  own runner and a machine to run it on. This is the one criterion that cannot be satisfied by work in this
+  repository alone.
+- **README status updated from `0%` to the measured score** (`WT-136`): the C99 README carries counts and a
+  feature list but no score, deliberately -- the score is what the matrix produces, and writing a number before
+  the matrix would be a guess dressed as a measurement.
+
+**No defect blocks any of this.** The remaining work is a matrix to write, scenario breadth, two CI legs that
+need portability work first, an interop runner plus a host, and a score that follows the matrix.
