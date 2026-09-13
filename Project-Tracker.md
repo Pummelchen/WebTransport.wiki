@@ -1560,9 +1560,26 @@ sent at all. **Next step:** instrument the client (a frame-descriptor count afte
 sent by `flush`) rather than the server. Until it is answered, Phase 9's "CLI tools run local packet sessions"
 criterion cannot be met, and the test asserts only the outbound half.
 
-This is recorded as a two-step refinement rather than one wrong answer because the cost of a wrong diagnosis is
-a wasted round: the first reading pointed at the HTTP/3 driver (which was already right), and the second points
-at the send path (which is where the evidence actually is).
+A **third measurement** (`0d03c91`) answered the client's half, and the answer moves the item into the library
+rather than the HTTP/3 layer:
+
+- `wt_quic_connection_send_stream` on the client **accepts** an 8-byte send on the request stream and returns
+  `WT_OK`, but **not one byte arrives** and the client's `stream->send_offset` stays **ZERO**. `send_offset` is
+  what the stream advances when data is handed to the send path, so the call accepted the data and neither
+  recorded nor sent it.
+- The control stream's own send DID create a stream on the server (stream 2 exists), so packets flow and the
+  fault is specific to STREAM data on a stream this endpoint opened AFTER the handshake.
+
+**Next step (narrow and specific):** a minimal reproduction against the handshake suite's own pair, which DOES
+exchange stream data -- its `g_stream_*` records prove it -- plus an assertion on `send_offset`. The difference
+between that setup and the session's is the answer, and one of the two candidates is worth checking first: in the
+handshake suite `local_max_stream_data` is set immediately after `wt_quic_connection_init`, while in the session
+test it is set after the handshake, and a stream created in between would carry a ZERO window.
+
+This item is now recorded as a three-step refinement rather than one wrong answer, because the cost of a wrong
+diagnosis is a wasted round: the first reading blamed the HTTP/3 driver (already right), the second blamed the
+frame walk (already right), and the third is the first one backed by a measurement that cannot be explained
+away -- `send_offset == 0` after an accepted send.
 
 **WT-111** (P3, c99, runtime, tls, tests) -- **FIXED** on `main` at `d4f892e` (the sixtieth part): three real
 defects found by wiring HTTP/3 to a live session.
