@@ -2360,3 +2360,24 @@ partial, two not met** (scenario breadth `WT-133`, CI legs `WT-134`; interop `WT
 
 83 CTest tests, green in debug, release and ASan/UBSan; all four check scripts pass (`check-matrix`,
 `check-vectors`, `check-package`, and the CLI contract test).
+
+## Addendum: the CLI tools over IPv6, with an honest skip (WT-133, first half)
+
+**WT-133** (P2, c99, cli, tests) -- **first half CLOSED** on `main` at `efd80d0`; the scenario-breadth half remains
+open. The Definition of Done's third criterion is "the C99 client/server CLI passes local IPv4 and IPv6", and
+while the CONFORMANCE tool covered both families (WT-123), the two TOOLS themselves had only ever been driven over
+IPv4.
+
+`check-cli-session.sh` is parameterised by host now, and `wt_cli_session_ipv6` runs the same two-process session
+over **`[::1]`** -- handshake, CONNECT accepted, 200 response, and a message each way. The machine-dependent part
+is handled the way the conformance tool already handles it: when the host is an IPv6 literal the script first asks
+the conformance tool whether its own IPv6 scenario passes, and returns CTest's **skip** code (77) with the reason
+when it does not. One probe, reused, rather than a second implementation of "does this machine have an IPv6
+loopback" -- and a skip that says WHY rather than a failure that says nothing.
+
+**Still open in WT-133:** the conformance tool has five scenarios where the Swift tools have two 40-scenario
+suites. The five are real end-to-end scenarios rather than codec checks, so the gap is breadth rather than depth:
+the Swift suites' scenario list is the specification to mirror, and each mirrored scenario should assert what the
+Swift one asserts rather than merely existing.
+
+84 CTest tests, green in debug, release and ASan/UBSan; all four check scripts pass.
