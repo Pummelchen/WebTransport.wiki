@@ -1228,3 +1228,30 @@ cannot drift apart without a test failing, which is the property a codec pair ne
 do not provide.
 
 70 CTest tests (69 unit suites, 79,435 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: reassembling a stream's type prefix (WT-98)
+
+**WT-98** (P3, c99, http3, tests) -- **CLOSED** on `main` at `7f5c03b` (the forty-ninth part): `http3/driver.h`,
+the seam between a connection and the endpoint. It exists for one fact -- a stream's type prefix is a QUIC
+varint and a varint can be SPLIT across frames -- and the reason it matters is narrow and sharp: deciding a
+stream's type from half a varint is how an implementation ends up decoding someone else's stream. The driver
+holds at most the first eight bytes of each opening stream (the longest a varint can be) in a FIXED table,
+classifies when they add up, and hands back the rest of the completing frame as a VIEW into the caller's
+buffer, so nothing is copied.
+
+The error taxonomy is this session's usual division: a prefix that does not start at offset zero, or a stream
+resumed at an offset that does not continue what was held, is the CALLER's accounting and is `WT_ERR_STATE`;
+a stream that ends before its prefix is complete is dropped without ever becoming a stream of any type; and the
+pending table is the endpoint's own bound, so running into it is `WT_ERR_LIMIT` with no error code. The test
+checks that the table bounds CONCURRENCY rather than a lifetime total by ending a waiting stream and watching
+its slot come free.
+
+**The varint lesson, recorded for the third time in three phases, and this time it bit a TEST rather than the
+implementation:** `WT_WEBTRANSPORT_STREAM_UNI` is `0x54`, and `0x54` as a varint has its top two bits set, so
+the WebTransport stream type is a TWO-byte prefix on the wire (`0x40 0x54`). A test that wrote `0x54` as a
+single byte was not testing the WebTransport stream type at all; the driver read the real two-byte value and
+classified it as unknown, which is correct behaviour and a wrong test. Prefixes and lengths are MEASURED on
+this wire, never transcribed -- and the fact that the same mistake keeps reappearing in each new layer is now
+itself the observation: it arrives whenever someone writes wire bytes by hand instead of encoding them.
+
+71 CTest tests (70 unit suites, 79,485 checks, plus the sample), green in debug, release and ASan/UBSan.
