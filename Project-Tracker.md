@@ -3696,3 +3696,40 @@ retransmits\", the task is in the runtime's loss recovery for 1-RTT data, not in
 interop work has found its next real defect.
 
 85 CTest tests green in debug, release and ASan/UBSan; the tree is exactly as committed.
+
+## Addendum: WT-142 closed -- the missing half was the peer's limits (WT-142, WT-135)
+
+**WT-142** (P2, c99, cli, runtime, tests) -- **CLOSED** at `b97116a`. The change that was rejected twice passes
+now, because the third attempt has the half the first two were missing, and the measurement this round is what
+named it:
+
+```
+with the loops on DONE alone:
+{"status":"state","established":true,...,"keys":{"handshake":true,"application":true},"handshakeState":"connected"}
+```
+
+**The handshake was complete and CONFIRMED, and the CONNECT start was refused with `WT_ERR_STATE`** -- because
+opening a request stream needs the peer's TRANSPORT PARAMETERS, which arrive in the same flight as the Finished
+and are applied by the NEXT pump. Breaking out of the loop on DONE alone left the loop before that pump ran, so
+the tool tried to open a stream with no limits in force. My previous explanation (a missing 1-RTT retransmission)
+was wrong, and the oracle is what showed it -- the third time in this interop work that a reading replaced a
+guess, and the second time my own instrumentation had been part of the problem.
+
+**The predicate is both halves:** handshake DONE **and** the peer's parameters in force. One helper, four call
+sites, and the three CLI session tests pass -- along with the whole suite in all three configurations.
+
+**What it buys, measured against the third-party peer:** the same run is now `established:true` with the CONNECT
+SENT, where before it sat in its handshake loop until the timeout:
+
+```
+{"status":"timeout","established":true,"connectAccepted":false,"packetsSeen":8,"packetsDiscarded":3,
+ "firstReceiveError":"ok","receiveErrors":0,
+ "keys":{"initial":false,"handshake":true,"application":true},"handshakeState":"connected"}
+```
+
+`connectAccepted` is still false, and the peer's log says nothing beyond "New connection accepted" -- so the next
+question is what aioquic does with our HTTP/3 request, and the first step is making the peer talk: the container's
+log level, or a capture of what we send after the handshake, both of which the harness from two rounds ago can do
+in one command.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
