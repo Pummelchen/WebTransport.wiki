@@ -1399,3 +1399,29 @@ returns rather than inventing a status. That is the only part of a thin layer th
 handshake, and therefore the only part worth a unit test.
 
 71 CTest tests (70 unit suites, 79,589 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: one options parser for the three CLI tools (WT-105)
+
+**WT-105** (P3, c99, cli, tests) -- **CLOSED** on `main` at `f35bff5` (the fifty-fifth part): `cli/options.h`
+parses exactly the flags the plan names, and the three tools share one implementation, because a flag that
+means one thing in one tool and another in the next is worse than a flag that is missing. It is a library
+function rather than argv walking inside each `main`, and that choice is what turns every rule into a failing
+check: the missing value, the unsupported mode, the timeout that is digits only, the positional address, and
+the JSON text a script reads.
+
+Two rules are the ones worth keeping. **An unsupported mode is not an unknown one**: `--transport packet` is
+what this build has, and `--transport quic` is refused BY NAME with exit code 2 -- likewise `--trust
+anything-goes`, `--exchange both` and `--scenario one`. A tool that silently ignores a mode it cannot honour
+writes reports nobody can trust, which is the failure this project's honesty rule exists to prevent. And **a
+flag that takes a value never takes the NEXT FLAG as that value**: `--timeout-ms --connect` is a missing value
+rather than a timeout of the string "--connect", so a script's typo cannot become a connection attempt. A
+single dash, by contrast, is a VALUE and not a flag, because refusing `-host:1` as an address would be this
+parser inventing a rule about host names it has no business having. Both of those were settled by tests that
+first asserted the wrong behaviour -- the ordering of "refuse" and "accept" is exactly what a first draft gets
+backwards.
+
+`wt_cli_options_check` is the single place that says a connect needs an address and that the development bypass
+is refused outside loopback, so the three tools cannot disagree about what a usable command line is. The JSON
+report's field names are asserted as TEXT, because a field that moves changes a machine's input.
+
+72 CTest tests (71 unit suites, 79,653 checks, plus the sample), green in debug, release and ASan/UBSan.
