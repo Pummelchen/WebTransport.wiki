@@ -5369,3 +5369,38 @@ packet's header bytes, which is exactly the kind of thing this tree's packet tes
 **Where this stands:** twenty-five measurements, five of my own that were wrong, and the interop criterion has
 produced a defect that no test in the tree could see: **the client speaks to the right address and the wrong
 connection ID**.
+
+## Addendum: THE INTEROP SESSION WORKS -- the C99 client talks to an independent implementation (WT-135)
+
+**WT-135** (P1, c99, quic, interop) -- **the first successful interop**, at `fad9cd2`:
+
+```
+client: "established":true  "connectAccepted":true  "responseStatus":200
+peer:   INFO Starting handler for session ...
+        INFO Handler task created for session ...
+        INFO session ready path=/
+```
+
+**The C99 client has completed a WebTransport session with pywebtransport/aioquic** -- an implementation this tree
+shares no code with -- and the peer's own WebTransport handler reports the session ready at the path it asked for.
+
+**What made the difference is one rule this endpoint never followed:** RFC 9000 section 7.2 -- after the ServerHello,
+a client addresses every packet to the **Source Connection ID the server chose**. Nothing did that; the destination
+ID was written once from the configuration, so the peer dropped every packet sent after the handshake as belonging to
+another connection, *before consulting any key*. `wt_quic_connection_set_peer_parameters`, which already parses the
+peer's parameters, now adopts `initial_source_connection_id` as the destination ID for sending.
+
+**Why it took twenty-six measurements to see.** Every artefact was correct except the address on the envelope: the
+packets were typed, numbered and protected right; the Finished opened with the peer's OWN key in an independent
+decryptor; the secrets matched the peer's keylog to the byte; the transcript's first message was byte-identical to
+what was sent. Each of those was verified *because* the peer kept refusing, and each verification eliminated a layer
+until one field was left.
+
+**And why the entire test suite missed it:** 86 CTest tests, 80,242 checks, 46 conformance scenarios and two real
+sessions over IPv4 and IPv6 all passed with the client addressing the wrong connection ID, because every one of them
+runs **both ends of this same code** and this tree's server does not enforce CID routing. That is the interop
+criterion's justification, written as a result rather than as an argument.
+
+**Remaining for the criterion:** the echo payload (`receivedBytes` is still 0, so the exchange is established and
+accepted but the message does not come back yet), and the other two containerized peers (`quinn`, `quiche`), which
+the harness from round 123 runs with one command each.
