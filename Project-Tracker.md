@@ -2187,3 +2187,28 @@ tables, so their bounds are concurrency rather than history.
 
 81 CTest tests (78 unit suites, 80,011 checks, plus the API sample and the CLI session), green in debug, release
 and ASan/UBSan.
+
+## Addendum: the tools' test covers both exchange modes (WT-129)
+
+**WT-129** (P3, c99, cli, tests) -- **CLOSED** on `main` at `955508d` (the seventy-second part): the CLI session
+test ran `--exchange stream` only, which left the plan's `--exchange stream|datagram` half covered at the TOOL
+level -- the library's pair test and the conformance tool's scenarios cover both, but the tools are the phase's
+deliverable. There are now two CTest entries on different ports:
+
+- `wt_cli_session_stream` (port 45417);
+- `wt_cli_session_datagram` (port 45419);
+
+and the script asserts the MODE in BOTH tools' reports -- `"receivedDatagram":true` for one and `false` for the
+other. They are different code paths in both tools, and a report that claimed the same thing for both modes
+would be worth nothing.
+
+That closes the last gap in what the tools' own test proves: a two-process session, a CONNECT accepted, a 200
+response and a message exchanged in each mode, checked on every build. **82 CTest tests** now, of which four are
+end-to-end rather than codec-level: the conformance tool's IPv4 and IPv6 scenarios, and the two CLI session
+modes.
+
+**A note for whoever adds the third one:** the script uses a FIXED port per mode because the server's report is
+written when it finishes and the client cannot learn a chosen port from it in time. Two tests on two ports is
+fine; a suite with several would need the port passed through a file.
+
+82 CTest tests, green in debug, release and ASan/UBSan.
