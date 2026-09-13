@@ -2036,3 +2036,35 @@ not necessarily rebuilt anything** -- check a timestamp or a marker string when 
 
 **Not affected:** the conformance tool's IPv4/IPv6 scenarios (WT-123) run real sessions in one process and remain
 the phase's evidence for its stated criteria; all three build configurations are green (78 CTest tests).
+
+## Addendum: the two CLI tools complete a session with each other (WT-124 closed, WT-126)
+
+**WT-124** (P2, c99, runtime, cli) -- **CLOSED** on `main` at `69e2a51` (the sixty-ninth part): **`wt-client-c99`
+and `wt-server-c99` exchange a WebTransport session over a real socket, in two processes**, each with its own
+command line and its own machine-readable report:
+
+    client: {"role":"client","status":"ok","established":true,"connectAccepted":true,
+             "responseStatus":200,"receivedBytes":4}
+    server: {"role":"server","status":"ok","boundPort":4461,"established":true,
+             "connectAccepted":true,"receivedBytes":4,"pin":"1b2a79..."}
+
+**The piece that made it work is `wt_udp_peek`** (WT-126, P3, c99, runtime/udp): a listener learns its peer's
+address by looking at the first datagram and LEAVING IT IN THE QUEUE. The previous version received that
+datagram and dropped it, on the reasoning that an Initial cannot be processed before the connection exists --
+the reasoning was right and the implementation was wrong, because **the packet that NAMES the peer is the packet
+the connection then needs**. A listener that consumes it waits for a retransmission, and a peer that has already
+given up never sends one: the client's own report was `{"status":"timeout","established":false}` for exactly that
+reason. The peek reports the datagram's true length even when the caller's buffer is too small (a datagram is
+still a unit, and a peek that cannot see the whole thing does not guess at the part it can), and a caller that
+only wants the sender passes a zero-capacity buffer.
+
+`scripts/check-cli-session.sh` runs the two tools against each other and asserts the JSON contract -- both `ok`,
+both `established`, CONNECT accepted, response `200`, four bytes received on each side -- and is registered with
+CTest as `wt_cli_session`. That makes **79 CTest tests**, and it is the SECOND entry whose result is a real
+session rather than a codec (the first being the conformance tool's IPv4/IPv6 scenarios, WT-123).
+
+**Note for whoever writes the next one of these:** the script uses a FIXED port because the server's report is
+written when it finishes and the client cannot learn a chosen port from it in time. One such test is not a race;
+a suite with several would need the port passed through a file.
+
+79 CTest tests, green in debug, release and ASan/UBSan.
