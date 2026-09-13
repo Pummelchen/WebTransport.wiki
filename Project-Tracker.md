@@ -6613,3 +6613,40 @@ numbers. Load-bearing: disabling the send-side policy fails 5 checks and disabli
 **State:** `main` at `0743585`; 86/86 CTest tests pass in debug, release and ASan+UBSan; 81,632 checks; 52 of 52
 conformance scenarios; the Windows compile and link checks; the portability inventory; all three containerized
 peers unchanged.
+
+## Addendum: WT-70 CLOSED, and two gaps the work exposed (WT-70, WT-170, WT-171)
+
+**WT-70 CLOSED** at `9fb1f96` for the connection-ID LIFECYCLE. The identity tables had been there for phases: a
+peer's NEW_CONNECTION_ID was validated and stored, a RETIRE_CONNECTION_ID gave up one this endpoint issued, and
+the stateless reset tokens were kept for section 10.3. What was missing was everything section 5.1.2 calls
+CONSUMING and RETIRING: nothing ever used an issued ID, nothing told the peer about one being abandoned, and a
+`retire_prior_to` deleted entries without a word -- against three explicit rules ("an endpoint can change the
+connection ID it uses for a peer to another available one at any time", "An endpoint MUST NOT forget a connection
+ID without retiring it", and the peer's Retire Prior To must be answered with retires).
+
+`wt_quic_connection_use_new_connection_id` switches the destination and retires what it leaves;
+`handle_new_connection_id` retires every stored ID a `retire_prior_to` covers; and the ORDER section 19.16 imposes
+is what a test caught: a RETIRE_CONNECTION_ID MUST NOT name the Destination Connection ID of the packet that
+carries it, so when the ID in use is one of the retired ones the replacement in that same frame is adopted
+FIRST and the retires ride it. The first implementation did it the other way and the peer closed the connection
+with a PROTOCOL_VIOLATION -- which is what a test with a real peer on the other end is for, and the same reason
+the Retry work (WT-166) needed one.
+
+**WT-170** (P3, c99, quic, tests) -- **NEW, and it is a gap this work exposed.** A control frame sent through
+`wt_quic_connection_send_frame` carries NO retransmission descriptor (`send_one_frame` is called with
+`has_descriptor = 0`), so a lost RETIRE_CONNECTION_ID, HANDSHAKE_DONE, MAX_DATA or MAX_STREAMS is never sent
+again. RFC 9000 section 13.3 puts those frames among the ones an endpoint retransmits until they are
+acknowledged, and the comment in the send path names only HANDSHAKE_DONE as a frame where losing it is
+acceptable -- which is true of a NEW_TOKEN and not of a connection ID the peer is still using. Exit criterion: a
+control frame the CONNECTION owns is re-sent when its packet is declared lost, a test that drops the packet and
+runs the loss timer sees it again, and the frames whose loss really is harmless say so by name rather than by
+omission.
+
+**WT-171** (P3, c99, quic, interop) -- **NEW.** When a peer retires an ID this endpoint issued, section 5.1.2
+asks the endpoint to REPLACE it ("Sending a RETIRE_CONNECTION_ID frame... requests that the peer replace it with
+a new connection ID"); this tree hands the frame to the caller's handler and nothing in it ever responds, because
+the ID and its stateless reset token are the caller's policy rather than something the library invents. The seam
+is deliberate and documented; what is missing is a caller that uses it -- the CLI and the conformance tool never
+issue a spare ID at all, so a real peer that retires one is talking to an endpoint that will run out. Exit
+criterion: a session keeps one spare ID issued and, when the peer retires one, issues its replacement through the
+handler, with a test that drives a retire and sees the new ID arrive.
