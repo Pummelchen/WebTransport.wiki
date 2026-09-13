@@ -6932,3 +6932,45 @@ duplicated `record_oracle()` calls and a misindented `wt_runtime_session_clear()
 `session_loop.c` (28 calls where 17 belonged). Harmless -- the function assigns fields rather than accumulating --
 and invisible in every test, which is why it is worth removing rather than leaving for the next person to stop
 and wonder about. Removed in the same commit.
+
+## Addendum: WT-147 CLOSED -- a peer that breaks a rule, and the defect the test found on its first run (WT-147)
+
+**WT-147 CLOSED** at `2f0e9fa`. Every peer this repository could stand up was well behaved -- the tools against
+each other, and the container peers -- so the tools' REFUSAL path had only ever been exercised in one process, by
+the conformance scenarios that drive both endpoints directly. What a caller who runs `wt-client-c99` against a
+hostile peer needs to know is what the TOOL does: its exit status, and whether its report names the rule that was
+broken.
+
+`wt-conformance-c99 --listen <host:port> --hostile max-streams-decrease` is a LISTENING peer that completes a
+handshake and then misbehaves. The first act sends a MAX_STREAMS below the limit this peer's own transport
+parameters granted, which RFC 9000 section 4.6 makes a PROTOCOL_VIOLATION naming the frame (0x12), and the expected
+answer is a transport close (kind 1) carrying 0x0a and 0x12. Two design decisions are worth the words:
+
+- **The misbehaviour is a capability of the TEST peer, not a flag on a shipped server.** A production server that
+  could be told to break a transport rule would be a server nobody could trust, so `wt-server-c99` cannot be made
+  to do this, and the conformance tool -- which exists to be the peer side of this repository's tests -- is where
+  it lives. Unknown acts are refused by the options parser ("unsupported hostile act"), and `--hostile` without
+  `--listen` is refused with it, because a command line that asked for a misbehaviour and got a well-behaved peer
+  would be a test that passes while testing nothing.
+- **The assertion is made TWICE, on both sides of a real socket.** The client's report says what it SENT; the
+  peer's says what it RECEIVED. Those are different claims -- the first can be true of a packet that never left --
+  and only the second says the refusal reached the wire. `scripts/check-cli-hostile.sh` (CTest's
+  `wt_cli_hostile_peer`) asserts the exit status is non-zero, the tool's status is `protocol`, the client's close
+  is kind 1 with code 0x0a and frame type 0x12, and the peer saw exactly that.
+
+**THE TEST FOUND A REAL DEFECT ON ITS FIRST RUN, which is the point of the task.** Every wait loop pumped until
+`--timeout-ms` after the transport was ALREADY closed: the client whose peer had just refused it kept waiting five
+seconds for an answer that could not come, and then reported `"status":"timeout"` -- a clock, for a refusal that had
+already arrived. The loops now stop when the connection closes, and the status says what happened:
+`loop_close_status` names the refusal's own status when this endpoint sent one, and `WT_ERR_CLOSED` covers a peer
+that ended the connection while this one waited, which is still not a timeout. The hostile test went from 7.35s to
+1.1s, and its diagnosis went from a clock to a layer. The same change applies to the server's two waits.
+
+One note for the next reader: the tracker's original exit criterion asked for the code in `closeCause`. The fields
+have since been split by meaning (WT-144, WT-155) -- `closeCode`/`closeFrameType` are the refusing HANDLER's hint,
+`closeKind`/`closeSentErrorCode`/`closeSentFrameType` are what was actually sent, and `peerErrorCode`/
+`peerCloseFrameType` are what the peer sent -- so a transport refusal made by the connection itself shows up in
+`closeSent*`, and `closeCause` (a handler status) is correctly `ok` because no handler refused. The check asserts
+the fields that carry the answer rather than the field the prose named.
+
+90 CTest tests; the check count is unchanged at 82,293 over 82 programs.
