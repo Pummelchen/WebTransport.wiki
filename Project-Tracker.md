@@ -1072,3 +1072,29 @@ means on the wire; and the three initial-limit setting identifiers (`0x2b61`, `0
 that test rather than in a consumer's project.
 
 67 suites, 79,222 checks, green in debug, release and ASan/UBSan.
+
+## Addendum: the sample consumer, the API contract, and a dropped test (WT-91, WT-92)
+
+**WT-91** (P4, c99, build, tests) -- **FIXED** on `main` at `38b8f36` (the forty-third part): an `add_test`
+called from the apps directory while `enable_testing()` had not yet run in the tree is silently DROPPED. CTest
+then reported a clean run of one fewer test -- `100% tests passed out of 67` for a tree that had registered
+68 -- which is the failure mode that looks exactly like success. The tree now enables testing before its
+subdirectories. The same change guarded the registration on the project's own switch
+(`WEBTRANSPORT_C99_BUILD_TESTS`) instead of CTest's `BUILD_TESTING`, which this project never defines: a guard
+on a variable nothing sets is indistinguishable from a guard that works. Recorded because it is the second time
+this session has been caught by a count that quietly disagreed with the wiring, and counting is what caught it
+both times.
+
+**WT-92** (P3, c99, api, docs, tests) -- **CLOSED** on `main` at `38b8f36`: the plan's Phase 8 completion
+criteria, first half. `apps/wt-api-sample/main.c` includes ONLY `webtransport/webtransport.h`, uses only the
+public functions, and walks a whole session -- establishment, a peer stream, a peer datagram, a flow-control
+capsule that raises the data limit, backpressure asked for and then refused one byte past the grant, drain,
+close, destroy -- and is registered with CTest, so "the public sample app compiles on all target platforms" is
+checked rather than compiled. `docs/PUBLIC-API.md` is the contract it exercises, and it names what is not
+there yet (a trust surface, the blocking helpers, the send side) as plainly as what is, because a documented
+absence is a decision and an undocumented one is a bug report.
+
+Second half still open: the trust surface and the endpoint/connection configuration, then the blocking helpers
+that go with the CLI tools.
+
+68 CTest tests (67 unit suites, 79,222 checks, plus the sample), green in debug, release and ASan/UBSan.
