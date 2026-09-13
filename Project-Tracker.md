@@ -785,3 +785,28 @@ disagreeing and the second is a peer exercising a right it has.
 
 QPACK is now usable in both directions at the byte level and the bookkeeping level. What remains for the phase
 is to wire it to the HTTP/3 header codec -- which is Phase 5's remaining work -- and that is the next part.
+
+## Addendum: HTTP/3's message header rules (Phase 5, seventh part)
+
+**Phase 5's seventh part is on `main` at `937b04f`**: `include/webtransport/http3/headers.h` validates a
+decoded QPACK field section as a request or a response, which closes the loop between the two phases. The
+suite count is 57 and the check count 78,815.
+
+QPACK's job ends at the fields; what makes them an HTTP/3 message is sections 4.1 to 4.4, and every one of
+those rules is about order or type rather than content -- a pseudo-header after a regular field, one twice,
+one the message type does not define, a request missing :method/:scheme/:path, CONNECT missing :authority, an
+uppercase name, a connection-specific field, or `te` with anything but `trailers`. The validator therefore
+consumes fields one at a time and has a `finish` for what the section did *not* carry, because an absent
+pseudo-header cannot be noticed until the last field has gone by.
+
+The rule worth recording is CONNECT's exception: it is the one method whose required set changes shape, and a
+validator that enforced :scheme and :path unconditionally would reject every extended CONNECT -- which is
+precisely the request a WebTransport session begins with (draft-ietf-webtrans-http3 section 3.1). That is why
+this part belongs to HTTP/3's side of the line, and it is the first place the draft's requirements have
+reached into the HTTP/3 layer.
+
+Two wiring omissions of mine are recorded because they are the same class and both were caught by the build
+rather than by review: the new test was added to the source list but not the test list (so the suite count
+stayed at 56 and no binary existed), and the public header was added to the sources but not the installed
+header list. A file that compiles but is not part of what ships or runs is invisible unless something counts
+-- which is what the README's suite and check counts are for.
