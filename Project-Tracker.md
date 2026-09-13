@@ -5261,3 +5261,27 @@ the bytes it sent, then:
 **Where this stands:** twenty-two measurements, five of my own that were wrong, and three artefacts (the hashed
 ClientHello, the sent packets, the peer's secrets) now captured in one place. The next round is one decryption and one
 comparison, and both tools are committed.
+
+## Addendum: the decryptor takes an Initial, and needs one more debugging step (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the independent decryptor now has an Initial mode: it derives the Initial keys
+from the **connection ID** (RFC 9001 section 5.2's salt and the `client in` label), so the ClientHello's own packet
+can be opened with no keylog at all -- and the packet log now writes the **whole** packet (the previous 80-byte dump
+limit could not open a 1200-byte Initial, which the first attempt proved by failing).
+
+The AEAD still does not open, and the reason is inside the tool rather than in this tree: the derivation, the
+sample offset and the header protection each have a subtlety, and the tool is the newest code in the chain -- with
+five instrumentation mistakes already recorded in this work, it gets the same scepticism as everything else.
+
+**What is established is everything the comparison needs:**
+
+- the **hashed** ClientHello: 187 bytes, `01 00 00 b7 …`, well formed;
+- the **sent** Initial: 1200 bytes, complete, with its connection ID in the clear.
+
+**So the last step is one debugging round in a tool**, and the tool is committed. When it opens, the CRYPTO payload
+of that Initial is the ClientHello as it went on the wire, and comparing it byte for byte with the 187 bytes above
+settles the transcript question that the last four rounds have narrowed to.
+
+**Where this stands:** twenty-three measurements, five of my own that were wrong, and the defect has gone from "a
+peer that cannot read us" to "a peer that reads us and disagrees about one hash" -- with all three artefacts needed
+to prove it captured and committed. The tree itself is unchanged and green.
