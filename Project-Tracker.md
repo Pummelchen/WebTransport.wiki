@@ -2141,3 +2141,28 @@ empty dynamic table), the test now says so instead of pretending to be balanced.
 
 79 CTest tests (77 unit suites, 79,946 checks, plus the API sample and the CLI session), green in debug, release
 and ASan/UBSan.
+
+## Addendum: the bounded tables, at their bounds (WT-128)
+
+**WT-128** (P3, c99, http3, webtransport, tests) -- **CLOSED** on `main` at `06369b9` (the seventy-first part):
+**Phase 10's resource-exhaustion group.** `test_http3_limits` drives every FIXED table in HTTP/3 and the session
+layer to its bound -- the endpoint's peer-stream table, the endpoint's request table, the driver's pending-prefix
+table and its frame-boundary table -- and asserts three things about what happens then:
+
+- the refusal is `WT_ERR_LIMIT`;
+- it carries **no error code**, because the bound is this endpoint's and a peer-facing code would tell the peer's
+  story about a local limit (the rule WT-99 and WT-102 established, now asserted in one place);
+- the table does **not move**: a refused stream consumes no slot, and a stream that ends GIVES ITS SLOT BACK,
+  since these are bounds on CONCURRENCY rather than lifetime totals.
+
+The count assertions are the ones that matter and the reason is worth keeping: a table that quietly dropped the
+entry past its bound would show a short, clean run, and "the peer opened one more stream than we allow" is
+exactly the case where a silent drop and a refusal look identical from the outside.
+
+Two behaviours the suite pinned down while being written: a DUPLICATE request stream is a `WT_ERR_STATE` (the
+caller's mistake) even when the table is FULL, because a caller must never be told "the table is full" when the
+stream is simply already there; and a stream that ends frees its slot in both the endpoint's and the driver's
+tables, so their bounds are concurrency rather than history.
+
+81 CTest tests (78 unit suites, 80,011 checks, plus the API sample and the CLI session), green in debug, release
+and ASan/UBSan.
