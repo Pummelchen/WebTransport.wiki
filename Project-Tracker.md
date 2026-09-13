@@ -4436,3 +4436,43 @@ question about the PEER's requirements rather than about our output, and it is t
 or the Swift suite's client configuration, which talks to the same server).
 
 86 CTest tests green in debug, release and ASan/UBSan; 80,239 checks.
+
+## Addendum: the peer cannot decrypt us -- the root cause is in TLS (WT-135)
+
+**WT-135** (P1, c99, tls, interop) -- the peer's own unfiltered DEBUG log names the problem that nine rounds of
+measurement were circling:
+
+```
+DEBUG Decryption key is not available
+DEBUG Decryption key is not available
+DEBUG Loss detection triggered
+DEBUG Scheduled CRYPTO data for retransmission
+... repeating, forever
+```
+
+**The peer cannot decrypt our packets and keeps retransmitting its handshake CRYPTO: the handshake never completes
+on its side**, while this client reports `handshakeState: connected` and `established: true`. That is the root
+cause of the interop stall, and it is in **TLS** rather than in HTTP/3: the peer never installs application read
+keys, so our request is undecryptable, its HTTP/3 layer sees nothing, and every downstream measurement (no probe, no
+loss, stream ids right, SETTINGS right, request right) is consistent with it.
+
+**And it overturns a deduction from three rounds ago.** "The keys match, because the peer's `HANDSHAKE_DONE` was
+decrypted" cannot be right if the peer cannot decrypt us. That is the **fourth reading in this interop work to be
+overturned by a measurement** (the others: "the two ends disagree about the handshake", "the retransmissions show a
+disagreement", "our packets are lost"), and it is the reason this project's rule is to measure rather than to reason
+from what a field appears to mean.
+
+**Measured alongside it, and correct:** the request's stream id and the stream counts --
+
+```
+"requestStreamId":0  "streamsOpened":{"bidi":1,"uni":3}
+```
+
+one client-initiated **bidirectional** stream for the request (stream 0, the first of its kind) and three
+unidirectional ones (control, QPACK encoder, QPACK decoder).
+
+**Next:** find which handshake message the peer cannot read -- the client's Finished, or the Handshake-level packets
+carrying it -- with the peer's log as the oracle and this tree's own TLS suites as the comparison. The verbose peer
+(`tests/interop/peer/`) is what made this visible, and it is one command.
+
+86 CTest tests green in debug, release and ASan/UBSan.
