@@ -5285,3 +5285,42 @@ settles the transcript question that the last four rounds have narrowed to.
 **Where this stands:** twenty-three measurements, five of my own that were wrong, and the defect has gone from "a
 peer that cannot read us" to "a peer that reads us and disagrees about one hash" -- with all three artefacts needed
 to prove it captured and committed. The tree itself is unchanged and green.
+
+## Addendum: the client hashes EXACTLY what it sends -- proven independently (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- the decryptor opens an Initial packet now, after two fixes of its own
+(both worth the comments they carry):
+
+- RFC 9001's `initial_secret` **is** the HKDF-EXTRACT output; asking `cryptography`'s HKDF for 32 bytes gives
+  `Expand(PRK, "", 32)` = `HMAC(PRK, 0x01)`, a different value -- that was one round lost;
+- an Initial carries a **Token** field between the source connection ID and the Length, and skipping it put the
+  header-protection sample one byte out.
+
+With those, the ClientHello's own packet opens **without a keylog** (the keys come from the connection ID) and its
+CRYPTO payload is the message as it went on the wire:
+
+```
+plaintext 06 00 40bb 01 0000b7 03 03 5b34ec92...
+          CRYPTO, offset 0, length 187, ClientHello (0x01) of 183
+```
+
+and compared byte for byte with the 187 bytes this client appends to its transcript:
+
+```
+sent   (374 hex): 010000b703035b34ec927ade1235ab10...
+hashed (374 hex): 010000b703035b34ec927ade1235ab10...
+IDENTICAL
+```
+
+**So the client hashes exactly what it sends.** The transcript's first message is not the difference, the secrets
+match the peer's own keylog, and the packets are correctly typed and numbered.
+
+**What is left, in order of the evidence:** the REST of the transcript (the peer's messages, hashed as this client
+receives them -- already shown to be the RFC's message list), or something outside the transcript. The next concrete
+candidate is the **destination connection ID our Handshake packets carry**: a peer drops a packet addressed to a
+connection ID it did not choose, *before any key is consulted*, and this client's own server may not enforce that
+routing while aioquic does. The same three tools compare that one byte range.
+
+**Where this stands:** twenty-four measurements, five of my own that were wrong, and the positive results now
+outnumber the eliminations -- the secrets match, the packets are right, and the transcript's first message is
+byte-identical to what was sent. The investigation is one routing field away from the end of its list.
