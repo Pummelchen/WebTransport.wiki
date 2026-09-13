@@ -2735,3 +2735,27 @@ borrowing the stream wording.
 39 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
 scripts pass. Three Swift interop matrices remain (connect, goaway/close/drain, malformed flow) plus its two
 release checks.
+
+## Addendum: the GOAWAY, close and drain matrix, and forty scenarios (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**, and the round where the C99 tool's scenario count reaches
+the Swift suite's: **forty against forty**. The third interop matrix landed at `c6e5520`,
+`interop-goaway-close-drain-matrix`, **ten cases, 10 of 10 holding**:
+
+- a GOAWAY gates the streams at or above its identifier -- 0 passes, 4 and 8 do not, and no new request is
+  started;
+- a drain, received or sent, stops **new** streams, which is what makes it a drain rather than a close, and a
+  repeated drain is accepted without ending the session, so its close capsule can still be written;
+- a close ends the session with its own code, the **first** close's code is the one kept, and a capsule after
+  the end is refused;
+- the close capsule round-trips its code and its reason, and the drain capsule carries no value at all, both
+  asserted through the capsule codec rather than by reading the bytes by hand.
+
+**The count matching is not the coverage matching, and the docs now say so in both places.** Two of the Swift
+suite's five interop matrices (connect, malformed flow) and its two release checks have no counterpart here
+yet, while this report carries refusal and control cases the Swift suite folds into other groups. "Forty of
+forty" is a coincidence of totals, not a claim of equivalence -- which is exactly the kind of number this
+project's own rules say must be read from what was measured rather than from the shape of it.
+
+40 scenarios, 0 failed, 0 unsupported; 84 CTest tests green in debug, release and ASan/UBSan; all six check
+scripts pass. Remaining for WT-133: the connect and malformed-flow matrices, and the two release checks.
