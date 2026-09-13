@@ -4604,3 +4604,38 @@ byte for byte with RFC 9001 appendix A.2's published packet, which the tree alre
 pass, the difference is in which secret is fed in rather than in how it is used.
 
 86 CTest tests green in debug, release and ASan/UBSan.
+
+## Addendum: the labels are right and the peer read us -- so it never got an acceptable ACK (WT-135)
+
+**WT-135** (P1, c99, tls, quic, interop) -- three more pieces checked, and together they force a different conclusion
+than the one the last round reached:
+
+- **the packet-protection labels are RFC 9001 section 5.1's own**: `quic key`, `quic iv`, `quic hp`, and `quic ku`
+  for key update, each used once from one helper (`src/quic/protection.c`);
+- **the protection itself is verified against RFC 9001's published vectors** -- `tests/vectors/rfc9001_vectors.h`
+  carries A.1's Initial keys and A.2's client Initial packet, checked by `test_quic_protection` and
+  `check-vectors.sh` in CI;
+- **and the peer's handshake messages reached us**: the transcript recorded `08 0b 0f 14`
+  (EncryptedExtensions, Certificate, CertificateVerify, Finished). Those can only be obtained by DECRYPTING the
+  peer's Handshake-level packets -- so this client's handshake secrets match the peer's, and the peer can decrypt
+  ours in return.
+
+**That contradicts "the peer cannot read our Finished".** What the peer's log actually shows is:
+`Decryption key is not available` -- which a QUIC endpoint logs for a packet at an epoch whose keys it has
+**discarded** (Initial, after the handshake) -- followed by `Loss detection triggered` and
+`Scheduled CRYPTO data for retransmission`, repeating.
+
+**So the peer keeps retransmitting its Handshake flight because it never receives an acceptable ACK for it** -- not
+because it cannot read our Finished. The defect is therefore in **our client's Handshake-space acknowledgement**:
+whether one is sent at all (one of its four Handshake packets should be an ACK-only packet), and whether the ranges
+it names are the packet numbers the peer actually sent.
+
+**Next:** make the client say what it acknowledged. The connection counts what it receives per space; a counter for
+ACK frames SENT per space, plus the largest packet number each acknowledged, is the same kind of measurement that
+has settled every previous step -- and the peer's `Scheduled CRYPTO data for retransmission` is what "the ACK was
+not acceptable" looks like from its side.
+
+**This is the sixth hypothesis to be overturned by a measurement, and the second in a row that was mine.** The
+sequence of eliminated candidates now covers QUIC loss, HTTP/3 framing, stream ids, QPACK content, the SETTINGS
+payload, the TLS transcript, the key directions and the protection labels -- with the acknowledgement path as what
+is left.
