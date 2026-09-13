@@ -739,3 +739,27 @@ Two decisions:
 The test keeps both halves deliberately: the coded line written by this build's encoder says the two sides
 agree on the wire format, and the hand-built line from the previous part says the reader is not merely reading
 its own writer's dialect. For a codec whose failures are silent, both checks are needed.
+
+## Addendum: whole QPACK field sections (Phase 6, twelfth part)
+
+**Phase 6's twelfth part is on `main` at `2367314`**: `src/http3/qpack_field_section_codec.c` writes a
+section -- the prefix, then one line per field -- and reads one back through a small stack state, which is the
+shape the HTTP/3 header codec will use. The suite count is 55 and the check count 78,700.
+
+Two decisions, both about where a responsibility belongs:
+
+- **A section that is early is not a section that is broken.** RFC 9204 section 2.1.2 lets a decoder wait for
+  the encoder stream when a section's Required Insert Count is above the insertions received, so
+  `wt_qpack_field_section_begin` returns `WT_ERR_AGAIN` with no error code, and only a caller that gives up
+  turns that into a connection error. This is the third time the distinction has had to be made -- the stream
+  instruction parsers were corrected for it, the frame codec makes it for packets, and now the section codec
+  does too. It is recorded as a standing rule for the HTTP/3 and WebTransport layers, which will meet the same
+  shape of problem with header blocks and stream data.
+- **The reference tracking is the encoder's, not the codec's.** Deciding the Required Insert Count, the Base,
+  and which entries a section referenced so they cannot be evicted depends on what this endpoint has sent and
+  what the peer has acknowledged -- not on the bytes. The codec takes the prefix as an argument and writes what
+  it is given, which keeps the state that cannot be recomputed out of the byte-level layer.
+
+Phase 6's byte-level work is now complete: a section can be written and read end to end. What is left for the
+phase is the encoder's own bookkeeping -- the section-level reference tracking and the eviction decision it
+feeds -- which is the piece that turns "this build can read QPACK" into "this build can use QPACK".
