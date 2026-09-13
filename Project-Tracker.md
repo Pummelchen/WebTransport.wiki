@@ -260,3 +260,38 @@ runner-side flake, and the useful outcome is that `check-package.sh` now prints 
 and checks for the installed config file explicitly. Before that change the failure reached the CI log as
 `exit code 1` and nothing else, which is the opposite of what a check whose whole job is to diagnose the
 install tree should do.
+
+## Addendum: the Retry tag and the decode-error close, parts 37 and 38
+
+**WT-82** (P3, c99, crypto, tests) -- **CLOSED** on `main` at `10471a3` (the thirty-seventh part): RFC 9001
+appendix A.4's Retry packet and the integrity tag printed with it are extracted by
+`tests/vectors/extract_rfc9001_retry.py` and asserted in `test_quic_protection.c`. The tag existed and was
+computed, but nothing checked the value against the document: the test that existed proved it was computed
+consistently -- the same answer twice, a different answer for another original connection ID -- which a
+wrong key or nonce satisfies just as well. For a value whose only job is to let a client tell a Retry the
+server sent from one an attacker injected, "self-consistent" is not the property that matters.
+
+The extractor refuses to write a block that does not parse as a version-1 Retry with a zero-length
+Destination Connection ID, a Source Connection ID of 1..20 bytes, a non-empty token and exactly sixteen
+bytes of tag, and it checks that the original destination connection ID A.4 names in prose is the one A.2's
+client Initial packet carries -- read from that packet's own hex, not from the sentence, so a typo in
+either place fails the extraction. `check-vectors.sh` now runs its `--check` with the other four
+extractors, so a hand-edited header fails CI rather than quietly changing what a test proves.
+
+**WT-83** (P3, c99, transport, tests) -- **CLOSED** on `main` at `369c163` (the thirty-eighth part), and it
+turned out to be more than a test gap. The task was to cover the decoder's refusal of a NEW_CONNECTION_ID
+whose `retire_prior_to` is above its sequence (RFC 9000 section 19.15), which the encoder cannot produce
+because this library refuses to write what it would refuse to read -- so the frame had to be written by
+hand into a packet. Writing it found that the refusal never reached the peer: the decoder reported the
+code, but the connection returned the error status to its caller instead of closing, so a peer that sent an
+undecodable frame was left uninformed and the connection stayed open, with the failure visible only to a
+caller that noticed the status. RFC 9000 section 12.4 makes such a frame a connection error, so
+`process_packet` now closes with the code the frame's own rule named, or with FRAME_ENCODING_ERROR when the
+failure came back from the cursor helpers as a truncation -- which section 12.4 defines the same way. A
+status raised by the frame visitor is left alone, because those paths have already closed with the code
+they chose.
+
+Worth recording as a pattern: both of these were recorded as *test* tasks and both found behaviour the
+tests could not have been written around honestly -- one a value never checked against its document, the
+other a protocol error never sent. The lesson is not that test gaps are cheap; it is that a test written
+against the specification rather than against the implementation is a review of the implementation.
