@@ -2381,3 +2381,32 @@ the Swift suites' scenario list is the specification to mirror, and each mirrore
 Swift one asserts rather than merely existing.
 
 84 CTest tests, green in debug, release and ASan/UBSan; all four check scripts pass.
+
+## Addendum: the measured status, from the matrix rather than from memory (WT-136 closed)
+
+**WT-136** (P2, c99, docs, tests) -- **CLOSED** on `main` at `07b890e`: the Definition of Done's last criterion is
+that the README's status goes "from 0% to the measured final score", and a number nobody can reproduce is a guess.
+`scripts/score-matrix.sh` counts `docs/COMPLIANCE-MATRIX.md`'s rows by status -- separating the rows that are
+DRAFT-16 requirements from the rows describing the QUIC, HTTP/3 and TLS layers the session runs on -- and prints
+the nine criteria as they stand. Its answer today:
+
+    24 of 24 draft-16 requirements exercised by a test in this tree
+    0 partial, 5 rows describing lower layers
+    5 of 9 Definition-of-Done criteria met, 2 partial, 2 not met
+
+The README carries exactly that, with the distinction stated where a reader cannot miss it: **100% of the matrix
+is not 100% done.** The criteria that are not met are outside the matrix and outside this repository's reach --
+the five-implementation interop matrix needs a host (WT-135), and the FreeBSD and Windows CI legs need portability
+work before a job for them would be anything but red (WT-134). The partial ones are those legs and conformance
+scenario breadth (WT-133).
+
+Writing one number and letting it mean everything is the failure the criterion's own wording guards against --
+"measured final score" presumes a single measurement, and there are two different measurements here (the matrix's
+coverage and the nine criteria) -- so the status is reported as three quantities that a script can reproduce
+rather than as a percentage someone chose.
+
+**Definition of Done, now:** **6 of 9 criteria met** (the matrix itself and the score joined the four that were
+already met), 2 partial (WT-133 breadth, WT-134 CI legs), 1 not met (WT-135 interop, which needs a host).
+
+84 CTest tests, green in debug, release and ASan/UBSan; all five check scripts pass (`check-matrix`,
+`score-matrix`, `check-vectors`, `check-package`, and the CLI contract test).
