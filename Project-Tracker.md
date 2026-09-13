@@ -3788,3 +3788,42 @@ was drawn from a capture cut off at the moment the disagreement would have resol
 about the window it covers -- the same lesson as the counter that is never written.
 
 85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
+
+## Addendum: the exchange stops right after HANDSHAKE_DONE (WT-135)
+
+**WT-135** (P1, c99, interop) -- with the capture length raised to 150 packets, the whole exchange is visible and
+it is short:
+
+```
+client -> peer   Initial 1200
+peer   -> client Initial 1200 + Handshake 342
+client -> peer   a BURST of small 1-RTT packets: 46, 80, 46, 37, 30, 30, 121, 34
+peer   -> client 60 (an ACK)
+peer   -> client Initial 1200 + Handshake 336, retransmitted once
+client -> peer   48 (the Handshake ACK)
+peer   -> client 1200 + 336
+peer   -> client 342 (1-RTT, carrying HANDSHAKE_DONE)
+... and NOTHING from either side afterwards, for the remaining nine seconds
+```
+
+**The CONNECT is sent before the peer can read it** -- the client's burst of 1-RTT packets goes out at the moment
+its own handshake completes, while the peer is still retransmitting its Handshake flight and has not installed
+application keys. A QUIC endpoint discards a packet for a key level it does not have, so those packets are simply
+lost. What should recover them is loss recovery, and **nothing is retransmitted**: no PTO, no ACK of the peer's
+`HANDSHAKE_DONE`, no further packets at all.
+
+**Two candidate gaps, and they are different:**
+
+1. the client does not **ACK** the 1-RTT packet carrying `HANDSHAKE_DONE` (which is ack-eliciting), so the peer
+   has no reason to believe we read it;
+2. the client does not **retransmit** the 1-RTT stream data the peer could not read.
+
+Both are in the runtime's application space. `wt_runtime_session_pump` **does** call
+`wt_quic_connection_on_timeout`, so the timer is being asked -- which makes both gaps questions about what the
+**application space arms** (ack-pending, the loss/PTO timer for that space) rather than about whether the loop
+calls it. That is the next thing to read, and it is a library question with an interop measurement behind it.
+
+**And the correction from last round stands:** the earlier "the two ends disagree about the handshake" came from a
+window that ended before the resolution, and the same capture at 150 packets shows the resolution.
+
+85 CTest tests green in debug, release and ASan/UBSan; containers cleaned up.
