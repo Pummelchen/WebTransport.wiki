@@ -470,3 +470,28 @@ Two decisions are recorded because both are cases where the obvious implementati
 
 The request direction is the half that needs no QPACK, which is why it could be done now: a client never
 sends 1xx, so nothing about its stream depends on a decoded field.
+
+## Addendum: Phase 6 has begun (QPACK's static table)
+
+**Phase 6, QPACK, has its first part on `main` at `1e30aa3`**: `include/webtransport/http3/qpack.h`
+exposes RFC 9204 appendix A's 99 entries with the exact-pair and by-name lookups a field line needs, plus the
+section 8 error codes. The suite count is 45 and the check count 76,759, and `check-vectors.sh` now verifies
+six vector sets, the static table being the sixth.
+
+The table is generated from the RFC's own ASCII table rather than typed into C. That is not ceremony: an
+encoder that indexes entry 17 as one field and a decoder that reads it as another produce two different
+header sections, and nothing in the exchange would say so -- there is no checksum on a field section and no
+error to observe, just two peers disagreeing quietly. The extractor refuses to write unless the indices are
+0..98 with no gap or repeat and every row parses, which is why the whole table can be regenerated and
+compared in CI.
+
+Two findings are recorded because both are the kind that recur:
+
+- The extractor first found the appendix heading in the RFC's **table of contents** instead of the body, so
+  it read an empty section. The Retry extractor (part 37) made exactly the same mistake, and the fix in both
+  is to match headings as whole lines. Any future extractor should start that way.
+- The test first expected `:method` at index **44**, which is HPACK's numbering. QPACK orders its static
+  table by frequency -- CONNECT, DELETE, GET, HEAD, OPTIONS, POST, PUT at 15 to 21 -- not by pseudo-header as
+  HPACK does. The code was right and the test was wrong. A table that exists in two specifications under the
+  same name is exactly where an assumption like that gets made, so both numbers are now asserted with the
+  reason written beside them.
