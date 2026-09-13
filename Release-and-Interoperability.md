@@ -4,7 +4,7 @@ Release claims are tied to a tagged source revision, CI run, reproducible artifa
 
 ## Current release
 
-[WebTransport Swift 1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) was published from commit `3df28f2` on 13 September 2026. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
+[WebTransport Swift 1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) was published from commit `3df28f2` on 13 September 2026, with CI green across all three jobs. The code audit for the 1.3 series was performed by Claude Opus 5. No 1.3.2 was published.
 
 | Artifact | Platform | SHA-256 |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ notarized, so Gatekeeper quarantines them on first run; clear the attribute with
 binary is published.
 
 ### Previous releases
+
+The [1.3.7 release-commit run](https://github.com/Pummelchen/WebTransport/actions/runs/34729389223) passed all three jobs: the macOS 26 / Swift 6.3.3 SwiftPM job with the strict diagnostics, 297 package tests and both conformance suites; the peer-input fuzz job under AddressSanitizer at 20,000 iterations; and the in-process suite under Thread Sanitizer.
 
 [1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) was published from commit `1643ed4` on 12 September 2026, with artifact sums `fa07a2a1…` and `956b08f7…`.
 
