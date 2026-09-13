@@ -127,3 +127,9 @@ Also outstanding from round 52: the phase-4 row in this file still does not name
   P2, c99, vectors)**: RFC 9001 appendix A.4's Retry packet is not extracted yet, so the tag's value is
   unchecked against the RFC; the extractor should derive the pseudo-packet, the tag and the ODCID from
   the RFC text the way the other vectors are, and the test should then assert the value.
+
+- **Part 32**: issuing connection IDs -- NEW_CONNECTION_ID with the issuer's own bound and the peer's
+  `active_connection_id_limit` less the handshake's ID (RFC 9000 section 5.1.1), and the stateless reset
+  token taken from the caller because section 10.3 requires it to be unguessable. Still open from `WT-70`:
+  handling a RECEIVED NEW_CONNECTION_ID and RETIRE_CONNECTION_ID, and using a newly issued ID when the
+  connection migrates.
