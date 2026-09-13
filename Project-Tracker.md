@@ -2632,3 +2632,30 @@ calling the reserved-SETTINGS scenario unsupported; and the unit-test count was 
 76/80,056 in this wiki and 78/80,052 in the plan. Everything is now measured in the round it is written:
 **six of nine criteria met, two partial, one not met**, thirty scenarios, 78 test files and 80,055 checks.
 `4266cdf` and `66dec46` on `main`.
+
+## Addendum: the positive QPACK side, and a layering fact a failed assertion taught (WT-133)
+
+**WT-133** (P2, c99, tests, docs) -- **still OPEN**: thirty-five scenarios here against the Swift suite's
+forty. Five landed on `main` at `0d33c3e`, mirroring its "Headers and QPACK" group, which the C99 report
+had only ever asked in the negative direction:
+
+- `headers-connect-round-trip` -- an extended CONNECT's pseudo-headers **and** its `:protocol` token
+  survive QPACK encoding and decoding. The token is the whole negotiation, so it is asserted byte for
+  byte alongside `:method`, `:scheme`, `:authority` and `:path`.
+- `headers-response-round-trip` -- a 200 comes back as a status the decoder accepted, not merely as three
+  digits that parse.
+- `qpack-static-reference` -- `:path /` is static entry 1, and the lookup and the entry agree about it.
+- `qpack-literal-name-round-trip` -- a literal name and value, with the whole representation consumed.
+- `qpack-huffman-round-trip` -- the coded line is **shorter** than the plain one and the H bits survive.
+
+**The failed assertion is the part worth keeping.** The Huffman scenario failed on its first run because
+it compared the decoded line's bytes with the originals. `wt_qpack_field_line_decode` REPORTS the H bits
+and hands back the string **still Huffman-coded** -- inflating it is `wt_qpack_huffman_decode`'s job --
+so the scenario as first written asserted that one layer does two layers' work. It now decodes each
+string with the primitive and checks the lengths, which also means a future failure says which of the two
+layers is wrong. `check-vectors.sh` covers the same table from the RFC side, so the two meet in the
+middle.
+
+The scenario list is now **35, 0 failed, 0 unsupported**; 84 CTest tests green in debug, release and
+ASan/UBSan in every configuration, and all six check scripts pass. The gap to the Swift suite is its
+interop matrices, its release checks and its multi-session isolation.
