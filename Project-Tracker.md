@@ -1751,3 +1751,39 @@ with this authority and path, pump", and the conformance tool's two `unsupported
 function to call rather than a paragraph to implement.
 
 77 CTest tests (76 unit suites, 79,894 checks, plus the sample), green in debug, release and ASan/UBSan.
+
+## Addendum: the response path, and the stream the server does not have (WT-115)
+
+**WT-115** (P2, c99, http3, quic, tests) -- **OPEN**: the response cannot be sent over a live connection, and the
+measurement is exact.
+
+**What works now.** `wt_http3_endpoint_on_response_headers` decodes a response with the RESPONSE pseudo-header
+rules and a once-per-stream rule, and `wt_http3_driver_send_response` sends a status. They are separate from the
+request path on purpose: RFC 9114 section 4.1 gives the two DIRECTIONS of one exchange their own HEADERS frames
+on the same stream, so a response is neither the request line nor a trailer. Decoding it with the request rules
+-- which is what this endpoint did before the call existed -- refuses a perfectly good `:status` as a
+pseudo-header in a trailer, and that is the specific bug the new call removes.
+
+**What does not work.** The client's CONNECT arrives and decodes (the milestone assertions pass), but
+
+    wt_quic_connection_stream(&server.connection, request_stream_id) == NULL
+
+-- the server has **no QUIC stream to answer on**, while the frame walk demonstrably delivered that stream's
+STREAM frame to this layer (`frames_seen` 4, the CONNECT's section assembled from it, and the stream admitted
+with `granted=8` in WT-110's instrumentation). A frame walked for a stream the connection does not have is
+self-contradictory, and the next step is to find out which of the two is lying:
+
+1. print, inside the STREAM branch, the stream's pointer both immediately after `ensure_peer_stream` and at the
+   end of the frame's handling, plus the connection's table size -- to see whether the stream is created and then
+   removed (a close or a retire path), or never created at all;
+2. check `wt_quic_connection_is_closed` and the close code at that moment: WT-110's root cause was a close, and
+   a second one (a flow-control overrun on a later frame, or a MAX_DATA contradiction) would explain a table
+   that no longer answers;
+3. if the stream is genuinely absent, `wt_quic_connection_stream` is the wrong accessor for a peer stream that
+   the walk created, and the fix is a create-or-find call the send path can use.
+
+This is the last thing between Phase 9 and a session a caller can use: a response needs a stream to go back on,
+and the client's sink is already told which stream carries the exchange, so the moment the server can answer,
+`test_runtime_session_pair` asserts the whole exchange without being rewritten.
+
+77 CTest tests (76 unit suites, 79,896 checks, plus the sample), green in debug, release and ASan/UBSan.
