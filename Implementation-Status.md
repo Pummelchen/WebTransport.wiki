@@ -61,7 +61,7 @@ The repository-root package exports the high-level `WebTransport` product, six l
 
 ## Planned ports
 
-`C99/` now contains a working, tested implementation of the QUIC wire core, QUIC's cryptographic packet protection, the TLS 1.3 handshake, the QUIC connection runtime, the HTTP/3 core, QPACK and the draft-16 WebTransport session layer, on top of a build system and a conformance suite of its own; "planned" no longer describes it, and the detail is in *The portable C99 implementation in this repository* below. It **runs sessions**: the conformance tool stands up both endpoints in one process over IPv4 and IPv6, `wt-client-c99` and `wt-server-c99` exchange a session in two processes, and `C99/scripts/run-container-interop.sh` completes a whole session **and the message exchange** against **all three** peers that tree can start (`pywebtransport`/`aioquic`, `quinn` and `quiche`) -- the client reports `received 13 byte(s)` and the peer logs `stream in: 13 bytes` / `stream echoed`. The last of the three was `quiche`, whose server sends a **Retry**: answering one is `WT-166`, and it closed `WT-146`. What remains is the rest of the test port, the FreeBSD and Windows CI legs, and the VPS interop matrix's five implementations, which need a host.
+`C99/` now contains a working, tested implementation of the QUIC wire core, QUIC's cryptographic packet protection, the TLS 1.3 handshake, the QUIC connection runtime, the HTTP/3 core, QPACK and the draft-16 WebTransport session layer, on top of a build system and a conformance suite of its own; "planned" no longer describes it, and the detail is in *The portable C99 implementation in this repository* below. It **runs sessions**: the conformance tool stands up both endpoints in one process over IPv4 and IPv6, `wt-client-c99` and `wt-server-c99` exchange a session in two processes, and `C99/scripts/run-container-interop.sh` completes a whole session **and the message exchange** against **all three** peers that tree can start (`pywebtransport`/`aioquic`, `quinn` and `quiche`) -- the client reports `received 13 byte(s)` and the peer logs `stream in: 13 bytes` / `stream echoed`. The last of the three was `quiche`, whose server sends a **Retry**: answering one is `WT-166`, and it closed `WT-146`. What remains is the rest of the test port and a CI *job* for the FreeBSD and Windows legs -- both platforms are measured by hand (the whole suite on a real FreeBSD 15.1 kernel, and **85 of 85 test executables under Wine, 91,674 checks**, including a Windows-only test of the datagram layer) -- while the VPS interop matrix is closed at **seven proofs across five independent implementations**. Running the Windows branch is what found and fixed `WT-199` and `WT-200`. See [[Project Tracker|Project-Tracker]].
 
 The two trees are **independent ports**, not layers of one another: they share no files, and each has its own application names (`wt-client-c99` versus `wt-client`). Work on one does not depend on the other.
 
@@ -136,8 +136,8 @@ to size against, so the range still carries real uncertainty.
 
 The `C99/` directory is a second, portable implementation, built from the Swift
 library rather than from the XAIOS work, against `C99/IMPLEMENTATION_PLAN.md`'s
-fourteen phases. **Phases 0 to 9 are complete and Phase 10, the test port, is under way**
-on `main`.
+fourteen phases. **Phases 0 to 9 and Phase 11, the interop matrix, are complete; Phase 10's test port and
+Phase 12's CI legs are under way** on `main`.
 Phase 0 is the CMake
 project -- a static and a shared library, the three CLI tools, ten core modules
 (checked arithmetic, byte cursor, two-pass writer, bounded buffer, allocator
@@ -155,7 +155,7 @@ and the payload seal and open. Its vectors are all of RFC 9001 appendix A --
 the Initial keys, both Initial packets and the ChaCha20-Poly1305 short header
 packet, with their samples, masks, packet numbers and nonce -- re-derived from the
 RFC text by the extractor before they are written, and checked in CI by
-`C99/scripts/check-vectors.sh`. 96 CTest tests -- 84 unit test programs and 91,552 checks, plus a 200,000-input parser fuzz run, the Clang Static Analyzer over all 94 library and tool sources (clean on macOS and on Debian/glibc, which is what WT-184 fixed) and cppcheck over the same set -- pass under CTest
+`C99/scripts/check-vectors.sh`. 97 CTest tests -- 84 unit test programs and 91,552 checks, plus a 200,000-input parser fuzz run, the Clang Static Analyzer over all 94 library and tool sources (clean on macOS and on Debian/glibc, which is what WT-184 fixed) and cppcheck over the same set -- pass under CTest
 and under AddressSanitizer and UndefinedBehaviorSanitizer. Phase 3's first part is
 the TLS 1.3 key schedule and handshake transcript (RFC 8446 section 7.1): the two
 extract chains, both directions' traffic secrets, the record keys, the Finished keys

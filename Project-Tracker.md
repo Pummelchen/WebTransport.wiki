@@ -4,8 +4,8 @@ The single place where known work on WebTransport is recorded: what is being
 worked on, what has been fixed, and what is known but not yet scheduled. Update
 this page whenever a change lands on `main` or a new defect or task is identified.
 
-Last updated: 13 September 2026, at release 1.3.8, with `WT-134`, `WT-135`, `WT-185`, `WT-186`, `WT-192`,
-`WT-193`, `WT-194`, `WT-195` and `WT-198` closed and `WT-191`, `WT-196`, `WT-197`, `WT-199`, `WT-200` and
+Last updated: 15 September 2026, at release 1.3.8, with `WT-134`, `WT-135`, `WT-185`, `WT-186`, `WT-192`,
+`WT-193`, `WT-194`, `WT-195`, `WT-198`, `WT-199` and `WT-200` closed and `WT-191`, `WT-196`, `WT-197` and
 `WT-201` open (the handover note and the closing addenda are at the end of this page). Records two bodies of
 work: the XAIOS-side C99 port of the TLS/QUIC layer (`WT-44` to `WT-53`, on
 XAIOS `main` as of `471349d`) and the portable C99 implementation in this
@@ -131,8 +131,8 @@ h3 datagram, erlang stream), with the two datagram proofs blocked by defects in 
 the independent implementations. Nothing in this tree is implicated: the h3 datagram proof exercises our client's
 datagram path and passes. |
 
-| WT-199 | open | P2 | c99, transport, tests | `test_runtime_udp` fails 6 of 177 checks on Windows, in the `WT-36` datagram-truncation contract. | **New, found by RUNNING the Windows tree under Wine — the thing compiling and linking cannot do.** The failures are `receiving it into a small buffer is a truncation: want truncated, got limit`, `the sender is still named: want 1, got 0` (twice), `whole: expected ok, got truncated`, and `with its length: want 8, got 0`. That is the `_WIN32` branch of `src/runtime/udp.c`, and it is exactly the surface `C99/docs/PORTABILITY.md` describes: on Windows a peek cannot see past the caller's buffer, so the `FULL_LENGTH` flag is not a truncation report. The branch compiled and linked cleanly and was reasoned about correctly; it had simply never been executed. |
-| WT-200 | open | P2 | c99, quic, tests | `test_quic_connection` fails 6 of 2276 checks on Windows, all in the Retry path (`WT-168`). | **New, found by RUNNING the Windows tree under Wine.** `the destination is the Retry's Source Connection ID, byte for byte` and `and the TOKEN is on the wire as the peer sent it` are both `expected true`, with four further checks following. Nothing in that path is endian- or alignment-dependent by construction, so this is a finding to diagnose rather than a known class — and it is the second defect that only executing the tree could have produced. |
+| WT-199 | closed at `75e0339` | P2 | c99, transport, tests | `test_runtime_udp` failed 6 of 177 checks on Windows, in the `WT-36` datagram-truncation contract. | **CLOSED** on `main` at `75e0339`. Found by RUNNING the Windows tree under Wine -- the thing compiling and linking cannot do -- and the failures were `receiving it into a small buffer is a truncation: want truncated, got limit`, `the sender is still named: want 1, got 0` (twice), `whole: expected ok, got truncated`, and `with its length: want 8, got 0`. The `_WIN32` receive now reports the truncation FROM the provider instead of inferring it (a datagram larger than the buffer fails with `WSAEMSGSIZE` on this platform, and the sender is filled on that path, so the sender is kept for a datagram that is about to be discarded), and a full buffer is no longer called truncated. Diagnosing it also found a defect no compiler in the tree could see: `WSARecvMsg` takes **five** parameters with `MSG_PEEK`/`MSG_TRUNC` in `WSAMSG.dwFlags`, and the header had declared its own six-parameter prototype with an `lpdwFlags` argument (the shape `WSASendMsg` has), so every call passed `&flags` to `lpOverlapped`; the cross-compile checked the call against the tree's own declaration and passed, and Wine answered `WSAENOTSOCK`. The library now calls through the platform's own `LPFN_WSARECVMSG`. The optional-extension case is answered by a measured `recvfrom` fallback (`tests/windows/probe-recvfrom.c` is the measurement), and a new `tests/windows/test_windows_udp.c` drives BOTH paths on real loopback sockets. Evidence: whole Wine suite **85 of 85, 91,674 checks**; with the fallback compiled OUT, `test_runtime_udp` **177 of 177** and `test_quic_connection` **2276 of 2276**, which is what makes "the documented prototype works" a measurement; the new test 122 checks. |
+| WT-200 | closed at `75e0339` | P2 | c99, quic, tests | `test_quic_connection` failed 6 of 2276 checks on Windows, all in the Retry path (`WT-168`). | **CLOSED** on `main` at `75e0339`. `the destination is the Retry's Source Connection ID, byte for byte` and `and the TOKEN is on the wire as the peer sent it` were both `expected true`, with four further checks following, and the cause was the same receive path as `WT-199`: a Retry's acceptance depends on reading datagrams the old receive was dropping or mis-reporting. With the receive fixed, the test is **2276 of 2276 under Wine**, and it stays 2276 of 2276 with the fallback compiled out, so the fix is on the `WSARecvMsg` path rather than on the degradation path. Nothing here was endian- or alignment-dependent, which is why it could not be reasoned out from the code and had to be executed. |
 
 | WT-134 | closed at `f9d2246` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires macOS 26, Debian, FreeBSD and Windows 11. All four are now **measured**. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099. The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and the FreeBSD leg, whose environment is now **known rather than assumed**: the VPS has **no nested virtualization** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm`, so QEMU is TCG-only — but a **FreeBSD 15.1-RELEASE amd64 image is already cached** at `/root/.cache/xaios/freebsd/` (put there by the XAIOS work), and it **boots under TCG on this host in about seven minutes**: the captured log reaches `FreeBSD/amd64 (freebsd) (ttyu0) login:`. FreeBSD is therefore reachable here rather than blocked; what it needs is a dedicated round for a TCG-paced toolchain install, build and full test run, which is hours of emulated work rather than a missing capability. |
 | WT-135 | closed at `070d617` | P1 | c99, interop, docs | The plan's Phase 11: seven proofs against five independent implementations on a routable host. It had been three containerized peers and no host. | **CLOSED** on `main` at `070d617`, **7 of 7 proofs across all 5 implementations**, reproduced by two independent full runs with every proof passing on its first attempt. Every proof runs with `--trust system`, so the chain is validated against the platform trust store and the certificate's name is checked — which is what separates this matrix from the container one. `testedImplementationCount = 5`, `passedProofCount = 7`, `requiredProofCount = 7`, `allPassed = true`, emitted by `C99/scripts/run-vps-third-party-interop.sh` (`WT-195`) from the proof files rather than asserted. The README carries the table the plan asks for. Two of the five peers needed a patch, both kept under `tests/interop/peer/`; and the last proof needed the runner to start peers FRESH per proof, because `erlang-webtransport` stops accepting after a couple of sessions. |
@@ -8037,6 +8037,50 @@ an external tool say `unsupported` with the reason and exit 0, and a check that 
 when it means "this host has no python3" is the shape of failure this project keeps designing out.
 
 **Phase 12 therefore stands measured on all four platforms**: macOS 26 and Debian in CI (as before), Windows by
-compiling, linking and now RUNNING 84 test binaries under Wine, and FreeBSD by building and passing the whole
+compiling, linking and now RUNNING test binaries under Wine, and FreeBSD by building and passing the whole
 suite on a real kernel. What is still absent is a CI *job* for the last two, which is an environment GitHub does
-not offer rather than anything this tree can change.
+not offer rather than anything this tree can change. The Wine half has since gone green and taken `WT-199` and
+`WT-200` with it -- see the addendum below.
+
+## Addendum: the Windows branch RUNS, and running it closed WT-199 and WT-200
+
+`WT-199` and `WT-200` were the two rows this tracker had recorded as found-but-not-diagnosed, and they were
+closed together on `main` at `75e0339` because they turned out to have one cause and a third defect behind it.
+
+**What the failures were.** The first Wine run was 82 of 84, and both failures were in the `_WIN32` receive
+path: `test_runtime_udp` wanted `truncated` and got `limit`, lost the sender, and called a datagram that exactly
+filled the buffer truncated, while `test_quic_connection` failed the Retry path's two assertions about the
+destination connection ID and the token, with four checks following. The Retry finding looked
+endian-dependent and was not: a Retry is accepted by reading datagrams, and the old receive was mis-reporting
+them.
+
+**The third defect was the one no compiler could see.** Chasing the first two showed that
+`wt_udp_platform_receive_message` called `WSARecvMsg` through a SIX-parameter typedef the header had written
+by hand, with an `lpdwFlags` argument -- the shape `WSASendMsg` has. The function takes FIVE parameters and
+carries `MSG_PEEK` and `MSG_TRUNC` in `WSAMSG.dwFlags`, so every call handed `&flags` to `lpOverlapped`. The
+cross-compile checked the call against the tree's own declaration and passed; the link passed; the review passed;
+Wine answered `WSAENOTSOCK` to every receive, which is what surfaced it. A hand-copied prototype of somebody
+else's ABI is only ever checked against itself, and the fix is to use the platform's own --
+`mswsock.h` already declares `LPFN_WSARECVMSG`. Both probes the comments quote are kept in the tree
+(`tests/windows/probe-recvmsg-arity.c` and `tests/windows/probe-recvfrom.c`), because a claim that points at a
+scratch file is a claim nobody can re-run.
+
+**The fix, measured.** The receive reports truncation from the provider rather than guessing it
+(`WSAEMSGSIZE`, with the sender filled on that path), keeps the sender for the datagram it is discarding, and
+puts `MSG_PEEK` in the structure. The extension is optional, so a provider without a usable one is answered by a
+`recvfrom` fallback with the same sender and truncation and no `FULL_LENGTH` on a peek -- and because a fallback
+nothing runs is a fallback nobody has tested, `tests/windows/test_windows_udp.c` drives **both** paths against a
+real pair of loopback sockets (122 checks), registered only where `WIN32` is true.
+
+**Evidence.** Whole Wine suite: **85 test executables ran, 85 passed, 0 failed, 0 hung, 91,674 checks** (was 84
+run, 82 passed, 2 failed, 89,099 checks). With the fallback compiled OUT so that only `WSARecvMsg` can answer:
+`test_runtime_udp` **177 of 177** and `test_quic_connection` **2276 of 2276** -- which is what makes "the
+documented prototype works" a measurement rather than a reading of the documentation. POSIX unchanged: 97 of 97
+CTest on macOS 26, and the Windows build still links 91 PE32+ executables plus a shared library.
+
+**What is still not claimed.** Wine is a faithful Win32 implementation and not Windows, so the WSARecvMsg path
+in particular is one Wine happens to answer correctly; a real Windows runner remains the open half of `WT-134`
+(the FreeBSD half is measured). The docs were moved with the fix: `C99/docs/PORTABILITY.md` records the three
+defects and the measurements, `README.md` (both the root one and `C99/README.md`) now says **8 of 9 criteria
+met, 1 partial** -- the plan counts the CI leg as ONE criterion, so the older "seven met, two partial" was
+wrong -- and `score-matrix.sh` prints the new Wine numbers.
