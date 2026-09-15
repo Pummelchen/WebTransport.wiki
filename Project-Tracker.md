@@ -8224,3 +8224,25 @@ Highlights, with the evidence in `AUDIT/phaseE.md` and the commits:
   checksum-verified, and an absent scanner fails the job instead of passing it. No live credential was found.
 - **Verification**: Swift 6.4 — 0 warnings, 356 tests, 85.9% line coverage; C99 — 97/97 CTest on macOS, on Debian 13 in a
   container, and on the VPS as an independent host, 90.9% line coverage, ASan/UBSan clean.
+
+### Follow-up (owner-requested): `F-swift-line-security-05b` implemented
+
+The audit had rejected this one as a feature rather than a bounded fix; the owner asked for the proper
+implementation, and it is done on `audit/2026-09-15` at `0ace51f` (8 files, +582):
+
+- **New public API**: `WebTransportSession.acceptUnidirectionalStream(maximumInitialBytes:) async throws ->
+  WebTransportUnidirectionalStream`, and the runtime equivalent on `WebTransportNetworkSession` returning
+  `WebTransportNetworkUnidirectionalStream`. Both expose **receive only** (`streamID`/`id` plus
+  `receive(maximumBytes:)`): a peer-initiated unidirectional stream is receive-only for this endpoint, the stream
+  state enforces it (`hasSendHalf == false`; a send is refused with a named error), and neither type has a send path.
+- **Post-establishment demultiplexing**: the runtime serves exactly one session per connection, so an inbound
+  unidirectional stream is classified by the session ID in its prefix — this session means it is registered and
+  delivered; any other session means `WT_SESSION_GONE` before anything is registered or buffered, exactly as the
+  bidirectional path already did. HTTP/3 control/QPACK streams on the same direction are skipped as critical.
+- **Docs now match the code**: the DocC page and the compliance matrix describe the shipped receive-only
+  unidirectional surface instead of claiming bidirectional-only. Opening a *locally initiated* unidirectional
+  stream is still not exposed, and the docs say so rather than implying it.
+- **Evidence**: `swift test` **360 tests, 0 failures, 0 warnings** (356 before); a scratch worktree at `2fbdb83`
+  fails to build the new calls (`has no member 'acceptUnidirectionalStream'`) and a behavioural probe shows the old
+  runtime retaining a post-establishment unidirectional stream with no consumer (queued 2 -> 3); the
+  `F-swift-line-security-03` ceiling still refuses with `refusedQueueFull(limit: 16)` when nobody accepts.
