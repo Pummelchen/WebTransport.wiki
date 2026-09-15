@@ -8164,3 +8164,39 @@ Phase A result (baseline, before any change):
 - BLOCKED: `valgrind` has no arm64-macOS build; the equivalent is ASan/LSan+UBSan in a Debian container.
 
 Open audit tasks are listed in `AUDIT/ledger.md`; this page mirrors the S0/S1 and blocked items above.
+
+## Audit 2026-09-15 — status after rounds 2-6 (ledger is authoritative)
+
+The audit brief's Phases A-E are nearly complete on branch `audit/2026-09-15` (never merged to `main`; a PR is
+the only path, after Phase E). The durable state is `AUDIT/ledger.md` + `AUDIT/ledger.json` in the repository;
+**the ledger wins** over this page.
+
+**Findings: 102 tasks — 98 fixed and verified, 3 done, 1 rejected-with-reason, 1 BLOCKED-with-owner.**
+Four S0 go-live blockers were found and fixed: the Swift 6.4 test bundle did not link at all (three test targets
+imported modules they never declared); an unbounded, peer-controlled CONNECT-stream capsule buffer (remote
+memory exhaustion); the C99 QPACK static table truncated at RFC 9204's line wrap *with a `--check` that
+re-derived the same error*; and the C99 `:protocol` token constants being identical, so `webtransport-h3` could
+neither be sent nor accepted. Twenty-one S1s followed, then the S2/S3 sets.
+
+**The audit's most valuable output is not the defect list but the check-integrity work**: a `--check` that could
+not fail, assertion-free tests, an always-true assertion, a hardcoded Definition-of-Done echo, a compliance-matrix
+check that never resolved its Evidence column, a container interop check that discarded the client's exit status,
+two CI checks that exited 0 when their tool was missing, a fuzz guard that never fired, and a documented check
+count that no script produced. Each was fixed so the check can now fail, and negative controls are recorded in
+the commits.
+
+**Security work landed with it**: a new blocking `.github/workflows/security-scan.yml` runs gitleaks over the
+FULL history (588 commits) and trivy for dependencies, both pinned and checksum-verified, and an absent scanner
+fails the job instead of passing it. Nine gitleaks hits were test fixtures, allowlisted by path (and by exact
+value for the one Swift literal). No live credential was found, and no secret value was ever printed.
+
+**Verification**: Swift 6.4/Xcode 27 — clean build, **0 warnings**, `swift test` **356 tests / 0 failures**;
+C99 — **97 of 97 CTest**, warnings-as-errors, ASan/UBSan leg green. Phase E's fresh-clone run of both suites
+exits 0.
+
+**Open**: `F-repo-ops-09` (S1, BLOCKED) — the third-party interop matrix predates the `webtransport-h3` token
+change, so **the interop claim is UNVERIFIED for the changed client** until the matrix is re-run. Options for a
+human: (1) approve a VPS run, (2) accept the pre-change 7/7 evidence with a release note, (3) run the
+containerised peers only. Also still owed before "complete": a coverage number per language, and the Phase E
+independent-host run (this machine developed the fixes; the Mac fleet rejects our key and the VPS needs
+approval).
