@@ -132,10 +132,10 @@ h3 datagram, erlang stream), with the two datagram proofs blocked by defects in 
 the independent implementations. Nothing in this tree is implicated: the h3 datagram proof exercises our client's
 datagram path and passes. |
 
-| WT-199 | closed at `75e0339` | P2 | c99, transport, tests | `test_runtime_udp` failed 6 of 177 checks on Windows, in the `WT-36` datagram-truncation contract. | **CLOSED** on `main` at `75e0339`. Found by RUNNING the Windows tree under Wine -- the thing compiling and linking cannot do -- and the failures were `receiving it into a small buffer is a truncation: want truncated, got limit`, `the sender is still named: want 1, got 0` (twice), `whole: expected ok, got truncated`, and `with its length: want 8, got 0`. The `_WIN32` receive now reports the truncation FROM the provider instead of inferring it (a datagram larger than the buffer fails with `WSAEMSGSIZE` on this platform, and the sender is filled on that path, so the sender is kept for a datagram that is about to be discarded), and a full buffer is no longer called truncated. Diagnosing it also found a defect no compiler in the tree could see: `WSARecvMsg` takes **five** parameters with `MSG_PEEK`/`MSG_TRUNC` in `WSAMSG.dwFlags`, and the header had declared its own six-parameter prototype with an `lpdwFlags` argument (the shape `WSASendMsg` has), so every call passed `&flags` to `lpOverlapped`; the cross-compile checked the call against the tree's own declaration and passed, and Wine answered `WSAENOTSOCK`. The library now calls through the platform's own `LPFN_WSARECVMSG`. The optional-extension case is answered by a measured `recvfrom` fallback (`tests/windows/probe-recvfrom.c` is the measurement), and a new `tests/windows/test_windows_udp.c` drives BOTH paths on real loopback sockets. Evidence: whole Wine suite **85 of 85, 91,674 checks**; with the fallback compiled OUT, `test_runtime_udp` **177 of 177** and `test_quic_connection` **2276 of 2276**, which is what makes "the documented prototype works" a measurement; the new test 122 checks. |
+| WT-199 | closed at `75e0339` | P2 | c99, transport, tests | `test_runtime_udp` failed 6 of 177 checks on Windows, in the `WT-36` datagram-truncation contract. | **CLOSED** on `main` at `75e0339`. Found by RUNNING the Windows tree under Wine -- the thing compiling and linking cannot do -- and the failures were `receiving it into a small buffer is a truncation: want truncated, got limit`, `the sender is still named: want 1, got 0` (twice), `whole: expected ok, got truncated`, and `with its length: want 8, got 0`. The `_WIN32` receive now reports the truncation FROM the provider instead of inferring it (a datagram larger than the buffer fails with `WSAEMSGSIZE` on this platform, and the sender is filled on that path, so the sender is kept for a datagram that is about to be discarded), and a full buffer is no longer called truncated. Diagnosing it also found a defect no compiler in the tree could see: `WSARecvMsg` takes **five** parameters with `MSG_PEEK`/`MSG_TRUNC` in `WSAMSG.dwFlags`, and the header had declared its own six-parameter prototype with an `lpdwFlags` argument (the shape `WSASendMsg` has), so every call passed `&flags` to `lpOverlapped`; the cross-compile checked the call against the tree's own declaration and passed, and Wine answered `WSAENOTSOCK`. The library now calls through the platform's own `LPFN_WSARECVMSG`. The optional-extension case is answered by a measured `recvfrom` fallback (`tests/windows/probe-recvfrom.c` is the measurement), and a new `tests/windows/test_windows_udp.c` drives BOTH paths on real loopback sockets. Evidence: whole Wine suite **85 of 85** (the check total was quoted as 91,674 at the time; the measured value is **64,900** — see the 2026-09-16 addendum on `F-repo-ops-22`); with the fallback compiled OUT, `test_runtime_udp` **177 of 177** and `test_quic_connection` **2276 of 2276**, which is what makes "the documented prototype works" a measurement; the new test 122 checks. |
 | WT-200 | closed at `75e0339` | P2 | c99, quic, tests | `test_quic_connection` failed 6 of 2276 checks on Windows, all in the Retry path (`WT-168`). | **CLOSED** on `main` at `75e0339`. `the destination is the Retry's Source Connection ID, byte for byte` and `and the TOKEN is on the wire as the peer sent it` were both `expected true`, with four further checks following, and the cause was the same receive path as `WT-199`: a Retry's acceptance depends on reading datagrams the old receive was dropping or mis-reporting. With the receive fixed, the test is **2276 of 2276 under Wine**, and it stays 2276 of 2276 with the fallback compiled out, so the fix is on the `WSARecvMsg` path rather than on the degradation path. Nothing here was endian- or alignment-dependent, which is why it could not be reasoned out from the code and had to be executed. |
 
-| WT-134 | closed at `f9d2246` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires macOS 26, Debian, FreeBSD and Windows 11. All four are now **measured**. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099. The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and the FreeBSD leg, whose environment is now **known rather than assumed**: the VPS has **no nested virtualization** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm`, so QEMU is TCG-only — but a **FreeBSD 15.1-RELEASE amd64 image is already cached** at `/root/.cache/xaios/freebsd/` (put there by the XAIOS work), and it **boots under TCG on this host in about seven minutes**: the captured log reaches `FreeBSD/amd64 (freebsd) (ttyu0) login:`. FreeBSD is therefore reachable here rather than blocked; what it needs is a dedicated round for a TCG-paced toolchain install, build and full test run, which is hours of emulated work rather than a missing capability. |
+| WT-134 | closed at `f9d2246` | P1 | c99, ci, windows, freebsd | The plan's Phase 12 requires macOS 26, Debian, FreeBSD and Windows 11. All four are now **measured**. | **The Windows half is measured as far as a Linux host can take it, and further than it had been.** `C99/scripts/check-windows-wine.sh` runs every linked test binary through Wine: **84 ran, 82 passed, 2 failed, 0 hung**, with the reported checks summing to 89,099 (that figure and the later 91,674 were never numbers the runner produced; the measured total is 64,900 — see the 2026-09-16 addendum on `F-repo-ops-22`). The two failures are real findings rather than setup noise — `WT-199` (`test_runtime_udp`, the `_WIN32` truncation contract) and `WT-200` (`test_quic_connection`, the Retry path) — and they are the first defects in this port that only EXECUTING the tree could produce. What is still owed is a real Windows runner (Wine is a faithful Win32 implementation, not Windows, so both failures stand as "under Wine" until one confirms them) and the FreeBSD leg, whose environment is now **known rather than assumed**: the VPS has **no nested virtualization** — `/dev/kvm` does not exist and `/proc/cpuinfo` carries neither `vmx` nor `svm`, so QEMU is TCG-only — but a **FreeBSD 15.1-RELEASE amd64 image is already cached** at `/root/.cache/xaios/freebsd/` (put there by the XAIOS work), and it **boots under TCG on this host in about seven minutes**: the captured log reaches `FreeBSD/amd64 (freebsd) (ttyu0) login:`. FreeBSD is therefore reachable here rather than blocked; what it needs is a dedicated round for a TCG-paced toolchain install, build and full test run, which is hours of emulated work rather than a missing capability. |
 | WT-135 | closed at `070d617` | P1 | c99, interop, docs | The plan's Phase 11: seven proofs against five independent implementations on a routable host. It had been three containerized peers and no host. | **CLOSED** on `main` at `070d617`, **7 of 7 proofs across all 5 implementations**, reproduced by two independent full runs with every proof passing on its first attempt. Every proof runs with `--trust system`, so the chain is validated against the platform trust store and the certificate's name is checked — which is what separates this matrix from the container one. `testedImplementationCount = 5`, `passedProofCount = 7`, `requiredProofCount = 7`, `allPassed = true`, emitted by `C99/scripts/run-vps-third-party-interop.sh` (`WT-195`) from the proof files rather than asserted. The README carries the table the plan asks for. Two of the five peers needed a patch, both kept under `tests/interop/peer/`; and the last proof needed the runner to start peers FRESH per proof, because `erlang-webtransport` stops accepting after a couple of sessions. |
 | WT-202 | closed at `3007298` | **P1** | c99, http3, security | An OUT-OF-BOUNDS ARRAY WRITE in the HTTP/3 push-stream branch: `wt_http3_endpoint_on_uni_stream` recorded `streams[stream_count]` and incremented before the `stream_count >= MAX` check further down, which that branch returns before reaching. | **CLOSED** on `main` at `3007298`, found by an adversarial audit of the C99 tree. At `stream_count == 32` the write goes to `streams[32]` -- one past a 32-entry array -- and `stream_count` is overwritten with the peer's stream ID: the audit's harness grew it from 32 to **133** with a single push, and UBSan named the index. A refused stream is no longer recorded at all, and the regression test in `tests/unit/test_http3_endpoint.c` asserts both the refusal and that the count is unchanged. Reachability today is bounded by the QUIC stream table (`WT_QUIC_STREAM_TABLE_MAX`) never being released, so the 33rd stream cannot be opened end to end -- the defect is live in the public endpoint API and one constant from being remote, which is why it is P1 rather than P3. |
 | WT-203 | closed at `3007298` | P2 | c99, quic, security | `wt_quic_retry_packet_decode` underflowed a `size_t`: `token_len = length - header_len - 16` with no check that the header and the tag fit, so a 23-byte Retry with long connection IDs returned WT_OK with `token_len` of nearly `SIZE_MAX` and a token view past the end of the buffer. | **CLOSED** on `main` at `3007298`. The in-tree caller happened to guard (`token_len > sizeof(retry_token)`), so the shipped runtime was not exploitable, but the PUBLIC parser handed consumers a length it had not verified and ASan reported a stack-buffer-overflow when the harness read the view. One comparison fixes it. The unit test that was supposed to cover this case decoded a 26-byte PREFIX of a packet whose header named an 8-byte connection ID and passed only because of the underflow; it now BUILDS the shortest legal Retry and asserts the prefix is refused. |
@@ -7928,7 +7928,7 @@ executables and its own output says "linked, not run" so nobody reads it as more
 `C99/scripts/check-windows-wine.sh` now executes all of them through Wine and reports the aggregate.
 
 **Measured, in an `ubuntu:24.04` container on the VPS with the mingw cross-build: 84 test executables RAN, 82
-passed, 2 failed, 0 hung, and the reported checks sum to 89,099.** It is the first time this tree has executed on
+passed, 2 failed, 0 hung, and the reported checks sum to 89,099** (corrected 2026-09-16: the runner's summing never matched anything, so both that figure and 91,674 were hand-added; the measured total is 64,900 — see the `F-repo-ops-22` addendum). It is the first time this tree has executed on
 a Windows target at all.
 
 **The two failures are the point of the exercise.** `test_runtime_udp` fails 6 of 177 and they are the `WT-36`
@@ -8092,8 +8092,8 @@ puts `MSG_PEEK` in the structure. The extension is optional, so a provider witho
 nothing runs is a fallback nobody has tested, `tests/windows/test_windows_udp.c` drives **both** paths against a
 real pair of loopback sockets (122 checks), registered only where `WIN32` is true.
 
-**Evidence.** Whole Wine suite: **85 test executables ran, 85 passed, 0 failed, 0 hung, 91,674 checks** (was 84
-run, 82 passed, 2 failed, 89,099 checks). With the fallback compiled OUT so that only `WSARecvMsg` can answer:
+**Evidence.** Whole Wine suite: **85 test executables ran, 85 passed, 0 failed, 0 hung** (quoted as 91,674
+checks at the time; corrected 2026-09-16 to **64,900** — was 84 run, 82 passed, 2 failed, 89,099 checks, also hand-added; see the `F-repo-ops-22` addendum). With the fallback compiled OUT so that only `WSARecvMsg` can answer:
 `test_runtime_udp` **177 of 177** and `test_quic_connection` **2276 of 2276** -- which is what makes "the
 documented prototype works" a measurement rather than a reading of the documentation. POSIX unchanged: 97 of 97
 CTest on macOS 26, and the Windows build still links 91 PE32+ executables plus a shared library.
@@ -8203,7 +8203,7 @@ approval).
 
 ## Audit 2026-09-15 — CLOSED (final)
 
-All 106 ledger entries are terminal: **97 fixed and verified, 9 done, 0 open, 0 blocked** (the count grew from 105 by the owner-requested Swift-on-Linux row `F-repo-ops-20` below; one of the nine DONE rows, `F-swift-line-security-05b`, was first rejected with a recorded measurement and then implemented at the owner's request).
+All 108 ledger entries are terminal: **99 fixed and verified, 9 done, 0 open, 0 blocked** (the count grew from 105 by the owner-requested Swift-on-Linux row `F-repo-ops-20`, and then by the two defects the first real CI run on `main` found in the audit's own CI additions (`F-repo-ops-21`, `F-repo-ops-22`), all three below; one of the nine DONE rows, `F-swift-line-security-05b`, was first rejected with a recorded measurement and then implemented at the owner's request).
 The audit brief's Phase A-E are complete, and the work is **on `main`**: landed at `6607d71` (owner-directed
 after Phase E passed) and merged again at `edfc57a` when `main` moved underneath it — see *Landed on `main`*
 at the end of this section. Nothing was ever committed to `main` while the audit was running.
@@ -8317,3 +8317,58 @@ warnings**; `swift test --package-path Swift` green; C99 Ninja/Release build and
 operator-visible changes; before the landing the audit had not touched either, which only mattered once the work
 reached `main`. `audit/2026-09-15` is fast-forwarded to the landing commit, so branch and `main` are identical and
 there is no divergence to reconcile later.
+
+### The first real CI run on `main` found two defects in the audit's own CI additions (`F-repo-ops-21`, `F-repo-ops-22`)
+
+Pushing the audit to `main` ran CI on this tree **for the first time**: a push to the audit branch triggers
+nothing (the workflows run on `main` and on pull requests), so every check the audit added had only ever been
+run by hand. It failed immediately — all four C99 jobs, at the same step — and running by hand the step CI never
+reached found a second defect. Both are in the audit's own CI additions rather than in the product, and both are
+fixed and re-measured rather than waived.
+
+**`F-repo-ops-21` (S2): the Windows cross-compile sweep named its private include directories by hand.** The
+audit's F-28 test (`C99/tests/unit/test_time.c`) includes the private `src/core/time_internal.h`, and
+`C99/tests/CMakeLists.txt:118` gives that test the include directory — so every CMake build and the local 97/97
+`ctest` run were green while the sweep, which keeps its own `-I` list, could not see the header:
+`time_internal.h: No such file or directory`. The sweep now scans every `src/*/` directory that holds a header
+instead of naming them, so a new module cannot break it, and asserts first that no two private headers share a
+basename — a flat include path cannot address those, and the message names the directory form to use rather than
+letting one module's header be compiled in another's place. Re-measured on the VPS with mingw-w64 GCC 14-win32:
+**76 library sources and 108 test/app sources compile with 0 warnings**; the link then produces **91 PE32+
+executables and 1 shared library**.
+
+**`F-repo-ops-22` (S2): the Wine runner's check total was always zero, and the number three documents quoted was
+never one it produced.** `check-windows-wine.sh` summed each binary's last line with a `$`-anchored pattern, and a
+Windows binary writes text-mode stdout as CRLF, so `od -c` shows `passed\r\n` and the anchor matched nothing. The
+runner printed
+
+```
+windows wine: ran 85 test executable(s) -- 85 passed, 0 failed, 0 hung, 0 checks
+windows wine: 85 executable(s) printed no check total (a hang or a load failure)
+```
+
+and exited 0 — a false pass of exactly the shape `F-25` closed one level down, with a diagnostic that blamed a
+hang. Measured at the commit that added the summing (`a2d995e`), the output is identical, so the summing never
+worked once; the `91,674` it was added to produce was hand-added and had spread to `C99/docs/PORTABILITY.md`,
+`C99/scripts/score-matrix.sh` and `C99/IMPLEMENTATION_PLAN.md`, contradicting the tree's own figures (the README
+carried **64,731** checks over 84 programs locally, and this round measures **64,778** natively on Debian 13). No
+executable was missing from the sum: the 86th file under `tests/` is `fuzz_smoke.exe`, which prints an input
+count, not a check total. The output is now read through `tr -d '\r'` before the anchored pattern, and a binary
+that exits 0 without printing a total **fails** the run — the floor `F-25` put in `WT_TEST_MAIN_END`, at the
+wrapper level. Re-measured on the VPS against a mingw cross-build of `main`:
+
+```
+windows wine: ran 85 test executable(s) -- 85 passed, 0 failed, 0 hung, 64900 checks
+```
+
+cross-checked by an independent sum over the same output files (64,900; exactly one matching line per binary) and
+against a native Debian 13 build (**84 programs, 64,778 checks**). The four documents now carry the measured
+numbers with the host named, and `PORTABILITY.md` keeps a correction note quoting the old figure and how it was
+measured. The numbers quoted in the `WT-199`/`WT-134` rows and the Windows addenda above are corrected in place
+for the same reason.
+
+**What this says about the audit**: its ledger is honest about its own gates — 108 entries, **99 fixed and
+verified, 9 done, 0 open, 0 blocked** — and the two rows added after the landing are its CI gates finding the
+audit's own work rather than the product's. Verified on the pushed tree: `swift format lint --strict`,
+`check-manifest-sync.sh`, `check-target-imports.sh`, `swift test` **360 tests / 0 failures / 0 warnings**, C99
+native build + `ctest` **97/97**.
