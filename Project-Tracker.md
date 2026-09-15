@@ -8203,7 +8203,7 @@ approval).
 
 ## Audit 2026-09-15 — CLOSED (final)
 
-All 105 ledger entries are terminal: **97 fixed and verified, 7 done, 1 rejected with recorded measurement, 0 open, 0 blocked.**
+All 106 ledger entries are terminal: **97 fixed and verified, 9 done, 0 open, 0 blocked** (the count grew from 105 by the owner-requested Swift-on-Linux row `F-repo-ops-20` below; one of the nine DONE rows, `F-swift-line-security-05b`, was first rejected with a recorded measurement and then implemented at the owner's request).
 The audit brief's Phase A-E are complete on branch `audit/2026-09-15` (a PR to `main` is the only remaining step, on the
 owner's call; nothing was ever committed to `main` by this audit).
 
@@ -8246,3 +8246,29 @@ implementation, and it is done on `audit/2026-09-15` at `0ace51f` (8 files, +582
   fails to build the new calls (`has no member 'acceptUnidirectionalStream'`) and a behavioural probe shows the old
   runtime retaining a post-establishment unidirectional stream with no consumer (queued 2 -> 3); the
   `F-swift-line-security-03` ceiling still refuses with `refusedQueueFull(limit: 16)` when nobody accepts.
+
+### Follow-up (owner-requested): Swift 6.4 on the VPS, and the Linux boundary measured (`F-repo-ops-20`)
+
+The owner asked for Swift 6.4 from swift.org on the VPS. It is installed there behind PGP verification
+(`swift-6.4.0-RELEASE-debian13.tar.gz`, sha256 `b6239474…`, `GOODSIG` from the *Swift 6.x Release Signing
+Key*, `52BB7E3DE28A71BE22EC05FFEF80A866B47A981F`), extracted to `/opt/swift-toolchains/swift-6.4.0-RELEASE-debian13`
+behind a version-independent `swift-6.4` symlink; Swift 6.3.2 is left in place. The install is reproducible from
+one command block in `AUDIT/environment.md`.
+
+The useful part is what it turned a claim into. Phase E recorded "Swift is Mac-only (Network.framework) and
+cannot run there" and this page said "no Linux … cross-platform Swift runtime support" — neither was measured,
+because the VPS had only a 6.3.2 Debian-12 build and no target of this package had ever been compiled on Linux.
+With the mandated toolchain in place, a per-target build of a fresh clone gives the boundary exactly:
+
+| Result | Targets | Missing module |
+| --- | --- | --- |
+| **PASS, 0 warnings** | `WebTransportQUICCore`, `WebTransportHTTP3Core` | — (Foundation only) |
+| FAIL | `WebTransportUDPApple`, `WebTransportLoopbackTestSupport` | `Darwin` |
+| FAIL | `WebTransportCryptoApple`, `WebTransportTLSCore`, `WebTransportTestSupport` | `CryptoKit` |
+| FAIL | `WebTransportSecurityShim`, `WebTransportNetworkRuntime`, `WebTransport`, `WebTransportCLIConformance` | `CoreFoundation` via the shim's C header |
+
+So **two of eleven** library targets are Linux-portable, and they compile clean there under warnings-as-errors and
+strict memory safety; both whole-package builds fail. `Known-Limitations.md` now carries the measurement, and
+`AUDIT/phaseE.md` says precisely how much of the Swift product a Linux host can carry. **No Linux CI leg was
+added**: the portable surface is two targets with no test target of its own, so that is a separate design decision
+rather than a YAML edit. Ledger: **106 entries — 97 fixed-and-verified, 9 done, 0 open, 0 blocked.**
