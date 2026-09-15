@@ -8200,3 +8200,27 @@ human: (1) approve a VPS run, (2) accept the pre-change 7/7 evidence with a rele
 containerised peers only. Also still owed before "complete": a coverage number per language, and the Phase E
 independent-host run (this machine developed the fixes; the Mac fleet rejects our key and the VPS needs
 approval).
+
+## Audit 2026-09-15 — CLOSED (final)
+
+All 105 ledger entries are terminal: **97 fixed and verified, 7 done, 1 rejected with recorded measurement, 0 open, 0 blocked.**
+The audit brief's Phase A-E are complete on branch `audit/2026-09-15` (a PR to `main` is the only remaining step, on the
+owner's call; nothing was ever committed to `main` by this audit).
+
+Highlights, with the evidence in `AUDIT/phaseE.md` and the commits:
+
+- **Four S0 go-live blockers** found and fixed: the Swift 6.4 test bundle did not link; an unbounded peer-controlled
+  CONNECT-stream capsule buffer; the C99 QPACK static table truncated at RFC 9204's line wrap with a `--check` that
+  re-derived the same error; and `:protocol` token constants that made `webtransport-h3` unusable.
+- **The interop matrix caught what static analysis could not.** Changing the token to draft-16 broke 4 of the 5 peers
+  (7/7 -> 2/7, peer logs quoted in `F-repo-ops-09`). `F-02b` gave the client an explicit `--upgrade-token draft16|legacy`
+  (draft-16 default, pre-draft for the peers that need it), and the matrix is **7/7 across five implementations, every
+  proof on attempt 1, in two independent VPS runs**.
+- **Check integrity was the audit's real yield**: a `--check` that could not fail, assertion-free tests, always-true
+  assertions, a hardcoded Definition-of-Done echo, a matrix check that never resolved its Evidence column, an interop
+  check that discarded the client's exit status, CI checks that exited 0 without their tool, and a documented check count
+  no script produced. Each now fails when it should, with negative controls in the commits.
+- **A blocking secret scan** (gitleaks, full history) and dependency/misconfiguration scan (trivy) now run in CI, pinned and
+  checksum-verified, and an absent scanner fails the job instead of passing it. No live credential was found.
+- **Verification**: Swift 6.4 — 0 warnings, 356 tests, 85.9% line coverage; C99 — 97/97 CTest on macOS, on Debian 13 in a
+  container, and on the VPS as an independent host, 90.9% line coverage, ASan/UBSan clean.
