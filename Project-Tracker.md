@@ -8139,3 +8139,28 @@ use-after-free or double-free to have), the QUIC core's peer-reachable bounds ch
 nonce construction against RFC 8448 and RFC 9001, constant-time comparisons on every tag and secret, no
 reachable certificate-validation bypass, and two million random or mutated TLS inputs through every parser
 under ASan and UBSan without an out-of-bounds read.
+
+## Audit 2026-09-15 — pre-production audit (Swift 6.4 first, then C99)
+
+The repository is under a pre-production audit required by the audit brief (Phases A-E, §0-§12). **All audit
+work happens on branch `audit/2026-09-15`** (the brief forbids committing to `main`; the repository's earlier
+"commit to main" instruction is superseded and the conflict is recorded in the ledger). The durable state is
+in the repository: `AUDIT/ledger.md` (+ `AUDIT/ledger.json`), `AUDIT/environment.md`, `AUDIT/inventory.md`,
+`AUDIT/baseline.md`. **The ledger wins on any conflict with this page.**
+
+Phase A result (baseline, before any change):
+
+- **S0 `A-0001` — the Swift test bundle does not LINK on Swift 6.4 / Xcode 27.** `swift build --build-tests`
+  fails under BOTH manifests: `Undefined symbols for architecture arm64`, six `WebTransportTLSCore` decoders
+  referenced from `WebTransportHTTP3CoreTests`'s `PeerInputFuzzTests.o`, because that test target imports
+  `WebTransportTLSCore` without declaring it. Consequence: **there is no Swift test result at all on the
+  mandated toolchain** — the regression yardstick cannot be taken until this is fixed.
+- `A-0002` S2 committed CMake build output (`build/`) at the repository root.
+- `A-0003` S2 two Swift manifests (`WebTransport` 18 targets vs `WebTransportSwift` 21) whose agreement CI
+  claims to check.
+- `A-0004` S1 25 Swift warnings where §1 mandates warnings-as-errors.
+- `A-0005` S3 `swift-tools-version: 6.3` against the mandated Swift 6.4.
+- **C99 baseline: 97 of 97 CTest green** (unchanged, confirmed on the audit branch).
+- BLOCKED: `valgrind` has no arm64-macOS build; the equivalent is ASan/LSan+UBSan in a Debian container.
+
+Open audit tasks are listed in `AUDIT/ledger.md`; this page mirrors the S0/S1 and blocked items above.
