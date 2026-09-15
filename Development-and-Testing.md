@@ -1,6 +1,6 @@
 # Development and Testing
 
-The project uses SwiftPM and Swift Testing on macOS 26 with Xcode 26.6 or later and Swift 6.3.3 or later. Both manifests use Swift language mode 6. Run commands from the repository root unless a section says otherwise.
+The project uses SwiftPM and Swift Testing on macOS 26 with Xcode 27 or later and Swift 6.4 or later. Both manifests use Swift language mode 6 and declare `swift-tools-version: 6.4`; `Swift/check-toolchain.sh` defaults to the same floors and CI passes them explicitly. Run commands from the repository root unless a section says otherwise.
 
 ## Build
 

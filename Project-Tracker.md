@@ -8204,8 +8204,9 @@ approval).
 ## Audit 2026-09-15 — CLOSED (final)
 
 All 106 ledger entries are terminal: **97 fixed and verified, 9 done, 0 open, 0 blocked** (the count grew from 105 by the owner-requested Swift-on-Linux row `F-repo-ops-20` below; one of the nine DONE rows, `F-swift-line-security-05b`, was first rejected with a recorded measurement and then implemented at the owner's request).
-The audit brief's Phase A-E are complete on branch `audit/2026-09-15` (a PR to `main` is the only remaining step, on the
-owner's call; nothing was ever committed to `main` by this audit).
+The audit brief's Phase A-E are complete, and the work is **on `main`**: landed at `6607d71` (owner-directed
+after Phase E passed) and merged again at `edfc57a` when `main` moved underneath it — see *Landed on `main`*
+at the end of this section. Nothing was ever committed to `main` while the audit was running.
 
 Highlights, with the evidence in `AUDIT/phaseE.md` and the commits:
 
@@ -8228,7 +8229,7 @@ Highlights, with the evidence in `AUDIT/phaseE.md` and the commits:
 ### Follow-up (owner-requested): `F-swift-line-security-05b` implemented
 
 The audit had rejected this one as a feature rather than a bounded fix; the owner asked for the proper
-implementation, and it is done on `audit/2026-09-15` at `0ace51f` (8 files, +582):
+implementation, and it is done on `audit/2026-09-15` at `0ace51f` (8 files, +582; on `main` since the landing):
 
 - **New public API**: `WebTransportSession.acceptUnidirectionalStream(maximumInitialBytes:) async throws ->
   WebTransportUnidirectionalStream`, and the runtime equivalent on `WebTransportNetworkSession` returning
@@ -8272,3 +8273,47 @@ strict memory safety; both whole-package builds fail. `Known-Limitations.md` now
 `AUDIT/phaseE.md` says precisely how much of the Swift product a Linux host can carry. **No Linux CI leg was
 added**: the portable surface is two targets with no test target of its own, so that is a separate design decision
 rather than a YAML edit. Ledger: **106 entries — 97 fixed-and-verified, 9 done, 0 open, 0 blocked.**
+
+### Landed on `main` — `6607d71`, then `edfc57a`
+
+The owner asked for a full sync ("push all to git so the code is in sync"), which is the repository's standing
+instruction reasserting itself now that the audit is closed, so the audited branch was **merged into `main`**
+rather than left for a PR: `git merge --no-ff audit/2026-09-15` at `6607d71`, after re-running both suites on the
+merged tree. One conflict: `.github/traffic.json`, the "Views (14d)" badge's committed data source, was deleted by
+`F-repo-ops-14` and **hand-refreshed on `main`** by `b526c9e` (`"message": "18"` → `"56"`, no body, authored by
+hand). That manual edit is exactly the hand-maintenance the finding describes, so the deletion stands — a live
+shield endpoint is the honest way to bring the badge back.
+
+**The push was then rejected, and that is the useful part: `main` had moved.** node4 pushed three commits
+(`15d37bf`, `21e7bce`, `0255595`) that had independently done part of the same work — the Swift 6.4 test-bundle
+link failure the audit filed as `A-0001`, and the 12 redundant `unsafe` effect markers it filed as `A-0004` — and
+went further by **raising the toolchain baseline itself**: `swift-tools-version: 6.4` in both manifests,
+`Swift/check-toolchain.sh` at Swift 6.4 / Xcode 27, the three macOS jobs on the `xcode-27` image. Two independent
+sessions converged on the same defects; the second merge (`edfc57a`) resolved six files on their merits:
+
+- **`swift-tools-version` 6.4 in both manifests**, with a comment recording that it **supersedes `A-0005`** —
+  not that `A-0005` was wrong. That row asked for 6.3 to be revisited when the documented 6.3.3 / Xcode 26.6
+  development floor moved, and node4 moved the floor. The floor and the mandate are now one toolchain.
+- **`Swift/check-toolchain.sh`**: the overridable floors stay, the default moves to 6.4 / 27.0, and the header no
+  longer documents a split between the development floor and the mandate.
+- **`swift-ci.yml`**: the audit's job name and `F-repo-ops-01` comment win (the toolchain is what the job exists to
+  assert; `runs-on: xcode-27` on both sides), and the two toolchain steps collapse into one, because the bare
+  `check-toolchain.sh` call was only distinct while its default was the older floor.
+- **`QUICUDPPort.swift`**: the audit's reused receive buffer wins (`F-swift-perf-tests-05` — no fresh zero-filled
+  65,535-byte allocation per datagram, and the iovec length is the request's bound, not the buffer's capacity),
+  while node4's removal of the redundant `unsafe` marker on `withUnsafeMutableBytes` is kept.
+- **`CHANGELOG.md`**: the audit's paragraph and entries stay; the audit's now-obsolete "stays at 6.3" bullet is
+  replaced by node4's toolchain-baseline and CodeQL bullets in the same `Changed` section.
+
+The audit's own format gate then caught a real mistake in that hand resolution — `TrailingComma` on the dependency
+line in both manifests — fixed in `1f7ee98`. That is `A-0007`'s gate working on the very change that landed it.
+
+**Verified on the integrated tree before the push** (not carried over from the branch): `swift format lint
+--strict` clean; `check-manifest-sync.sh` 19 shared targets agree; `check-target-imports.sh` 42 targets, 202
+imports covered; `swift build --build-tests` and `swift test` on the root package **360 tests, 0 failures, 0
+warnings**; `swift test --package-path Swift` green; C99 Ninja/Release build and `ctest` **97/97**, 0 warnings.
+
+`CHANGELOG.md`'s `[Unreleased]` section and this wiki's [[Changelog|Changelog]] now carry the caller- and
+operator-visible changes; before the landing the audit had not touched either, which only mattered once the work
+reached `main`. `audit/2026-09-15` is fast-forwarded to the landing commit, so branch and `main` are identical and
+there is no divergence to reconcile later.

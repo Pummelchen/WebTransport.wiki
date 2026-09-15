@@ -4,7 +4,7 @@ This page defines the current boundary of the reference implementation.
 
 ## Platform
 
-- The active runtime requires macOS 26, Xcode 26.6 or later, Swift 6.3.3 or later, Network.framework, Apple Security, CryptoKit, and Darwin APIs.
+- The active runtime requires macOS 26, Xcode 27 or later, Swift 6.4 or later, Network.framework, Apple Security, CryptoKit, and Darwin APIs.
 - Published command-line artifacts are Apple Silicon Mach-O binaries.
 - The project does not currently provide Linux, Windows, browser, or cross-platform Swift runtime support. This boundary is **measured**, not assumed: on the VPS with the mandated Swift 6.4 on Debian 13, exactly two of the eleven Swift library targets compile — `WebTransportQUICCore` and `WebTransportHTTP3Core`, the two wire-format cores — and the other nine each fail on a named Apple module (`Darwin` for the UDP and loopback-test-support targets, `CryptoKit` for the crypto and TLS targets, and `CoreFoundation` through the `WebTransportSecurityShim` C header for the shim and everything above it, including the public `WebTransport` target). The portable path in this repository is the `C99/` implementation, not the Swift one.
 
