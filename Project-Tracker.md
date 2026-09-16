@@ -8389,3 +8389,56 @@ table at `8864f00`.
   Windows 11 MSVC; Windows 11 Clang-CL). CI runs macOS Clang, two Ubuntu 24.04 legs, mingw/Wine and MSYS2 MINGW64
   (not yet enforced). Debian 13 is measured in a container and on the VPS but is not a CI leg, and the Windows legs
   are GCC, not MSVC or Clang-CL.
+
+## Release 1.4.0 — cut 16 September 2026 (`509fa91`, tag `1.4.0`)
+
+The first release cut under `RELEASE.md`, and the first whose assets are an archive rather than the two
+loose binaries. Published at <https://github.com/Pummelchen/WebTransport/releases/tag/1.4.0>.
+
+**What it carries.** The pre-production audit (108 findings, 99 fixed and verified), the receive-only
+unidirectional-stream API, the capability and bound corrections, and the toolchain baseline at Swift 6.4 /
+Xcode 27. The C99 library is built and tested but **not** in this release; the notes say so.
+
+**Identity, now single-sourced.** This was the release's first blocker: Part 2 said the lockstep "is not
+landed yet" and that `main` had no in-repo version at all. `VERSION` at the repository root is now the one
+authoritative value (1.4.0), mirrored in `C99/include/webtransport/version.h` and
+`Swift/Sources/WebTransport/WebTransportVersion.swift`, with `Swift/check-version-sync.sh` (bump: `--write`)
+and the C99 CMake configure failing on a mismatch. Both libraries therefore carry the same number: the C99
+side moves from pre-1.0 `0.1.0` to 1.4.0. `WT_ABI_VERSION` and the protocol draft are separate axes and did
+not move. Each new gate was broken on purpose before being trusted (mirror mismatch, malformed `VERSION`,
+header mismatch) and each failed as intended.
+
+**The two defects the audit's own CI found, fixed here.** `F-repo-ops-21`: the Windows cross-compile sweep
+named its private include directories by hand, so the first real CI run on `main` failed on the audit's own
+F-28 test — the sweep now derives them from the tree and asserts no two private headers share a basename.
+`F-repo-ops-22`: the Wine runner's check total was summed with a `$`-anchored pattern against CRLF output, so
+it reported `0 checks` for all 85 executables while the documents quoted a hand-added 91,674; the parse reads
+through `tr -d '\r'` now, a missing total fails the run, and the measured total is 64,900.
+
+**One gate failure found while cutting it.** `check-cppcheck.sh` failed on `src/http3/driver.c:212`
+(`uninitvar` on `prefix`): a false positive in behaviour, because `uni_prefix_length` returns before reading
+when `have == 0`, but a real gate failure. Fixed by initialising the 16-byte buffer rather than by weakening
+the check; the gate was clean on 2026-09-13 and the code that broke it landed afterwards, so the audit's
+"cppcheck clean" claim had gone stale.
+
+**Gates, all green on the tagged commit.** `check-toolchain.sh 6.4 27.0`; `check-manifest-sync.sh` (19 shared
+targets); `check-version-sync.sh`; `check-api-compatibility.sh`; `check-target-imports.sh` (42 targets / 202
+imports); `swift format lint --strict`; `swift test` **360 tests, 0 failures**; the same under **ASan** (360)
+and **TSan** (338, the CI job's exclusions); C99 `build-and-test.sh --all` **97/97** in Debug, Release and
+ASan+UBSan with 0 warnings; `check-vectors`, `check-matrix` (91 symbols), `check-portability`,
+`check-static-analysis` (94 sources, no findings), `check-cppcheck`, `check-package`, `check-workflows.py`;
+and the Windows legs — platform and link **on the release host** (mingw-w64 14.0.0 / GCC 16.2.0: 76 library
+and 108 test/app sources compile, 91 PE32+ executables and one shared library link) and the Wine suite on the
+**Linux host the enforced CI leg uses** (**85 executables, 85 passed, 64,900 checks**), because every
+Homebrew Wine cask is Gatekeeper-disabled and no unsigned Wine build was improvised for a release.
+
+**Assets, verified after publishing.** `WebTransport-swift-1.4.0-macos-arm64.tar.gz` (1,651,355 bytes) and
+`WebTransport-swift-1.4.0-macos-arm64.tar.gz.sha256`; the published body quotes
+`37068c750352b53f812b4d005aa096e949921aa74dbf3319b7ce838464acbe33`, which is what the `.sha256` asset
+contains. Re-downloaded and re-checked: the archive's digest verifies, both binaries report `arm64` to
+`lipo -archs`, and the archive's own `SHA256SUMS` verifies. The dry run's digest was different — publishing
+rebuilds — which is why neither is copied into the notes.
+
+**Owed to the master, not fixed here.** `RELEASE.md` and `AGENTS.md` are generated copies (Part 1 §1.10), so
+they were not hand-edited: both still say the lockstep is unlanded and that `main` has no in-repo version.
+The `TinyTitan` master (`docs/release-rules.md`, Part 2) needs that updated and re-deployed.
