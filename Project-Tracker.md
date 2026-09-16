@@ -60,7 +60,7 @@ ever appears elsewhere, these win and the other one should be folded in.
 This is the **only** project tracker for the repository. If a second list of tasks
 ever appears elsewhere, this page wins and the other one should be folded into it.
 
-**Current release: [1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8)**, published 13 September 2026 from commit `13d29fd`, with Swift CI green on the tagged revision, both conformance suites passing on the published binaries, and reproducible artifacts verified against their published checksums. It is a defect-fix release for issue #24: a peer that FINs an inbound stream before writing a byte was reported as an internal truncation rather than as the peer behaviour it is (`WT-101`). Nothing in this list is a blocker for it; the open items below are future work.
+The current release is stated at the top of this page; the 1.3.8 entry that used to sit here was a session handover that had gone stale, and its content is in the page history.
 
 - A row leaves **Open work** when the change is merged to `main` and the
   documentation is updated, and moves to **Resolved**.
@@ -74,12 +74,12 @@ ever appears elsewhere, this page wins and the other one should be folded into i
   - Numbers are never reused and never renumbered. An answered question moves to
     **Resolved** like anything else rather than being deleted, so the numbering stays
     contiguous and the answer is still findable later.
-- **A row's STATUS is the second column**, and it is the only thing a reader has to look at to tell a parked row
-  from a finished one: `open`, `answered` (the question was settled by reading something), or `closed at <sha>` /
-  `closed by decision`. It exists because WT-79 read as an open P2 for months of rounds after `6496ad6` landed it:
-  its closure was a sentence at the end of a Note longer than most addenda, and nothing that greps for "Closed"
-  could see it. The column carries what the row's own text already said, and a row that closes gets the value in
-  the same edit as the addendum that closes it (WT-174).
+- **A row's STATUS is the second column**, and since the split it is `open` for everything in a table — a
+  finished row leaves the table entirely (its closure is recorded in the history on its page) and is never
+  marked closed in place. This column exists because WT-79 read as an open P2 for months of rounds after
+  `6496ad6` landed it: its closure was a sentence at the end of a Note longer than most addenda, and nothing
+  that greps for "Closed" could see it. A row that closes is removed in the same edit as the addendum that
+  closes it (WT-174), so every row present is live work.
 - **The wiki has no CI**, so the column is a convention rather than a checked invariant. The addendum at the end of
   this page is the index for the same reason, and the two are meant to agree: a closure is recorded in both.
 - **Unknown problems belong here too.** Anything noted but not understood — a
@@ -174,12 +174,13 @@ what the handing-over session believed; the addendum records what the next one f
    then decide whether the `RUNNING` half of the criterion is reachable in CI at all. If it is not, that is a
    *demonstrated* blocker with the container recipe and the log as evidence, which is what the DoD wants recorded
    instead of a claim.
-4. **The DoD's two partial criteria remain host-dependent**: the FreeBSD and Windows CI *runners* GitHub does not
-   provide, and the VPS five-implementation interop matrix (three peers run in containers here; the other two are
-   not containerized). Both are recorded in `scripts/score-matrix.sh`'s output and in `Implementation-Status`.
-5. **Smaller open rows**: `WT-1` (the Swift codec's Retry integrity tag is never verified -- needs an API
-   decision), `WT-39` (XAIOS's 16-listener registry, XAIOS side), `WT-153`/`WT-134`/`WT-135` as above, and the
-   three Swift hardening files named as the next audit candidates in the WT-181 addendum.
+4. **The DoD's remaining partial criterion is host-dependent**: the FreeBSD CI *runner* GitHub does not provide,
+   plus the plan's MSVC and Clang-CL Windows variants. The VPS five-implementation interop matrix is closed. Both
+   are recorded in `scripts/score-matrix.sh`'s output and in `Implementation-Status`.
+5. **Smaller open rows**: `WT-249` (the CONNECT-stream capsule/DATA-frame question, which needs an external peer
+   to settle), `WT-251` (whether the peer's SETTINGS payload reaches the C99 session's flow-control
+   configuration), `WT-191` and `WT-197` (both **unfixed** -- see the Phase F addendum), `WT-39` (XAIOS's
+   16-listener registry, XAIOS side), and `WT-153` as above.
 
 ### Environment facts a fresh clone needs
 
@@ -525,3 +526,50 @@ each with a `.sha256` — with each body line equal to the digest in its own `.s
 re-downloaded and re-checked; every Mach-O `arm64`; both Swift binaries run; and all three C99 tools run
 **from the unpacked archive**, reporting `C99 implementation 1.4.0`. Ledger: **111 entries — 102 fixed
 and verified, 9 done, 0 open, 0 blocked.**
+
+## The third audit pass (Phase F), and what it closed
+
+The repository's **third audit pass** ran after 1.4.0 shipped: two independent read-only agents over a frozen
+tree, one on the Swift package and one on the C99 library, with the reports committed verbatim. The pass is
+indexed by `AUDIT/phaseF.md`, and its two reports are
+[`AUDIT/third-pass-swift.md`](https://github.com/Pummelchen/WebTransport/blob/main/AUDIT/third-pass-swift.md)
+(135 lines, `SWAUD-1`…`SWAUD-7`) and
+[`AUDIT/third-pass-c99.md`](https://github.com/Pummelchen/WebTransport/blob/main/AUDIT/third-pass-c99.md)
+(399 lines, `CAUD-1`…`CAUD-16`). Twenty-five findings were fixed across six commits — `a312253`, `9d13d19`,
+`5818448`, `a31b0dc`, `59cb125` and `4a50c21` — and each carries before/after evidence in `AUDIT/ledger.json`
+under an id of the form `F-audit3-<WT row number>` (28 `DONE` entries: the 25 fixed findings plus the `WT-222` review closure, which is a tracker row the read of all 3381 lines finished rather than a finding of its own).
+
+**The tracker rows it closed, with where each is recorded:**
+
+| Row | Closed by | Recorded on |
+| --- | --- | --- |
+| `WT-1` — the Swift Retry Integrity Tag is never computed or verified | `5818448` | [[Project Tracker — Swift\|Project-Tracker-Swift]] |
+| `WT-222` — the line-by-line runtime review is unfinished | `a31b0dc` (all 3381 lines read; the source of `WT-244`…`WT-248`) | [[Project Tracker — Swift\|Project-Tracker-Swift]] |
+| `WT-224` — the native Windows CI leg is advisory | `a312253` (plus the `F-repo-ops-26` staging race in the same commit) | [[Project Tracker — C99\|Project-Tracker-C99]] |
+| `WT-225` — no Debian 13 CI leg | `a312253`; the leg's own `libc6-dev` fix is `59cb125` | [[Project Tracker — C99\|Project-Tracker-C99]] |
+| `WT-226` — the root README says Phase 10 is "under way" | `a312253` | [[Project Tracker — C99\|Project-Tracker-C99]] |
+
+**Rows filed by the pass, both open:** `WT-249` (`SWAUD-6`, **suspected/unverified** — CONNECT-stream capsules
+are raw stream bytes where RFC 9114 §4.4 permits only DATA frames; no external peer was reachable, and the
+recorded 7/7 interop evidence and the C99 library use the raw form) on the Swift page, and `WT-251` (the C99
+agent's one `unfinished` item — what consumes the peer's HTTP/3 SETTINGS payload in the shipped tools) on the
+C99 page.
+
+**Open work now, summed across the three pages: 10 rows** — this page **1** (`WT-196`, the VPS interop
+certificate), [[Project Tracker — Swift\|Project-Tracker-Swift]] **5** (`WT-85`, `WT-191`, `WT-197`, `WT-221`,
+`WT-249`) and [[Project Tracker — C99\|Project-Tracker-C99]] **4** (`WT-39`, `WT-153`, `WT-223`, `WT-251`).
+Nothing else is open. `WT-191` and `WT-197` remain **UNFIXED** — the third pass did not address either and does
+not claim to have.
+
+**CI evidence for the pass:** C99 run **35111066674** on `3ca9720` — **all six jobs success**, including the
+newly enforced `windows-native` (MSYS2 MINGW64) and the new `Debian 13 (trixie, gcc)` leg, after that leg's
+first run failed on a missing `libc6-dev` (`Scrt1.o`/`crti.o`) and was fixed in `59cb125`. Swift CI on
+`a31b0dc` was green. Local: Swift **369 tests in 7 bundles, 0 failures** under the CI's strict flags, with
+`--sanitize=address` and `--sanitize=thread --skip CLIProcess --skip ReleaseArtifacts` both exit 0; C99
+**97/97 in Debug, Release and ASan+UBSan**, cppcheck clean and Clang Static Analyzer over 94 sources with no
+findings.
+
+**The pass's honest gaps**, recorded rather than papered over: the C99 Wine suite still cannot be *run* on this
+host (Wine is not installable here), so the Windows behaviour claim rests on the CI Wine leg; there is no
+FreeBSD or non-CI Debian-13 host (`WT-223`); and no external interop peer was reachable, which is why `WT-249`
+stays open. It did close the Swift ASan/TSan gap and the missing Debian-13 leg.

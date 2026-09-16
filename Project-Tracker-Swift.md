@@ -16,15 +16,14 @@ defects and questions found on the runtime and wire path, and the rounds that cl
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-1 | open | P2 | transport | The Retry Integrity Tag is never computed or verified, so a caller that treats `decode` as validation will accept a forged Retry packet. RFC 9001 section 5.8 requires the tag to be checked, and the packet type does not retain the original Destination Connection ID it would need as associated data. | Needs an API decision: verifying the tag requires the original DCID, so the type or its decode signature has to carry it. Not a small change, and the shipped runtime uses Network.framework's QUIC rather than this codec. |
 | WT-191 | open | P2 | swift, tests, ci | `pkcs12WithRSAIdentityStillResolvesAfterTheExceptionBoundary` fails on the development host with `OSStatus -26276`, deterministically and in isolation. | **New, found while verifying WT-185, and unrelated to it.** Proven pre-existing: the identical failure reproduces on a clean `0bb6c95` worktree with no working-tree changes, and both fixture checksums match `Resources/README.md` exactly, so the bundles are intact. `SecPKCS12Import` refuses a **LibreSSL 3.3.6**-generated RSA bundle on macOS 26.6.2 here while the CI `macos-26` runners accept it, and the same bundles are RC2-40-CBC, which a Homebrew OpenSSL 3.x also declines to read. Whether the difference is the macOS build or this host's Security state is not established. Consequence: on this host the Swift suite is **307 of 308** and **286 of 287** under TSan; every other test passes. |
 | WT-197 | open | P2 | swift, transport, tests | A raw framework error still escapes through the inbound-stream and connection queues, so a bare `POSIXErrorCode` can still reach `listenerServesMoreSequentialSessionsThanTheDefaultCeiling`. | **New, found by CI on `df6d03d`** — the TSan job failed on that test with `POSIXErrorCode(rawValue: 57)` (ENOTCONN) *after* `WT-185` was closed, which is the useful part: it proves the fix was incomplete rather than wrong. `WT-185` named the error at `waitForReady`, and that path works. The remaining escapes are `InteroperableQUICConnectionQueue.dequeue` and `InteroperableQUICInboundStreamCollector.next`, which `throw failure` with whatever the framework handed them. The adversarial audit of `WT-185` predicted exactly this and the commit documented it rather than closing it; CI has now shown it is not only theoretical. The fix is to translate at those two boundaries as well — the open design question is that both are used *after* establishment too, so `connectionEstablishmentFailed` would mislabel a mid-session failure, which is why this is a row and not a one-line change. |
 | WT-221 | open | P2 | swift, transport, tests | Sessions still fail to establish under load: the peer's HTTP/3 control stream is sent and never delivered, and both ends wait until they time out — roughly 1% of sessions with every core saturated, and none observed on an idle machine. | **Recorded from the Phase 05 review, which located it**: the client is parked in `InteroperableQUICStreamQueue.next` beneath `readPeerControlStream` and the server beneath `acceptSession`, with both processes idle, so it is a lost delivery rather than slowness. A longer deadline does not help (6 s and 60 s failed at the same rate: 3/500 against 8/500), and enabling the debug log suppresses it entirely, so it cannot be observed with instrumentation on the delivery path. The cause is below this package: Network.framework can drop an inbound QUIC stream on a saturated host. |
-| WT-222 | open | P3 | swift, docs, tests | The line-by-line Phase 05 review of the Swift protocol core is unfinished: `WebTransportInteroperableNetworkRuntime.swift` has had its connection setup, accept path and inbound-stream delivery read, and the rest of it has not. | The review's method, its confirmed-and-fixed findings and the candidates it dismissed are in this page's history, under *Phase 05 — the line-by-line protocol review*. Its progress table is complete for `WebTransportSession.swift`, `QPACK.swift`, `QUICCoreState.swift` and `WebTransportTLSCore/`, and partial for the runtime file. |
 | WT-85 | open | P2 | swift, transport | A cleanly closed session leaves its QUIC connection to Network.framework: a started `NetworkConnection` cannot be cancelled — the Swift `Network` API exposes no `cancel()` — so both peers keep the connection until the peer closes it or QUIC's idle timeout expires. | Recorded while fixing the listener ceiling (`WT-84`). `maxConcurrentConnections` is counted by the runtime rather than handed to `NetworkListener.newConnectionLimit`, because that limit caps the listener's whole life rather than its concurrency. |
+| WT-249 | open | P2 | swift, transport | **Suspected, unverified** (audit `SWAUD-6`): CONNECT-stream capsules are read and written as raw stream bytes, while RFC 9114 §4.4 permits only DATA frames after CONNECT. | Third-pass audit, `AUDIT/third-pass-swift.md`. No external peer was reachable to settle it, and the repository's recorded 7/7 interop evidence and the C99 library both use the raw form, so the audit marked it suspected rather than a defect. Closing it needs an external peer or a deliberate, documented deviation; a code change on a guess would break the interop the evidence rests on. |
 
-Nothing else on this page is open. The closed rows that used to be listed here — `WT-2`,
-`WT-185`, `WT-186` and `WT-192` — are recorded in the history below and recoverable from this
+Nothing else on this page is open. The closed rows that used to be listed here — `WT-1`, `WT-2`,
+`WT-185`, `WT-186`, `WT-192` and `WT-222` — are recorded in the history below and recoverable from this
 page's git history.
 
 ## History
@@ -721,3 +720,37 @@ recorded under Method; both happened anyway.
   reachable only through it and not through the shipped runtime, which is worth
   remembering when judging severity: the blast radius is embedders, not this
   repository's own server.
+
+## Addendum: the third audit pass — Phase F (September 2026)
+
+The repository's **third audit pass** ran over the same tree, after 1.4.0 shipped, with two independent
+read-only agents — one on the Swift package, one on the C99 library. Its index is `AUDIT/phaseF.md` in the
+repository, and the two reports are committed verbatim beside it:
+[`AUDIT/third-pass-swift.md`](https://github.com/Pummelchen/WebTransport/blob/main/AUDIT/third-pass-swift.md)
+(135 lines, findings `SWAUD-1`…`SWAUD-7`) and
+[`AUDIT/third-pass-c99.md`](https://github.com/Pummelchen/WebTransport/blob/main/AUDIT/third-pass-c99.md)
+(399 lines, findings `CAUD-1`…`CAUD-16`).
+
+**On this page, the pass closed two rows and filed one:**
+
+- **`WT-1` CLOSED at `5818448`** — the Retry Integrity Tag is now computed and verified (RFC 9001 §5.8), with
+  the original Destination Connection ID carried on the packet type and on the decode signature, and
+  verification going through `AES.GCM.open` so the comparison is the platform's constant-time authentication.
+  The row had waited on exactly that API decision.
+- **`WT-222` CLOSED** — the line-by-line review of `WebTransportInteroperableNetworkRuntime.swift` is finished:
+  all 3381 lines were read, which is what produced `WT-244`…`WT-248`, `WT-249` and `WT-250`.
+- **`WT-249` FILED (open, `SWAUD-6`, suspected/unverified)** — CONNECT-stream capsules are sent as raw stream
+  bytes while RFC 9114 §4.4 permits only DATA frames after CONNECT. It stays open because no external peer was
+  reachable, and the repository's recorded 7/7 interop evidence and the C99 library both use the raw form;
+  closing it needs an external peer or a deliberate documented deviation.
+
+The rest of the pass's Swift findings are fixed and committed at `5818448` (`WT-227` Swift half, `WT-228`,
+`WT-250`) and `a31b0dc` (`WT-244`, `WT-245`, `WT-246`, `WT-247`, `WT-248`), each reproduced against a real
+loopback QUIC session by a test that failed first. Verification, run by the lead auditor: **369 tests in 7
+bundles, 0 failures** under `-warnings-as-errors -strict-concurrency=complete -require-explicit-sendable`, plus
+`--sanitize=address` exit 0 and `--sanitize=thread --skip CLIProcess --skip ReleaseArtifacts` exit 0; Swift CI
+on `a31b0dc` was green.
+
+**Open on this page now: 5 rows** — `WT-85`, `WT-191`, `WT-197`, `WT-221` and the new `WT-249`. All five were
+already open before this pass. `WT-191` and `WT-197` remain **UNFIXED**: the third pass did not address either
+and makes no claim otherwise.

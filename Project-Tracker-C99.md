@@ -17,14 +17,13 @@ conventions (numbering, severity, what "closed" means) are on [[the tracker|Proj
 | WT-39 | open (XAIOS side) | P2 | c99, transport | `NETWORK_MAX_LISTENERS` is 16 and one row serves both TCP and UDP, so sixteen concurrent endpoints of either kind exhausts it. `WT-35` made every datagram socket register one, which is what makes this reachable without anything asking for it. | **New, found while implementing WT-35 on the XAIOS side** (`webtransport` branch, commit `4ddd7d8`). The registration path logs `network: UDP listener registry full` and returns void, so a socket that is refused a row is left with no reply path and no error to the caller. QUIC's own connection counts are bounded well below sixteen in the current design, so nothing here reaches it; it is recorded because the limit is now on a path that did not ask for it. |
 | WT-153 | open | P2 | c99, interop | The C99 **server** direction is proven against one independent implementation rather than a matrix: the client direction covers every peer this repository can start, and the Phase 11 proofs are client-side. | Recorded while the interop work was closed. The container matrix and the seven Phase 11 proofs are the client direction; `pywebtransport`'s own client is the one peer that completes a session against `wt-server-c99`. |
 | WT-223 | open | P2 | c99, ci, freebsd | No CI job runs the C99 suite on FreeBSD. The platform is measured by hand (the whole suite on a real FreeBSD 15.1 kernel), so a FreeBSD-only regression cannot fail a pull request. | The plan's Phase 12 names FreeBSD as a required leg and the GitHub runners do not provide one. `WT-134` closed the portability work and measured the platform; what is missing is the job. `WT-201` is the harness dependency the first FreeBSD pass found. |
-| WT-224 | open | P2 | c99, ci, windows | The native Windows CI leg (`windows-native`, MSYS2 MINGW64 on `windows-latest`) is `continue-on-error`, so a Windows-only regression cannot fail a pull request. | The `windows-wine` leg is enforced; the native leg exists and has been seen green. Until it is enforced a Windows-only break can merge. |
-| WT-225 | open | P3 | c99, ci | The plan names **Debian 13** as a CI platform, and the Linux legs run `ubuntu-24.04`. Debian 13 is measured in a container and on the VPS rather than by the workflow. | `F-repo-ops-04` corrected the README's claim that Debian 13 was a CI platform; the leg itself is still Ubuntu. A `debian:trixie` container job would close it. |
-| WT-226 | open | P3 | c99, docs | `C99/README.md` says Phase 10 (the test port) "is under way" while the Definition-of-Done table calls the equivalent criterion met — one of the two is stale. | Recorded while cutting the 1.4.0 release. The DoD row carries the mapping walk as its evidence, so the README's sentence is the likely stale half, but which one moves is the owner's call. |
+| WT-251 | open | P3 | c99, http3, settings | **Unfinished, filed** (third-pass audit): what, if anything, consumes the peer's HTTP/3 SETTINGS payload in the shipped tools. | The audit's grep `wt_http3_settings_parse` / `WT_HTTP3_SETTING_` over `C99/apps/support` and `C99/src/http3/driver.c` returns nothing (re-verified this pass), and `apps/support/session_loop.c`'s `side_on_frame_payload` acts only on HEADERS, so the peer's `WT_INITIAL_MAX_DATA`/`WT_INITIAL_MAX_STREAMS` settings may never reach `wt_session_flow_configure`. Flagged, not proven — it may be a resource-accounting gap or dead code, and it needs its own investigation before it is either. The next free number after WT-250. |
 
 Nothing else on this page is open. The closed rows that used to be listed here are recorded in
 the history below and recoverable from this page's git history — including `WT-3` to `WT-15`,
 `WT-36` to `WT-38`, `WT-68` to `WT-80`, `WT-134`, `WT-135`, `WT-193` to `WT-195`, `WT-198` to
-`WT-200` and `WT-202` to `WT-220`, and `WT-201` (closed by `73daab4`, recorded below).
+`WT-200` and `WT-202` to `WT-220`, `WT-201` (closed by `73daab4`), and `WT-224`/`WT-225`/`WT-226`
+(closed by the third pass, `a312253`, recorded below).
 
 ## The interop matrix — the notes that sat under the old table
 
@@ -7702,3 +7701,40 @@ Verified by reading the guard in each script and by running one with an interpre
 (`PATH=<no python3> /bin/sh C99/scripts/check-cli-session.sh ...` prints the `unsupported` line naming
 `WT-201`). The fix landed in `73daab4` (*C99 CI: a Windows leg that RUNS, a native Windows leg, and a
 checker for the checkers*); the row is removed from the table above.
+
+## Addendum: the third audit pass — Phase F (September 2026)
+
+The repository's **third audit pass** ran over the same tree, after 1.4.0 shipped, with two independent
+read-only agents — one on the Swift package, one on the C99 library. Its index is `AUDIT/phaseF.md` in the
+repository, and the two reports are committed verbatim beside it:
+[`AUDIT/third-pass-c99.md`](https://github.com/Pummelchen/WebTransport/blob/main/AUDIT/third-pass-c99.md)
+(399 lines, findings `CAUD-1`…`CAUD-16`) and
+[`AUDIT/third-pass-swift.md`](https://github.com/Pummelchen/WebTransport/blob/main/AUDIT/third-pass-swift.md)
+(135 lines, findings `SWAUD-1`…`SWAUD-7`).
+
+**On this page, the pass closed three rows and filed one:**
+
+- **`WT-224` CLOSED at `a312253`** — the native Windows CI leg is **enforced**. The reason it was advisory is
+  fixed in the same commit: `wt_stage_windows_runtime` attached a POST_BUILD DLL copy to every app and test
+  target, so 90 copies of one file were scheduled in parallel into two directories and the loser of that Ninja
+  race failed with `Permission denied`. It is now one sequential edge (re-proved: 90 copy edges → 1 edge / 2
+  commands; 352/352 steps, 91/91 PE32+ executables, 0 `Permission denied`).
+- **`WT-225` CLOSED at `a312253`** — a new `linux-debian13` job runs the suite in a `debian:trixie` container.
+  Its first run failed on its own toolchain (`gcc` only RECOMMENDS `libc6-dev`, and the step used
+  `--no-install-recommends`, so `Scrt1.o`/`crti.o` were missing and CMake's compiler check failed); the fix is
+  `59cb125`, and the leg is green from run 35111066674.
+- **`WT-226` CLOSED at `a312253`** — the root README no longer calls Phase 10 "under way": Phase 10's test port
+  is complete (it is the 97 CTest tests) and Phase 12 is the partial criterion.
+- **`WT-251` FILED (open, P3, unfinished)** — what, if anything, consumes the peer's HTTP/3 SETTINGS payload in
+  the shipped tools. The audit flagged it but did not file it; it is the next free number after WT-250.
+
+The pass's C99 findings are fixed and committed in two batches, `9d13d19` (`WT-227` C99 half, `WT-229`…`WT-234`,
+`WT-239`, `WT-240`) and `4a50c21` (`WT-235`…`WT-238`, `WT-241`, `WT-242`, `WT-243`), with the tests written first
+and the gate seen to fail before each change. Verification: `C99/scripts/build-and-test.sh --all` — Debug,
+Release and ASan+UBSan each **97/97**, exit 0; cppcheck clean; Clang Static Analyzer over **94 sources** with no
+findings; the Windows cross-compile gate green (76 library + 108 test/app sources); and C99 CI run
+**35111066674** on `3ca9720` with **all six jobs success**, including the now-enforced `windows-native` and the
+new `Debian 13 (trixie, gcc)`.
+
+**Open on this page now: 4 rows** — `WT-39` (`open (XAIOS side)`), `WT-153`, `WT-223` and the new `WT-251`.
+`WT-39`, `WT-153` and `WT-223` were already open; the pass added no progress on them and closed neither.
