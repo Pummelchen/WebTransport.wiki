@@ -15,7 +15,6 @@ conventions (numbering, severity, what "closed" means) are on [[the tracker|Proj
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
 | WT-39 | open (XAIOS side) | P2 | c99, transport | `NETWORK_MAX_LISTENERS` is 16 and one row serves both TCP and UDP, so sixteen concurrent endpoints of either kind exhausts it. `WT-35` made every datagram socket register one, which is what makes this reachable without anything asking for it. | **New, found while implementing WT-35 on the XAIOS side** (`webtransport` branch, commit `4ddd7d8`). The registration path logs `network: UDP listener registry full` and returns void, so a socket that is refused a row is left with no reply path and no error to the caller. QUIC's own connection counts are bounded well below sixteen in the current design, so nothing here reaches it; it is recorded because the limit is now on a path that did not ask for it. |
-| WT-201 | open | P2 | c99, tests, portability | The `wt_cli_*` check scripts parse the tools' JSON reports with `python3`, which **FreeBSD does not ship in base**, so a missing interpreter reads as a broken protocol rather than as a missing tool. | **New, found by running the suite on FreeBSD.** The first pass failed 8 of 96, every one a CLI process test, each reporting `check-cli-session.sh: python3: not found` and then `a report is not valid JSON` — while the sessions themselves had worked (`status=ok`, `established=true`, `responseStatus=200`, `receivedBytes=4` on the client and the same on the server). With `pkg install python3` all ten pass and nothing else changes. The checks that need an external tool report `unsupported` with the reason and exit 0 (`check-cppcheck.sh`, `check-static-analysis.sh`); these do not. |
 | WT-153 | open | P2 | c99, interop | The C99 **server** direction is proven against one independent implementation rather than a matrix: the client direction covers every peer this repository can start, and the Phase 11 proofs are client-side. | Recorded while the interop work was closed. The container matrix and the seven Phase 11 proofs are the client direction; `pywebtransport`'s own client is the one peer that completes a session against `wt-server-c99`. |
 | WT-223 | open | P2 | c99, ci, freebsd | No CI job runs the C99 suite on FreeBSD. The platform is measured by hand (the whole suite on a real FreeBSD 15.1 kernel), so a FreeBSD-only regression cannot fail a pull request. | The plan's Phase 12 names FreeBSD as a required leg and the GitHub runners do not provide one. `WT-134` closed the portability work and measured the platform; what is missing is the job. `WT-201` is the harness dependency the first FreeBSD pass found. |
 | WT-224 | open | P2 | c99, ci, windows | The native Windows CI leg (`windows-native`, MSYS2 MINGW64 on `windows-latest`) is `continue-on-error`, so a Windows-only regression cannot fail a pull request. | The `windows-wine` leg is enforced; the native leg exists and has been seen green. Until it is enforced a Windows-only break can merge. |
@@ -25,7 +24,7 @@ conventions (numbering, severity, what "closed" means) are on [[the tracker|Proj
 Nothing else on this page is open. The closed rows that used to be listed here are recorded in
 the history below and recoverable from this page's git history — including `WT-3` to `WT-15`,
 `WT-36` to `WT-38`, `WT-68` to `WT-80`, `WT-134`, `WT-135`, `WT-193` to `WT-195`, `WT-198` to
-`WT-200` and `WT-202` to `WT-220`.
+`WT-200` and `WT-202` to `WT-220`, and `WT-201` (closed by `73daab4`, recorded below).
 
 ## The interop matrix — the notes that sat under the old table
 
@@ -7682,3 +7681,24 @@ use-after-free or double-free to have), the QUIC core's peer-reachable bounds ch
 nonce construction against RFC 8448 and RFC 9001, constant-time comparisons on every tag and secret, no
 reachable certificate-validation bypass, and two million random or mutated TLS inputs through every parser
 under ASan and UBSan without an out-of-bounds read.
+
+## Addendum: WT-201 closed — a check that cannot run says so (fix `73daab4`)
+
+`WT-201` was found by running the suite on FreeBSD: the `wt_cli_*` check scripts parse the tools' JSON
+reports with `python3`, which FreeBSD does not ship in base, so a missing interpreter read as `a report is
+not valid JSON` — a broken protocol rather than a missing tool. Every script that needs an interpreter now
+reports `unsupported -- python3 is not installed, ...` and exits **77**, CTest's skip code, so "the check
+could not run" is distinguishable from "the check ran and found nothing":
+
+| script | behaviour without an interpreter |
+| --- | --- |
+| `check-cli-session.sh`, `check-cli-early-stream.sh`, `check-cli-hostile.sh` | `exit 77` with the reason, before any tool is started |
+| `check-vectors.sh` | `exit 77`; the RFC vectors are re-derived by python3 extractors |
+| `check-static-analysis.sh` | `exit 77`; the compilation database is replayed by a python3 script |
+| `check-cli-contract.sh`, `check-cli-trust.sh` | need no interpreter (they parse with shell tools) |
+| `run-vps-third-party-interop.sh` | host-only operator script, not a CTest check: a missing interpreter there is an operator error, not a skip |
+
+Verified by reading the guard in each script and by running one with an interpreter-free `PATH`
+(`PATH=<no python3> /bin/sh C99/scripts/check-cli-session.sh ...` prints the `unsupported` line naming
+`WT-201`). The fix landed in `73daab4` (*C99 CI: a Windows leg that RUNS, a native Windows leg, and a
+checker for the checkers*); the row is removed from the table above.
