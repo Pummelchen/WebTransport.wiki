@@ -555,11 +555,12 @@ recorded 7/7 interop evidence and the C99 library use the raw form) on the Swift
 agent's one `unfinished` item — what consumes the peer's HTTP/3 SETTINGS payload in the shipped tools) on the
 C99 page.
 
-**Open work now, summed across the three pages: 10 rows** — this page **1** (`WT-196`, the VPS interop
-certificate), [[Project Tracker — Swift\|Project-Tracker-Swift]] **5** (`WT-85`, `WT-191`, `WT-197`, `WT-221`,
-`WT-249`) and [[Project Tracker — C99\|Project-Tracker-C99]] **4** (`WT-39`, `WT-153`, `WT-223`, `WT-251`).
-Nothing else is open. `WT-191` and `WT-197` remain **UNFIXED** — the third pass did not address either and does
-not claim to have.
+**Open work now, summed across the three pages: 8 rows** — this page **1** (`WT-196`, the VPS interop
+certificate), [[Project Tracker — Swift\|Project-Tracker-Swift]] **3** (`WT-85`, `WT-221`, `WT-249`) and
+[[Project Tracker — C99\|Project-Tracker-C99]] **4** (`WT-39`, `WT-153`, `WT-223`, `WT-251`).
+Nothing else is open. `WT-191` and `WT-197` were **UNFIXED when this note was written** and were closed
+afterwards in `851a198`; the Swift page says the same, and `WT-191`'s non-reproducing `OSStatus -26276` is
+recorded there and in the ledger.
 
 **CI evidence for the pass:** C99 run **35111066674** on `3ca9720` — **all six jobs success**, including the
 newly enforced `windows-native` (MSYS2 MINGW64) and the new `Debian 13 (trixie, gcc)` leg, after that leg's
