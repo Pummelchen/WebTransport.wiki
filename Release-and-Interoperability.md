@@ -108,8 +108,7 @@ must still be refused. The package test count rose from 294 at 1.3.6 to 297.
 Recorded as `WT-85` while fixing it: a started `NetworkConnection` cannot be cancelled,
 because the Swift `Network` API exposes no `cancel()` for it and ties a connection's
 life to its `NetworkListener.run` handler. A cleanly closed session therefore leaves
-its QUIC connection to the framework until the peer closes it or it idles out, which is
-tracked as remaining work.
+its QUIC connection to the framework until the peer closes it or it idles out, which is tracked as `WT-85` on the [[Swift tracker|Project-Tracker-Swift]].
 
 ### What 1.3.6 changed
 

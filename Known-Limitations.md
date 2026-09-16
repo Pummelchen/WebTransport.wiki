@@ -11,7 +11,7 @@ This page defines the current boundary of the reference implementation.
 ## API and runtime scope
 
 - Real client and server sessions use packet transport. Frame transport exists only inside lower-level conformance scenarios.
-- The high-level API exposes bidirectional streams; core unidirectional stream behavior is not yet surfaced through `WebTransportSession`.
+- The high-level API exposes **peer-initiated** unidirectional streams as receive-only (`WebTransportSession.acceptUnidirectionalStream(maximumInitialBytes:)`, added in 1.4.0, with `WebTransportUnidirectionalStream` carrying an ID and `receive(maximumBytes:)` and no send path). Opening a *locally initiated* unidirectional stream is still not exposed.
 - The server admission layer is protocol policy plus connection concurrency and rate limits. It is not application authentication or authorization.
 - A session that ends cleanly leaves its QUIC connection to Network.framework. A started `NetworkConnection` cannot be cancelled — the Swift `Network` API exposes no `cancel()` on it, and the new API ties a connection's life to its `NetworkListener.run` handler, which this runtime leaves so a session can outlive the accept — so both peers keep the connection until the peer closes it or QUIC's idle timeout expires. `maxConcurrentConnections` is therefore counted by the runtime, and not handed to `NetworkListener.newConnectionLimit`, which would cap the listener's whole life rather than its concurrency (issue #23, `WT-84`; the remaining connection lingering is `WT-85`).
 - Local self-signed trust is development-only and restricted to loopback endpoints. The generated server certificate is likewise refused on non-loopback binds.
@@ -40,8 +40,8 @@ being processed twice — and the
 `unknown WebTransport stream marker: 0` failure has not been observed since the
 second of those. Neither fix changes the load sensitivity above, and earlier
 figures on this page attributing a rate improvement to them were measured on a
-loaded development machine and did not reproduce. See
-[[Audit Phase 05|Audit-Phase-05]].
+loaded development machine and did not reproduce. See the Phase 05 section of
+the [[Swift tracker|Project-Tracker-Swift]], where it is now recorded with a row (`WT-221`).
 
 **The cause is below this package.** Network.framework can drop an inbound QUIC
 stream on a saturated host. When the stream it drops is the peer's HTTP/3 control
@@ -64,13 +64,13 @@ side; this package can only recognise the condition and report it.
 
 Note when investigating anything in this area: enabling the debug log suppresses
 the failure entirely, so it cannot be observed with instrumentation on the
-delivery path. See [[Audit Phase 05|Audit-Phase-05]] for how it was caught, and
+delivery path. See the Phase 05 section of the [[Swift tracker|Project-Tracker-Swift]] for how it was caught, and
 [[Development and Testing|Development-and-Testing]] for how to inspect a hung
 session without perturbing it.
 
 ## Repository scope
 
-- `C99/` is complete as an implementation but not as an interop matrix: **Phases 0 to 9 are finished and Phase 10, the test port, is under way**. The tree builds three CLI tools (`wt-client-c99`, `wt-server-c99` and `wt-conformance-c99`) and both session directions complete a whole WebTransport session and message exchange against an independent implementation in a container, and the CLIENT direction does so against **all three** peers this repository can start (`pywebtransport`/`aioquic`, `quinn` and `quiche`), with 53 conformance scenarios and 93 CTest suites green in debug, release and ASan+UBSan. What remains open is recorded with a task number on the [[Project Tracker|Project-Tracker]]: the server direction covers one peer rather than a matrix (`WT-153`), the FreeBSD and Windows CI legs still need a runner that RUNS what already builds (`WT-134`: the whole tree compiles and links for Windows under mingw, warnings-as-errors, and that link step is enforced in CI), the VPS interop matrix's five implementations and the queued 1.3.8 release assets still need a host (`WT-101`). One thing is NOT a gap but a
+- `C99/` is complete as an implementation but not as an interop matrix: **Phases 0 to 9 are finished and Phase 10, the test port, is under way**. The tree builds three CLI tools (`wt-client-c99`, `wt-server-c99` and `wt-conformance-c99`) and both session directions complete a whole WebTransport session and message exchange against an independent implementation in a container, and the CLIENT direction does so against **all three** peers this repository can start (`pywebtransport`/`aioquic`, `quinn` and `quiche`), with 53 conformance scenarios and 93 CTest suites green in debug, release and ASan+UBSan. What remains open is listed on the [[C99 tracker|Project-Tracker-C99]] and nowhere else: the server direction covers one peer rather than a matrix (`WT-153`), no CI job runs the suite on FreeBSD (`WT-223`, the platform is measured by hand), the native Windows leg is `continue-on-error` (`WT-224`), and the plan's Debian 13 leg runs on Ubuntu (`WT-225`). The whole tree compiles and links for Windows under mingw with warnings-as-errors and that step is enforced in CI (`WT-134`, closed); the 1.3.8 and 1.4.0 release assets are published. The README's "Phase 10 is under way" sits against the Definition-of-Done's "met" and is `WT-226`. One thing is NOT a gap but a
 scope decision, recorded so it is not re-derived from the absence of code: connection MIGRATION is out of scope —
 a connection has one peer address, given when it is attached, and a caller that needs to move a session
 re-establishes it, while path VALIDATION the connection now drives itself (`WT-172`).
@@ -82,7 +82,7 @@ re-establishes it, while path VALIDATION the connection now drives itself (`WT-1
 - Releases 1.3.0 and 1.3.1 were published on 15 August 2026, and 1.3.3, 1.3.4 and 1.3.5 on 16 August 2026. Release 1.3.6 was published on 12 September 2026, release 1.3.7 on 13 September 2026 and release 1.3.8 on 13 September 2026; all four are defect-fix releases: they change no protocol behaviour, so their evidence is unit, conformance, sanitizer and reproducibility coverage rather than a new interoperability run. Release 1.2.0 passed the local four-proof interoperability gate on 11 August 2026.
 - **The published binaries' `--scenario all` needs a checkout for two of its forty scenarios.** `release-products` and `release-script-stale-spikes` read `Package.swift` and `Swift/build-release-apple-silicon.sh` from the working directory to assert properties of the source tree, so they cannot be attempted outside one. They are now reported as **skipped with their reason** rather than failed: from a directory that holds only the downloaded assets the summary reads `passed=38 failed=0 skipped=2 total=40` and the process exits **3** (nothing failed, something was not attempted) instead of `passed=38 failed=2`. Inside a checkout the run is `passed=40 failed=0 skipped=0` and exits 0. Closed as `WT-186`; the exit statuses mirror the C99 report's own.
 - The remote matrix was rerun on 16 August 2026 and passed all 7 proofs across all 5 implementations: pywebtransport/aioquic (stream), web-transport-quinn (stream and datagram), web-transport-quiche (stream), hyperium/h3-webtransport (datagram), and erlang-webtransport (stream and datagram). Unlike the containerized matrix these ran with platform system trust against a CA-issued certificate over a routable path.
-- The remaining three proofs are unproven on current code: hyperium/h3-webtransport (datagram) and erlang-webtransport (stream and datagram) are not currently deployed. Their last evidence is 20 June 2026, predating the CONNECT path changes.
+- The seven-proof matrix was re-run in September 2026 against the parallel peer set (`wt2-*`) with per-peer `:protocol` token selection: **7 of 7 across five implementations, every proof on attempt 1, in two independent runs** (`C99/out/vps-interop-f02b-run{1,2}`). That supersedes the June evidence for hyperium/h3-webtransport and erlang-webtransport; the peer set is stood up by hand on the VPS, whose original containers' certificate expires 18 September 2026 (`WT-196` on the [[tracker|Project-Tracker]]).
 - The containerized matrix and browser verification cover protocol interop only: loopback, self-signed certificates.
 - Approximately 21,000 of the Swift source lines have been reviewed by pattern analysis rather than read line by line. Passing tests establish that the code does what its authors intended, not that their intent matches the specification.
 - Generated proofs and release artifacts under `.build/` are local evidence and are not source-controlled.

@@ -21,8 +21,9 @@
 ### Project
 
 - [[Project Tracker|Project-Tracker]]
+- [[Project Tracker — Swift|Project-Tracker-Swift]]
+- [[Project Tracker — C99|Project-Tracker-C99]]
 - [Source](https://github.com/Pummelchen/WebTransport)
-- [Release 1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8)
+- [Release 1.4.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.4.0)
 - [[Changelog]]
 - [Report a vulnerability](https://github.com/Pummelchen/WebTransport/security/advisories/new)
-- [Audit Phase 05](Audit-Phase-05)
