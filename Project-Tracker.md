@@ -36,9 +36,11 @@ ever appears elsewhere, these win and the other one should be folded in.
   *kind* of open work where it helps (`open`, `open (XAIOS side)`), not finished from unfinished.
 - **Where closed work is recorded.** Not here. A row that closes is deleted from its table, and what
   it was and how it closed is kept in (a) the git history of the page it left, and (b) the
-  repository's own audit ledger — `AUDIT/ledger.json`, whose entries name the commit that closed
-  them, with `AUDIT/ledger.md` as its readable twin and `AUDIT/phaseF.md` as the third audit pass's
-  index. Keeping a narrative of finished work on these pages is how a live row gets missed.
+  repository's git history. The audits' own working material — their ledgers, per-area findings and
+  reports — was removed from the tree once every result had been processed, so that a later audit reads
+  the code rather than a finished pass: `git log --all --diff-filter=D -- AUDIT` finds it, and the
+  closure commits are named in `CHANGELOG.md`. Keeping a narrative of finished work on these pages is
+  how a live row gets missed.
 - **Unknown problems belong here too.** Anything noted but not understood — a suspicion that could
   not be reproduced, a behaviour that looks wrong but has no trigger yet — gets a row and a number.
   A suspicion recorded is cheap; a suspicion forgotten is re-discovered later at full cost.
