@@ -1,66 +1,88 @@
 # Changelog
 
-- **[1.4.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.4.0) — 16 September 2026**
-  The pre-production audit landed, the version became single-sourced, and the release ships as an archive.
-  `VERSION` at the repository root is now authoritative (1.4.0), mirrored in the C99 header and in `WebTransportVersion.swift`, with `Swift/check-version-sync.sh` and the C99 CMake configure both failing on a mismatch — so **the two libraries carry the same number** and the C99 side moves from its pre-1.0 identity to 1.4.0. `WT_ABI_VERSION` did not move.
-  The release is the **project's**, not one library's: `WebTransport 1.4.0` carries **both** libraries, one artifact each under one tag, with the source of both as the Release's own source archives. `WebTransport-swift-1.4.0-macos-arm64.tar.gz` holds the two Swift CLIs with `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md` and a `README-binaries.txt`; `WebTransport-c99-1.4.0-macos-arm64.tar.gz` holds `libwebtransport.1.4.0.dylib` and `libwebtransport.a`, the 64 public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools and the same notices. Each has its `.sha256` beside it. `./release-macos-arm64.sh` builds and packs both and asserts `lipo -archs` is exactly `arm64` on every Mach-O it ships before packaging; the C99 archive's `README-binaries.txt` names the OpenSSL 3 runtime dependency of the dylib.
-  The release round also fixed three defects in the repository's own release machinery: every installed C99 tool was unusable (no install rpath, and no gate ran one), the C99 packaging scripts shared the dev loop's build directory with a different generator, and the notes substituted the shorter placeholder first so the first published body quoted the Swift digest on the C99 lines. See [[Project Tracker|Project-Tracker]].
-  **The 2026-09-15 pre-production audit of both implementations landed on `main`** (`6607d71`, then `edfc57a` once `main` moved): 106 findings triaged, 97 fixed and verified, the rest recorded with their reasons. What a caller or an operator can see: a new **receive-only unidirectional-stream API** (`WebTransportSession.acceptUnidirectionalStream(maximumInitialBytes:)` → `WebTransportUnidirectionalStream`, with the runtime equivalent), which finally gives a peer-initiated unidirectional stream a consumer and refuses another session's prefix with `sessionGone` before anything is registered; `datagramsAvailable` now follows `SETTINGS_H3_DATAGRAM` instead of being constant `true`; `receive(maximumBytes:)` honours its bound on a buffered initial payload; `maxConcurrentConnections` is `Int?` so an explicit `16` is no longer the old sentinel; the inbound-stream queue is bounded and refuses explicitly; peer-controlled text is escaped in operator output through `WebTransportLogText.escaped(_:)`; and the CONNECT-stream capsule reader is bounded (a peer could previously drive the process out of memory with one oversized `WT_CLOSE_SESSION`), HTTP/3 field values are validated, a stream half the endpoint does not own is no longer signalled, `FINAL_SIZE_ERROR` is reachable, CRYPTO reassembly is linear and bounded, and the C99 tree's S0 set is fixed (the truncated QPACK static table behind a `--check` that could not fail, the `:protocol` token, and the stream-table counters). The repo also gained a blocking secret/CVE scan, lost 185 files of committed build output and the hand-maintained "Views (14d)" badge, and put every workflow action on a pinned SHA with least-privilege permissions. The full ledger and its evidence were committed with that audit and have since been removed from the tree, so a later audit starts from the code rather than from a finished pass's working state; they remain in the repository's history at the merge commit `6607d71` and the third pass's `383aa05`/`8915482`.
-  **The Swift toolchain baseline is now Swift 6.4 / Xcode 27.** Both manifests declare `swift-tools-version: 6.4`, `Swift/check-toolchain.sh` defaults to those floors (CI passes them explicitly), the macOS jobs run on the `xcode-27` image, and the README and this wiki state the new floor. Two things the 6.4 compiler made explicit were fixed rather than suppressed: 12 redundant `unsafe` effect markers are gone, and `WebTransportHTTP3CoreTests` depends on `WebTransportTLSCore` explicitly because the 6.4 build system no longer resolves that transitive symbol (the bundle previously failed to link with "Undefined symbols for architecture arm64"). Swift also left the repository's CodeQL *default* setup, which autobuilds with the runner image's Swift 6.3.3 and cannot parse a 6.4 manifest; advanced setup on `xcode-27` with `build-mode: manual` is the way back.
-  A connection the transport failed to establish is reported as `WebTransportNetworkRuntimeError.connectionEstablishmentFailed(role:domain:code:)` rather than as the framework's own error. `NetworkConnection.State.failed` was rethrown verbatim, so a caller saw a bare `POSIXErrorCode` — `ENETDOWN` (50) in one CI run and `ENOTCONN` (57) in another — with nothing to say whether the endpoint was wrong or the local stack was momentarily unavailable. The case names the condition, keeps the framework's domain and code for diagnosis, and `isTransientEstablishmentFailure` answers whether a fresh connection can clear it. Closes `WT-185`.
-  The conformance runner counts a scenario it could not attempt as `skipped` with its reason instead of as a failure. The two `Release` scenarios read the source tree, so outside a checkout the suite now reports `passed=38 failed=0 skipped=2` and exits **3** rather than `passed=38 failed=2`. `WebTransportCLIConformanceStatus` is the new three-state result; `--json` gains a top-level `skipped` and a per-scenario `status`; `--help` documents the exit statuses; a skipped scenario writes no failure log. Closes `WT-186`.
-  Adding a case to the public enum `WebTransportNetworkRuntimeError` means an embedder's exhaustive `switch` over it needs a branch for the new case, and the conformance tools gained exit status `3`. `WebTransportErrorSurface.publicDescription(for:)` now names the runtime error's conditions rather than collapsing every one of them into "WebTransport operation failed", and deliberately omits the stream and connection numbers they carry. The package test count rose from 300 to 308: five for the establishment-failure naming, the framework-error bridging it rests on and its "not retryable" guard, and three process tests for the skip behaviour. An adversarial audit of the change itself found two defects, both fixed here: `NWError.posix` bridges to `NSError` under `"Network.NWError"` rather than `NSPOSIXErrorDomain`, so the first version of the predicate was inert and the retry would silently never have fired; and `isTransientNotConnected` had the same flaw, which made the `ENOTCONN` retry in `openBidirectionalStream` dead code (`WT-192`).
+What changed in each released version, newest first. The repository's own `CHANGELOG.md` carries the full engineering record; this page is the reader-facing summary. Both libraries always carry the same version.
 
-- **[1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8) — 13 September 2026**
-  A defect-fix release for issue #24. No wire-format changes and nothing added to or removed from the public API.
-  A peer that ends a stream before sending the bytes that stream has to begin with used to be reported as `QUICCodecError.truncated(needed: 1, available: 0)`. The runtime read the first chunk of a stream and dropped the `endOfStream` flag, so the codec's empty-buffer refusal was what a caller saw for a peer that FINed an inbound stream without writing to it — a message that reads like an internal truncation rather than a peer that is not following the protocol. `WebTransportNetworkRuntimeError.peerClosedStreamWithoutData(streamID:)` now names the stream and the cause, and it is raised on the request stream, an inbound WebTransport stream, the peer's HTTP/3 control stream and a CONNECT response. A read that returns no bytes while the stream is still open is waited out rather than returned, so "nothing yet" and "the peer is done" cannot be confused. Resolves issue #24; see `WT-101` and `WT-86` in the [[Project Tracker|Project-Tracker]]. The package test count rose from 297 at 1.3.7 to 300 — the three additions are the regression tests for the fix. Swift CI is green on the tagged revision ([run 34755613646](https://github.com/Pummelchen/WebTransport/actions/runs/34755613646), dispatched on the tag because the push-triggered run was cancelled by the workflow's own concurrency group), both 40-scenario conformance suites pass on the published binaries, and the artifacts are reproducible from source.
+## [1.4.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.4.0) — 16 September 2026
 
-- **[1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) — 13 September 2026**
-  A defect-fix release for issue #23.
-  A listener no longer stops accepting forever once it has served `maxConcurrentConnections` sessions. The ceiling was passed to `NetworkListener.newConnectionLimit`, which counts connections over the listener's whole life rather than at one time: a listener built with a limit of 2 accepts two connections and never a third, however long ago the first two ended, and an ended connection does not return its slot. A long-lived server therefore died permanently after that many total sessions — the default of 16 is low enough to reach in normal operation — silently, while every other transport it served kept working, so each new WebTransport session simply timed out. The listener now runs without a framework limit and the runtime counts in-flight connections itself, returning each slot once when the session closes, when the peer closes it, when a session is released without being closed, or when an accept fails. Connections over the ceiling are still refused before their handshake is driven. Resolves issue #23; see `WT-84` in the [[Project Tracker|Project-Tracker]]. The package test count rose from 294 at 1.3.6 to 297: five sequential sessions against a ceiling of 2, the reported shape of the default ceiling of 16 with twenty sequential sessions, and a connection arriving while the ceiling is held by a live session, which must still be refused. Recorded there as `WT-85`: a started `NetworkConnection` cannot be cancelled, so a cleanly closed session leaves its QUIC connection to the framework until the peer closes it or it idles out.
+**The version is now single-sourced.** `VERSION` at the repository root is authoritative and mirrored in `C99/include/webtransport/version.h` and `Swift/Sources/WebTransport/WebTransportVersion.swift`. `./Swift/check-version-sync.sh` fails on a mismatch and the C99 CMake configure fails on the same one, so the two libraries always carry the same number. The C99 library moves from its pre-1.0 identity to 1.4.0. `WT_ABI_VERSION` did not move, and the protocol draft is a separate axis.
 
-- **[1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) — 12 September 2026**
-  A defect-fix release from an adversarial audit of the codecs, the runtime and the command-line tools. No wire-format changes; the public API gains one validation entry point and one error case.
-  A PKCS#12 bundle whose certificate carries explicit elliptic-curve parameters — what the macOS system `openssl` (LibreSSL 3.3.6) emits for an EC key — no longer terminates the process. `SecPKCS12Import` raises an Objective-C exception rather than returning a status for an identity it cannot build, and Swift cannot catch one, so the failure used to abort the host application. The import now runs behind an exception boundary in a new internal `WebTransportSecurityShim` target, so `listen(on:)` throws a `WebTransportNetworkRuntimeError` naming the cause. Resolves issue #20. Named-curve EC and RSA identities are unaffected.
-  `.certificateChain` now explains a rejected private key instead of failing with a bare `OSStatus -50`: the parameter needs the representation `SecKeyCopyExternalRepresentation` returns, not the DER that `openssl` writes, and the error names the expected form and byte length. The required encoding is documented on the case and in [[Getting Started|Getting-Started]], which gained a server-identity section covering both constraints. Resolves issue #21.
-  An identity whose private key cannot be read is refused with the reason attached, rather than deferring the failure to the first peer handshake. The PKCS#12 error no longer repeats Security.framework's raw exception reason, per the [[Security and Trust|Security-and-Trust]] rule on framework-supplied text, and the imported identity is read through a type check rather than a forced cast.
-  The widest-reaching audit fix is the accept queue: a timed-out accept used to leave its waiter at the head of the queue, so the next accepted connection was handed to the abandoned waiter and dropped. Under the documented accept loop with its one-second default, every client arriving slower than the timeout was lost. Shutdown now also wakes parked accepts, which is what created those waiters.
-  A timed-out accept no longer consumes the next connection. `acceptSession` bounds its queue wait with a timeout, and a cancelled continuation is never resumed, so the abandoned waiter stayed at the head of the queue and was handed the next accepted connection — then dropped it.
-  `connectSession` cancels its inbound handler task on every failure path rather than only when the peer rejects the session.
-  DATAGRAM and PING frames are no longer retransmittable (RFC 9221 section 5.2, RFC 9000 section 13.3), so a caller resending `retransmittableFrames` no longer re-sends unreliable datagrams.
-  `NEW_CONNECTION_ID` rejects a zero-length connection ID (RFC 9000 section 19.15); `HKDF-Expand` is capped at `255 * HashLen` (RFC 5869 section 2.3) instead of wrapping its block counter; `--max-sessions` is bounded and `--listen` exits non-zero when it served nothing.
-  Also fixed: long-header Fixed Bit and reserved bits, a zero-length Retry token, transport-parameter value validation, the `retire_prior_to` watermark, the CRYPTO reassembly ceiling, an explicit concurrency limit ignored with a policy, and silent datagram truncation.
+**One release carries both libraries.** `WebTransport 1.4.0` publishes one artifact per library under one tag, each with a `.sha256` beside it: the Swift archive holds the two CLIs; the C99 archive holds the static and shared libraries, the 64 installed public headers, the `find_package(webtransport_c99)` package and the three `wt-*-c99` tools.
 
-- **[1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) — 16 August 2026**
-  The widest-reaching fix is the accept queue: a timed-out accept used to leave its waiter at the head of the queue, so the next accepted connection was handed to the abandoned waiter and dropped. Under the documented accept loop with its one-second default, every client arriving slower than the timeout was lost. Shutdown now also wakes parked accepts, which is what created those waiters.
-  A timed-out accept no longer consumes the next connection. `acceptSession` bounds its queue wait with a timeout, and a cancelled continuation is never resumed, so the abandoned waiter stayed at the head of the queue and was handed the next accepted connection — then dropped it. Reachable from the documented accept loop `while true { try await acceptSession() }`, whose one-second default planted an abandoned waiter on every idle timeout, losing every connection that arrived slower than that. Shutdown now also wakes a parked accept instead of leaving it to time out, which is how those waiters were created.
-  `connectSession` cancels its inbound handler task on every failure path rather than only when the peer rejects the session.
-  DATAGRAM and PING frames are no longer retransmittable (RFC 9221 section 5.2, RFC 9000 section 13.3), so a caller resending `retransmittableFrames` no longer re-sends unreliable datagrams.
-  `NEW_CONNECTION_ID` rejects a zero-length connection ID (RFC 9000 section 19.15); `HKDF-Expand` is capped at `255 * HashLen` (RFC 5869 section 2.3) instead of wrapping its block counter; `--max-sessions` is bounded and `--listen` exits non-zero when it served nothing.
+**Pre-production audit fixes**, from an audit of both implementations. User-visible changes:
 
-  Also: long-header Fixed Bit and reserved bits, a zero-length Retry token, transport-parameter value validation, the `retire_prior_to` watermark, and silent datagram truncation.
+- New receive-only unidirectional-stream API: `WebTransportSession.acceptUnidirectionalStream(maximumInitialBytes:)` returns a `WebTransportUnidirectionalStream` with `id` and `receive(maximumBytes:)`. A stream whose prefix names a different session is refused with `sessionGone` before anything is registered.
+- `datagramsAvailable` now follows `SETTINGS_H3_DATAGRAM` instead of being constant `true`.
+- `receive(maximumBytes:)` honours its bound on a buffered initial payload.
+- `maxConcurrentConnections` is `Int?`, so passing an explicit `16` is no longer the old sentinel value.
+- The inbound-stream queue is bounded and refuses explicitly.
+- Peer-controlled text is escaped in operator output through `WebTransportLogText.escaped(_:)`.
+- The CONNECT-stream capsule reader is bounded: a peer could previously drive the process out of memory with one oversized `WT_CLOSE_SESSION`.
+- HTTP/3 field values are validated, a stream half the endpoint does not own is no longer signalled, `FINAL_SIZE_ERROR` is reachable, and CRYPTO reassembly is linear and bounded.
+- Adding a case to the public `WebTransportNetworkRuntimeError` enum needs a branch in an embedder's exhaustive `switch`. `WebTransportErrorSurface.publicDescription(for:)` now names each runtime condition instead of collapsing them, and deliberately omits the stream and connection numbers they carry.
+- The conformance runner counts a scenario it could not attempt as `skipped` with its reason rather than as a failure. Outside a checkout the suite reports `passed=38 failed=0 skipped=2` and exits **3**; `WebTransportCLIConformanceStatus` is the three-state result and `--json` gains a top-level `skipped` plus a per-scenario `status`.
 
-  No behaviour change. The remote interoperability matrix passes 7/7 across five independent implementations for the first time, with platform system trust over a routable path. The tree is formatted and the formatter is now a blocking CI gate.
-- **[1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) — 16 August 2026**
-  Encodes the QPACK Required Insert Count as RFC 9204 specifies rather than raw, removing the one known wire-level disagreement with a conforming peer, and bounds the CRYPTO stream reassembly buffer. Interop 5/5.
-- **[1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) — 16 August 2026**
-  Attributes the establishment failures under load to Network.framework dropping an inbound QUIC stream, reproducible without any WebTransport code, and reports them as `peerControlStreamNotDelivered` instead of a bare timeout. Bounds what the acknowledgement tracker remembers.
-- **[1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) — 15 August 2026**
-  Refuses an inbound QUIC stream that the transport delivers twice, which a connection never legitimately does. A correctness fix: it removes the `unknown WebTransport stream marker: 0` failure, but does not change session establishment reliability, which is load-sensitive in both releases.
-- **[1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) — 15 August 2026**
-  Server TLS identity injection, graceful shutdown, admission limits and certificate expiry reporting. Fixes the critical-stream violations that blocked browsers and the inbound-stream delivery defects that hung session establishment. The development certificate is now refused on non-loopback binds, which is not backwards compatible. Code audit by Claude Opus 5.
+Also in this round: a connection the transport failed to establish is reported as `WebTransportNetworkRuntimeError.connectionEstablishmentFailed(role:domain:code:)` rather than as the framework's bare POSIX error, with `isTransientEstablishmentFailure` answering whether a fresh connection can clear it; and the repository gained a blocking secret/CVE scan and pinned, least-privilege workflow actions.
 
-- **[1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) — 11 August 2026**
-  - Raised the baseline to Xcode 26.6 and Swift 6.3.3.
-  - Enabled strict memory-safety, complete concurrency, and explicit `Sendable` diagnostics.
-  - Modernized Apple framework boundaries and refreshed the project documentation.
+**Toolchain:** Swift 6.4 / Xcode 27.
 
-- **[1.1.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.1.0) — 11 August 2026**
-  - Updated the implementation to `draft-ietf-webtrans-http3-16`.
-  - Added draft-16 flow control, optimistic capsules, close validation, and TLS exporter binding.
-  - Hardened endpoint reporting, local trust handling, and IPv6 loopback coverage.
+## [1.3.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.8) — 13 September 2026
 
-- **[1.0.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.0.0) — 20 June 2026**
-  - Published the repository-root SwiftPM package and public Swift API.
-  - Delivered the layered HTTP/3, QUIC, TLS, runtime, and command-line implementation.
-  - Added reproducible builds, conformance coverage, and independent interoperability tooling.
+A defect-fix release for issue #24. No wire-format changes and no public-API change.
+
+A peer that ends an inbound stream before sending the bytes that stream has to begin with was reported as `QUICCodecError.truncated(needed: 1, available: 0)`, which reads like an internal truncation rather than a peer that is not following the protocol. It now raises `WebTransportNetworkRuntimeError.peerClosedStreamWithoutData(streamID:)` on the request stream, an inbound WebTransport stream, the peer's HTTP/3 control stream and the CONNECT response. A read that returns no bytes while the stream is still open is waited out, so "nothing yet" and "the peer is done" cannot be confused.
+
+## [1.3.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.7) — 13 September 2026
+
+A defect-fix release for issue #23.
+
+A listener no longer stops accepting forever once it has served `maxConcurrentConnections` sessions. The ceiling had been handed to Network.framework's `newConnectionLimit`, which counts connections over the listener's whole life rather than at one time, so a long-lived server died permanently once it had served that many total sessions — silently, while every other transport it served kept working, so each new WebTransport session simply timed out. The runtime now counts in-flight connections itself and returns each slot once; a connection over the ceiling is still refused before its handshake is driven.
+
+## [1.3.6](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.6) — 12 September 2026
+
+A defect-fix release from an audit of the codecs, the runtime and the command-line tools. One new validation entry point (`QUICTransportParameters.validated()`); no wire-format change.
+
+- A timed-out `acceptSession` used to leave its waiter at the head of the connection queue, so the next accepted connection was handed to the abandoned waiter and dropped. Under the documented accept loop with its one-second default, every client arriving slower than the timeout was lost. Shutdown now also wakes parked accepts.
+- A PKCS#12 identity whose certificate carries explicit elliptic-curve parameters — what the macOS system `openssl` (LibreSSL 3.3.6) emits for an EC key — throws a catchable `WebTransportNetworkRuntimeError` instead of terminating the process.
+- `.certificateChain` explains a rejected private key instead of failing with a bare `OSStatus -50`, naming the expected form and byte length.
+- `connectSession` cancels its inbound handler task on every failure path.
+- DATAGRAM and PING frames are no longer retransmittable.
+- `NEW_CONNECTION_ID` rejects a zero-length connection ID; `HKDF-Expand` is capped at `255 * HashLen`; `--max-sessions` is bounded and `--listen` exits non-zero when it served nothing.
+- Long-header fixed and reserved bits, zero-length Retry tokens, transport-parameter values, the `retire_prior_to` watermark, the CRYPTO reassembly ceiling, an explicit concurrency limit ignored with a policy, and silent datagram truncation are all fixed.
+
+## [1.3.5](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.5) — 16 August 2026
+
+The release the full remote interoperability matrix stands behind: seven proofs across five independent implementations with platform system trust over a routable path. The tree is formatted and the formatter is a blocking gate.
+
+## [1.3.4](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.4) — 16 August 2026
+
+Encodes the QPACK Required Insert Count as RFC 9204 specifies rather than raw, removing the one known wire-level disagreement with a conforming peer, and bounds the CRYPTO stream reassembly buffer. Because it changes the wire encoding, the containerized matrix was re-run: 5/5.
+
+## [1.3.3](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.3) — 16 August 2026
+
+The session-establishment failures under load are attributed to Network.framework dropping an inbound QUIC stream — reproducible without any WebTransport code — and reported as `peerControlStreamNotDelivered` instead of a bare timeout. The acknowledgement tracker is bounded.
+
+## [1.3.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.1) — 15 August 2026
+
+Refuses an inbound QUIC stream that the transport delivers twice. A correctness fix: a QUIC connection never reuses a stream identifier. It does not change session-establishment reliability under load.
+
+## [1.3.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.3.0) — 15 August 2026
+
+Server TLS identity injection, graceful shutdown, connection admission limits and certificate expiry reporting. Fixes the HTTP/3 critical-stream violations that made browsers refuse the connection and the inbound-stream delivery defects that hung some sessions. **The development certificate is now refused on non-loopback binds** — the one change in this series that is not backwards compatible.
+
+## [1.2.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.2.0) — 11 August 2026
+
+- Baseline raised to Xcode 26.6 and Swift 6.3.3.
+- Strict memory-safety, complete concurrency and explicit `Sendable` diagnostics enabled.
+- Apple framework boundaries modernized.
+
+## [1.1.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.1.0) — 11 August 2026
+
+- Updated the implementation to `draft-ietf-webtrans-http3-16`.
+- Added draft-16 flow control, optimistic capsules, close validation and TLS exporter binding.
+- Hardened endpoint reporting, local trust handling and IPv6 loopback coverage.
+
+## [1.0.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.0.0) — 20 June 2026
+
+- Published the repository-root SwiftPM package and the public Swift API.
+- Delivered the layered HTTP/3, QUIC, TLS, runtime and command-line implementation.
+- Added reproducible builds, conformance coverage and independent interoperability tooling.
