@@ -8367,8 +8367,8 @@ numbers with the host named, and `PORTABILITY.md` keeps a correction note quotin
 measured. The numbers quoted in the `WT-199`/`WT-134` rows and the Windows addenda above are corrected in place
 for the same reason.
 
-**What this says about the audit**: its ledger is honest about its own gates — 108 entries, **99 fixed and
-verified, 9 done, 0 open, 0 blocked** — and the two rows added after the landing are its CI gates finding the
+**What this says about the audit**: its ledger is honest about its own gates — 111 entries, **102 fixed and
+verified, 9 done, 0 open, 0 blocked** (the last three are the release round's own machinery, below) — and the two rows added after the landing are its CI gates finding the
 audit's own work rather than the product's. Verified on the pushed tree: `swift format lint --strict`,
 `check-manifest-sync.sh`, `check-target-imports.sh`, `swift test` **360 tests / 0 failures / 0 warnings**, C99
 native build + `ctest` **97/97**.
@@ -8397,7 +8397,8 @@ loose binaries. Published at <https://github.com/Pummelchen/WebTransport/release
 
 **What it carries.** The pre-production audit (108 findings, 99 fixed and verified), the receive-only
 unidirectional-stream API, the capability and bound corrections, and the toolchain baseline at Swift 6.4 /
-Xcode 27. The C99 library is built and tested but **not** in this release; the notes say so.
+Xcode 27. **Both libraries ship**, one artifact each under the one tag — the release is titled
+`WebTransport 1.4.0`, not for a single library, and the source of both is the Release's own source archives.
 
 **Identity, now single-sourced.** This was the release's first blocker: Part 2 said the lockstep "is not
 landed yet" and that `main` had no in-repo version at all. `VERSION` at the repository root is now the one
@@ -8442,3 +8443,32 @@ rebuilds — which is why neither is copied into the notes.
 **Owed to the master, not fixed here.** `RELEASE.md` and `AGENTS.md` are generated copies (Part 1 §1.10), so
 they were not hand-edited: both still say the lockstep is unlanded and that `main` has no in-repo version.
 The `TinyTitan` master (`docs/release-rules.md`, Part 2) needs that updated and re-deployed.
+
+### The release round's own three defects (`F-repo-ops-23`, `-24`, `-25`)
+
+Correcting the release to carry both libraries found three defects in the repository's release
+machinery — two by *running* the artifact rather than reading the script:
+
+- **`F-repo-ops-23` (S2): every installed C99 tool was unusable.** `cmake --install` removes the
+  build-tree rpath and nothing set an install rpath, so `install/bin/wt-client-c99` died with
+  `dyld: Library not loaded: @rpath/libwebtransport.1.dylib ... no LC_RPATH's found`. The library's
+  consumption path was covered (`check-package.sh` builds and runs a consumer of the installed CMake
+  package) but for the tools the gate only asserted the file existed. Fixed with `CMAKE_INSTALL_RPATH`
+  (`@loader_path/../lib`, `$ORIGIN/../lib` on ELF) and by making `check-package.sh` **run** all three
+  installed tools; proven live by emptying the rpath line and watching it exit 1 with the dyld error.
+- **`F-repo-ops-24` (S3): the packaging scripts and the dev loop shared a build directory.** Different
+  generators, so whichever ran second failed with "Does not match the generator used previously" —
+  a message naming neither script. The packaging builds moved to `out/<platform>/build-install`.
+- **`F-repo-ops-25` (S2): the first republished body quoted the wrong digest.** `SHA256_PENDING` is a
+  substring of `C99_SHA256_PENDING`, so substituting the short token first rewrote the C99 line to
+  `C99_<swift digest>` and left the C99 substitution with nothing to match — the published page read
+  `SHA256: C99_29c1ef9b...`. The guard only asked whether the notes carried placeholders, never whether
+  the result was right. Fixed by substituting longest-first and checking the result (no surviving
+  placeholder; each digest exactly once), demonstrated failing on the old order.
+
+**Final published state, verified after republishing**: `WebTransport 1.4.0` at tag `d0bd273`, four
+assets — `WebTransport-swift-1.4.0-macos-arm64.tar.gz` and `WebTransport-c99-1.4.0-macos-arm64.tar.gz`,
+each with a `.sha256` — with each body line equal to the digest in its own `.sha256`; both archives
+re-downloaded and re-checked; every Mach-O `arm64`; both Swift binaries run; and all three C99 tools run
+**from the unpacked archive**, reporting `C99 implementation 1.4.0`. Ledger: **111 entries — 102 fixed
+and verified, 9 done, 0 open, 0 blocked.**
