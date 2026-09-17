@@ -15,9 +15,24 @@ and wire path.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-261 | open | P3 | swift, transport, tests | The Swift client cannot dial an address whose name the server's certificate does not carry: `authority` is the CONNECT's `:authority` and nothing else, and the framework's `NetworkConnection` exposes no TLS server-name (or SNI) control, so connecting to an IP with a DNS-named certificate fails the handshake with a TLS `bad_certificate` alert while the C99 client completes it through its address/authority split. | Found while restoring the Swift VPS interop runner: its default host was the host's tailnet name, the certificate covers `pummelchen.91.99.176.243.nip.io`, and every proof failed with `Connection close received (code 0x12A, reason TLS alert error)` on the peer and a bare timeout on the client. Dialling the name the certificate carries is 7 of 7, which is the workaround and is now the runner's default (`cdf4983`). The capability itself needs a `certificateValidator` that evaluates the chain against the CONFIGURED name, and a test for that needs a trust policy this package does not have yet: the Swift client offers only `.systemTrust` and `.localDevelopmentSelfSigned`, so a self-signed fixture cannot be trusted explicitly. Full SNI control is unavailable in the new API either, so a name-based virtual host would still present its default certificate. |
 
-`WT-261` is the only open row: a capability gap rather than a defect in what the API promises, with the workaround the interop runner now uses.
+Nothing else on this page is open.
+
+`WT-261` closed in `07a06a8`: **the client now verifies the server's certificate against the CONFIGURED
+`authority`**, so `connect(to: 91.99.176.243, authority: "pummelchen.91.99.176.243.nip.io")` completes the handshake
+where it used to fail one, and a name the certificate does not carry is still refused. The fix changes one input to
+the framework's own check instead of adding a check of its own: when the authority names a different host than the
+one dialled, the client installs `QUIC.tls.certificateValidator` and evaluates the platform's chain for that name
+with `SecPolicyCreateSSL` and the platform's own anchors, so nothing about *who* is trusted changes — only which
+name the certificate has to prove — and when the two agree the framework's validation is untouched. Measured against
+the five VPS peers with the address and the authority deliberately separated: **7 of 7**, dialling `91.99.176.243`
+for a certificate that carries only the nip.io name, every proof on its first attempt; `--authority
+wrong.example.com` and the old behaviour of validating the dialled address are both refused, with the peer logging a
+TLS alert error (`0x12E` and `0x12A`). The runner now takes `WEBTRANSPORT_VPS_INTEROP_ADDRESS` and
+`WEBTRANSPORT_VPS_INTEROP_AUTHORITY` as two variables, matching the C99 runner, because the split is what the suite
+should exercise rather than what it works around. The row's second half is not tracker work: **SNI itself still
+cannot be set**, so a server that picks its certificate from SNI presents its default one, and that bound is
+recorded in [[Known Limitations]].
 
 `WT-85` closed in the measurement-and-fix pair: the connection is released the moment the session's capsule reader
 delivers the peer's `WT_CLOSE_SESSION` (or sees the peer end the CONNECT stream), which is a point with no delivery

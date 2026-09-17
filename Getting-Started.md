@@ -55,7 +55,7 @@ let response = try await stream.receive()
 try await session.close()
 ```
 
-`trustPolicy` defaults to `.systemTrust`, so the server's certificate is validated against the platform trust store. For a loopback server that uses the development certificate, pass `trustPolicy: .localDevelopmentSelfSigned`; it is accepted only for `localhost`, `127.0.0.1` and `::1`.
+`trustPolicy` defaults to `.systemTrust`, so the server's certificate is validated against the platform trust store — and against the configured `authority`, not the address dialled, so the endpoint may be an address that name is reachable at. For a loopback server that uses the development certificate, pass `trustPolicy: .localDevelopmentSelfSigned`; it is accepted only for `localhost`, `127.0.0.1` and `::1`.
 
 ### Minimal server
 

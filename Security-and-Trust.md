@@ -10,7 +10,7 @@ Report vulnerabilities privately through the [GitHub security advisory form](htt
 
 | Policy | Swift | C99 CLI | Behaviour |
 | --- | --- | --- | --- |
-| System trust (default) | `trustPolicy: .systemTrust` | `--trust system` | The certificate chain is validated against the platform trust store **and** the name is checked against the authority the client connected to. |
+| System trust (default) | `trustPolicy: .systemTrust` | `--trust system` | The certificate chain is validated against the platform trust store **and** the name is checked against the `authority` the client was configured with. In Swift that is the configuration's authority rather than the address dialled (`WT-261`), so a DNS-named certificate reached by address validates, and a name the certificate does not carry is still refused. |
 | Development bypass | `trustPolicy: .localDevelopmentSelfSigned` | `--trust local-development` | Validation is skipped. Refused before connecting when the host is not `localhost`, `127.0.0.1` or `::1`. |
 | Pinned certificate | `WebTransportQUICPeerTrustPolicy` (library) | not a CLI value (the tools pass no pin) | A SHA-256 fingerprint pin. In C99 this is `WT_TLS_TRUST_PINNED_CERTIFICATE` in `tls/trust.h`. |
 

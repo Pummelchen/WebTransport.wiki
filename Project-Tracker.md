@@ -10,18 +10,20 @@ The tracker is split by library, so each page lists one library's work and nothi
 published 17 September 2026 from `94a1997`, carrying both libraries as one artifact each with a
 `.sha256` beside it. It holds the third audit pass's fixes, several of them wire-visible — the
 Retry Integrity Tag and its verifying decode, the ignorable stream types, the received-SETTINGS
-validation — and the C99 tools' flow-control negotiation. Seven more fixes have landed on `main` since and are
+validation — and the C99 tools' flow-control negotiation. Eight more fixes have landed on `main` since and are
 not in 1.5.0: `WT-249` in both libraries (a `CONNECT` stream's capsules travel inside HTTP/3 `DATA` frames),
 `WT-257` (the C99 tools' capsule bound is per capsule, not per delivery), `WT-221`'s named error for a control
 stream the transport never delivered, `WT-258` (the C99 server now serves a client that selects a zero-length
-connection ID, which RFC 9000 §5.1 allows), `WT-259` (both container interop runners build and run again) and
-`WT-260` (MSVC and Clang-CL run the C99 suite, which found seven defects only those compilers report) and `WT-85` (a session's close releases the connection on both ends, measured at 50 ms on the
-peer). The next release's notes carry them.
+connection ID, which RFC 9000 §5.1 allows), `WT-259` (both container interop runners build and run again),
+`WT-260` (MSVC and Clang-CL run the C99 suite, which found seven defects only those compilers report), `WT-85` (a
+session's close releases the connection on both ends, measured at 50 ms on the peer) and `WT-261` (the Swift client
+verifies the certificate against the configured `authority`, so a name reached by address validates — 7 of 7
+against the VPS peers with the two deliberately separated). The next release's notes carry them.
 
 Last reviewed: 17 September 2026. **Every table lists open work only.** A closed row is deleted from
 its table rather than annotated, so the repository carries no entry for finished work at all. Today
-that is **one open row on the Swift page** (`WT-261`, the missing TLS-name override, a capability gap with a
-workaround) and none on the C99 page. `WT-85` closed with the release path it asked for: a session now hands its
+that is **no open rows at all**: the Swift page's last row, `WT-261`, closed with the certificate check it asked
+for, and the C99 page has been empty since `WT-260`. `WT-85` closed with the release path it asked for: a session now hands its
 QUIC connection back the moment its peer closes the session, so a clean close ends the connection on both sides
 instead of leaving it to the idle timeout.
 
