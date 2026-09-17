@@ -152,7 +152,7 @@ ctest --test-dir C99/out/macos26/build -R test_http3_driver --output-on-failure
 | Portability inventory | `C99/scripts/check-portability.sh` | No POSIX-only call is used that `docs/PORTABILITY.md` does not name. |
 | Static analysis | `C99/scripts/check-static-analysis.sh` | Symbolic execution over all 106 library and tool sources, using the build's own compile commands. |
 | cppcheck | `C99/scripts/check-cppcheck.sh` | A second analyser with different heuristics over the same set. |
-| Windows compile / link / run | `check-windows-platform.sh`, `check-windows-build.sh`, `check-windows-wine.sh` | The `_WIN32` branch compiles, the whole tree links into PE32+ executables, and every test binary runs under Wine. The native `windows-latest` job settles what Wine cannot. Both legs use mingw GCC; the plan's MSVC and Clang-CL variants have no job (`WT-260`). |
+| Windows compile / link / run | `check-windows-platform.sh`, `check-windows-build.sh`, `check-windows-wine.sh` | The `_WIN32` branch compiles, the whole tree links into PE32+ executables, and every test binary runs under Wine. The native `windows-latest` job settles what Wine cannot, and the `msvc` and `clang-cl` jobs run the same configure, build and ctest under the two compilers the plan's Phase 12 matrix names. |
 | FreeBSD | the `freebsd` CI job (`vmactions/freebsd-vm`) | Boots a FreeBSD 15.1 VM on an Ubuntu runner and runs the same configure, build and ctest there, so a FreeBSD-only regression fails a pull request. `pkg install -y cmake ninja python3` is the whole setup, and `python3` is the harness dependency the first hand pass found the hard way. |
 
 ## Environment traps

@@ -14,9 +14,21 @@ and the releases — not here.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-260 | open | P3 | c99, ci | Phase 12's required matrix names **Windows 11 MSVC** and **Windows 11 Clang-CL**; both Windows CI legs use mingw GCC, so neither compiler has ever built this tree. | Found while bringing the docs in step with the FreeBSD leg: the plan's DoD audit said "the plan's MSVC and Clang-CL Windows variants, which no job covers; those are rows on the C99 tracker", and no such row existed. The tree is written for them -- `cmake/WTCompilerWarnings.cmake` already carries an MSVC branch (`/W4 /WX /permissive-`) -- so the work is a job plus whatever the compiler says, not a rewrite. `windows-latest` ships both `cl` and `clang-cl`, so the job needs no new infrastructure. Closing this does not change any Definition-of-Done criterion: all nine are met, and this is the matrix's coverage. |
 
-`WT-260` is the only open row, and it is coverage rather than a defect: every platform the CI criterion names runs as a job, and the matrix's two Windows compiler variants do not. The paragraphs below record what closed and how.
+Nothing else on this page is open.
+
+`WT-260` closed in `1810f0c` (the two jobs) and `c15886e` (the mingw scope fix): **MSVC and Clang-CL now run the whole
+C99 suite in CI**, so the plan's Phase 12 matrix is complete on every platform and every compiler it names. The
+dispatch-only probe that made them pass found seven defects, none of which gcc or clang on POSIX can report: a static
+archive and a DLL import library claiming one file name (`webtransport.lib`, which Ninja refuses); an uninitialized
+`const` array (C99 6.7.9p3, MSVC's C4132); the MSVC CRT's deprecation of portable C (`getenv`, `fopen`, `strdup`),
+answered once with `_CRT_SECURE_NO_WARNINGS`/`_CRT_NONSTDC_NO_DEPRECATE`; a libFuzzer probe that applied
+`-fsanitize=fuzzer,address` but tested only `-fsanitize=fuzzer` -- and whose MSVC run looked like a success because
+`cl` reads `-o <file>` as its own `/o`; a DLL that exported nothing, because mingw's `--export-all-symbols` had been
+exporting everything by accident of the toolchain; a DATA symbol whose consumer needs `dllimport`; and a corpus
+helper that is unused where the corpus is compiled out. The same property that fixed MSVC broke both mingw legs
+until it was scoped away from them, which is recorded in the CMake where it is set. The paragraphs below record what
+closed and how.
 
 `WT-153`, `WT-258` and `WT-259` closed in `108acac`. `WT-153` wanted a second independent client against
 `wt-server-c99`, and there is one now: quic-go 0.60.0 with webtransport-go 0.11.0

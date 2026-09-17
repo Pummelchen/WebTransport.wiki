@@ -122,11 +122,11 @@ The C99 client has been proven against all five independent implementations on a
 
 **What it means.** Two clients is a matrix, not the five the client direction has; a third server-side peer may still surface an incompatibility. **Workaround.** Add a peer to the server-direction runner before relying on a particular client; see [[Release and Interoperability|Release-and-Interoperability]].
 
-### Windows is exercised with mingw-w64, not MSVC or Clang-CL
+### MSVC and Clang-CL cannot build the sanitizer configuration
 
-The tree compiles, links and runs under mingw-w64 — cross-compiled and then every test executed under Wine, and natively on `windows-latest` with MSYS2 MINGW64 — but both CI legs use the **same GCC toolchain**, and the plan's Phase 12 matrix also names **Windows 11 MSVC and Clang-CL**. Those are the two variants with no job. The tree is written for them (the warning set already carries an MSVC branch, `/W4 /WX /permissive-`), and nobody has run either compiler over it, so a construct MSVC rejects would be found by a user rather than by CI. Tracked as `WT-260`; the gap is CI coverage rather than a completion criterion, and all nine criteria are met.
+The Windows suite runs under all three compilers — mingw-w64 (cross-compiled and natively under MSYS2), MSVC and Clang-CL — but the sanitizer configuration is not available to the last two: CMake refuses `WEBTRANSPORT_C99_SANITIZE` with MSVC outright, and clang-cl rejects the flag pair the fuzz target wants (`-fsanitize=fuzzer,address` with the debug CRT). Sanitized runs are the Linux and macOS legs' job.
 
-**What it means.** A Windows build with MSVC is untested, and the configure step rejects MSVC together with sanitizers. **Workaround.** Use the mingw-w64 toolchain the CI legs use.
+**What it means.** A memory defect that only ASan or UBSan reports is found on the POSIX legs rather than on Windows. **Workaround.** None needed: the same sources run under ASan+UBSan on macOS and on all three Linux legs.
 
 ## Evidence boundaries
 
