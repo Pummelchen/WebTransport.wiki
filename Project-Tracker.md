@@ -6,13 +6,13 @@ The tracker is split by library, so each page lists one library's work and nothi
 - [[Project Tracker — C99|Project-Tracker-C99]] — the portable C99 library under `C99/`.
 - this page — the index, the conventions, and the work that belongs to neither library on its own.
 
-**Current release: [1.4.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.4.0)**,
-published 16 September 2026 from `509fa91`, carrying both libraries as one artifact each with a
-`.sha256` beside it. It holds the pre-production audit's fixes, the receive-only
-unidirectional-stream API, and the single-sourced version (`VERSION`, mirrored in the C99 header
-and in `WebTransportVersion.swift`).
+**Current release: [1.5.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.0)**,
+published 17 September 2026 from `94a1997`, carrying both libraries as one artifact each with a
+`.sha256` beside it. It holds the third audit pass's fixes, several of them wire-visible — the
+Retry Integrity Tag and its verifying decode, the ignorable stream types, the received-SETTINGS
+validation — and the C99 tools' flow-control negotiation.
 
-Last reviewed: 16 September 2026. **Every table lists open work only.** A closed row is deleted from
+Last reviewed: 17 September 2026. **Every table lists open work only.** A closed row is deleted from
 its table rather than annotated, so the repository carries no entry for finished work at all. Today
 that is one open row on this page, three on the Swift page and four on the C99 page.
 
@@ -38,7 +38,7 @@ ever appears elsewhere, these win and the other one should be folded in.
   repository's git history. The audits' working material — their ledgers, per-area findings and
   reports — is not kept in the tree, so a later audit reads the code rather than a finished pass:
   `git log --all --diff-filter=D -- AUDIT` finds it, and the closure commits are named in
-  `CHANGELOG.md`. Keeping a narrative of finished work on these pages is how a live row gets missed.
+  that release's notes. Keeping a narrative of finished work on these pages is how a live row gets missed.
 - **Unknown problems belong here too.** Anything noted but not understood — a suspicion that could
   not be reproduced, a behaviour that looks wrong but has no trigger yet — gets a row and a number.
   A suspicion recorded is cheap; a suspicion forgotten is re-discovered later at full cost.

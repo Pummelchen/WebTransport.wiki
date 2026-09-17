@@ -13,7 +13,7 @@ Both are released together, at the same version, from one tag.
 
 | | |
 | --- | --- |
-| Release | [1.4.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.4.0) |
+| Release | [1.5.0](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.0) |
 | Protocol | IETF `draft-ietf-webtrans-http3-16`, published 6 July 2026 |
 | Swift platform | macOS 26 or later |
 | Swift toolchain | Xcode 27 or later, Swift 6.4 or later, Swift language mode 6 |

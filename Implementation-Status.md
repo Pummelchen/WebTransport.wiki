@@ -1,6 +1,6 @@
 # Implementation Status
 
-Both libraries target IETF `draft-ietf-webtrans-http3-16`, published 6 July 2026, and both are released at 1.4.0. This page states what works today. Open work is on the [[Project Tracker|Project-Tracker]] — it is not listed here.
+Both libraries target IETF `draft-ietf-webtrans-http3-16`, published 6 July 2026, and both are released at 1.5.0. This page states what works today. Open work is on the [[Project Tracker|Project-Tracker]] — it is not listed here.
 
 ## Swift package
 
@@ -57,10 +57,10 @@ The C99 tree is a self-contained CMake project with its own implement/then-test 
 | Sanitizers | Every suite runs again under AddressSanitizer and UndefinedBehaviorSanitizer, in a separate configure directory. The Linux leg enables LeakSanitizer; Darwin has none. |
 | Windows | The whole tree cross-compiles, links (91 PE32+ executables plus `libwebtransport.dll`) and **runs**: 85 of 85 test executables under Wine. CI also has an enforced native Windows job on `windows-latest` (MSYS2 MINGW64). |
 | FreeBSD | The whole suite is run by hand on a FreeBSD 15.1 kernel. There is no CI job for it. |
-| Conformance tool | **54 scenarios, all passing** in one process over IPv4 and IPv6, reported as `54 scenario(s): 54 passed, 0 failed, 0 unsupported`. |
-| Compliance matrix | 36 of 37 draft-16 requirements exercised by a test, 1 `partial` (Origin policy, which the library exposes and leaves to the application), plus 6 rows describing the lower layers. `C99/scripts/score-matrix.sh` counts it from `C99/docs/COMPLIANCE-MATRIX.md`. |
+| Conformance tool | **55 scenarios, all passing** in one process over IPv4 and IPv6, reported as `55 scenario(s): 55 passed, 0 failed, 0 unsupported`. |
+| Compliance matrix | 37 of 38 draft-16 requirements exercised by a test, 1 `partial` (Origin policy, which the library exposes and leaves to the application), plus 6 rows describing the lower layers. `C99/scripts/score-matrix.sh` counts it from `C99/docs/COMPLIANCE-MATRIX.md`. |
 | Definition of Done | 8 of 9 criteria met, 1 partial, 0 unmet. The partial one is CI *job* coverage, not the code. |
-| Static analysis | Clang Static Analyzer over all 94 library and tool sources, plus cppcheck over the same set. |
+| Static analysis | Clang Static Analyzer over all 106 library and tool sources, plus cppcheck over the same set. |
 | Fuzzing | A 200,000-input parser fuzz run, registered as a CTest test. |
 | Package | The install tree carries a static and a shared library, 64 public headers, the `find_package(webtransport_c99)` CMake package and the three CLI tools. `C99/scripts/check-package.sh` builds a consumer against the installed package and runs all three installed tools. |
 
@@ -71,7 +71,7 @@ Deliberate absences in C99, stated in the matrix rather than hidden: server push
 | Run | Result |
 | --- | --- |
 | C99 client, containerized | A whole session and message exchange against `pywebtransport`/`aioquic`, `web-transport-quinn` and `web-transport-quiche`. |
-| C99 client, routable host | All 7 Phase 11 proofs against 5 independent implementations, every one with `--trust system` so the certificate chain is validated against the platform trust store and the name is checked. |
+| C99 client, routable host | **5 of the 7 Phase 11 proofs** against 5 independent implementations, every attempt with `--trust system` so the certificate chain is validated against the platform trust store and the name is checked. The 1.5.0 re-run does not reproduce the 7 of 7 an earlier run reported: `erlang-webtransport` fails `status=trust` while the other four accept the same certificate files (`WT-196`). |
 | C99 server | One independent client (`pywebtransport`) completes a session against `wt-server-c99`. |
 | Swift | Independent stream and datagram interop against `pywebtransport`/`aioquic`, Quinn, Quiche, `hyperium/h3-webtransport` and `erlang-webtransport`, in containers and over a routable path with system trust; Chrome has been verified end to end against the listener. |
 

@@ -22,7 +22,7 @@ Two libraries live in this repository and they are built and used independently.
 ```swift
 .package(
     url: "https://github.com/Pummelchen/WebTransport.git",
-    exact: "1.4.0"
+    exact: "1.5.0"
 )
 ```
 
@@ -257,7 +257,7 @@ int main(void) {
 ```
 
 ```text
-webtransport-c99 1.4.0 (draft-ietf-webtrans-http3-16)
+webtransport-c99 1.5.0 (draft-ietf-webtrans-http3-16)
 ```
 
 The session API is a handle plus explicit feed calls; there is no `wt_session_run`
@@ -337,7 +337,7 @@ wt-conformance-c99 --scenario all
 ```
 
 ```text
-54 scenario(s): 54 passed, 0 failed, 0 unsupported
+55 scenario(s): 55 passed, 0 failed, 0 unsupported
 ```
 
 A machine without an IPv6 loopback reports that scenario as `unsupported` and exits **3**. The tool's exit statuses are 0 (nothing failed), 1 (a scenario failed) and 3 (nothing failed, something was not attempted).

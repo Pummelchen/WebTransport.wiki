@@ -4,18 +4,18 @@ A release claim is tied to a tagged source revision, a green CI run, reproducibl
 
 ## Current release
 
-**WebTransport 1.4.0**, published 16 September 2026 from commit `509fa91`. It is the project's release, not one library's: it carries both libraries, one artifact each, under one tag, with the source of both as the Release's own source archives.
+**WebTransport 1.5.0**, published 17 September 2026 from commit `94a1997`. It is the project's release, not one library's: it carries both libraries, one artifact each, under one tag, with the source of both as the Release's own source archives.
 
 | Artifact | Contents |
 | --- | --- |
-| `WebTransport-swift-1.4.0-macos-arm64.tar.gz` | `WebTransportClient`, `WebTransportServer`, `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt`. |
-| `WebTransport-c99-1.4.0-macos-arm64.tar.gz` | `libwebtransport.1.4.0.dylib` and `libwebtransport.a`, the 64 installed public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt` (which names the OpenSSL 3 runtime dependency). |
+| `WebTransport-swift-1.5.0-macos-arm64.tar.gz` | `WebTransportClient`, `WebTransportServer`, `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt`. |
+| `WebTransport-c99-1.5.0-macos-arm64.tar.gz` | `libwebtransport.1.5.0.dylib` and `libwebtransport.a`, the 64 installed public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt` (which names the OpenSSL 3 runtime dependency). |
 
 Each archive has its SHA-256 beside it as `<archive>.sha256`. Every Mach-O in both archives is thin `arm64` (M1 and later). They are ad-hoc signed, not Developer ID signed, and not notarized, so Gatekeeper quarantines them on first run:
 
 ```sh
-shasum -a 256 -c WebTransport-swift-1.4.0-macos-arm64.tar.gz.sha256
-tar -xzf WebTransport-swift-1.4.0-macos-arm64.tar.gz
+shasum -a 256 -c WebTransport-swift-1.5.0-macos-arm64.tar.gz.sha256
+tar -xzf WebTransport-swift-1.5.0-macos-arm64.tar.gz
 shasum -a 256 -c SHA256SUMS
 xattr -dr com.apple.quarantine WebTransportClient WebTransportServer
 ./WebTransportServer --scenario all
@@ -61,10 +61,13 @@ Interoperability is the only check that can find a defect both ends of this repo
 
 The strongest evidence in this repository: a client against independent implementations on a routable network path with `--trust system`, so the certificate chain is validated against the platform trust store and the name is checked rather than bypassed.
 
+**The reproducible C99 count is 5 of 7, not 7.** The matrix was re-run for 1.5.0 on 17 September 2026, with the certificate half of the environment repaired: the certificate for `pummelchen.91.99.176.243.nip.io` is issued and renewed automatically again and the ten peers could be restarted with it for the first time since the old certificate was lost. The re-run reproduces five proofs. `erlang-webtransport` fails `status=trust` while the other four accept the same certificate files; an RSA certificate tried on the theory that the peer needed one made the *other four* fail, which excludes key type and leaves that peer's own TLS handling. It is `WT-196` on the tracker, and the earlier 7-of-7 figure below is not reproducible until it is fixed.
+
 | Run | Peers | Proofs |
 | --- | --- | --- |
-| C99 client, 13 September 2026 (`C99/scripts/run-vps-third-party-interop.sh`), Debian 13 x86_64 | `pywebtransport`/`aioquic` (stream), `web-transport-quinn` 0.11.9 (stream and datagram), `web-transport-quiche` 0.4.1 (stream), `hyperium/h3-webtransport` 0.1.2 (datagram), `erlang-webtransport` `f2d4d8dfe60c` (stream and datagram) | **7 of 7**, every proof on attempt 1, reproduced by two independent full runs |
-| Swift client, 16 August 2026 (`Swift/run-vps-third-party-interop.sh`) | The same five implementations | **7 of 7** |
+| C99 client, 17 September 2026 (re-run for 1.5.0, `C99/scripts/run-vps-third-party-interop.sh`), Debian 13 x86_64 | `pywebtransport`/`aioquic` (stream), `web-transport-quinn` 0.11.9 (stream and datagram), `web-transport-quiche` 0.4.1 (stream), `hyperium/h3-webtransport` 0.1.2 (datagram), `erlang-webtransport` `f2d4d8dfe60c` (stream and datagram) | **5 of 7**: `erlang-webtransport` fails `status=trust`; the other four pass |
+| C99 client, 13 September 2026 (`C99/scripts/run-vps-third-party-interop.sh`), Debian 13 x86_64 | the same five implementations | **7 of 7**, every proof on attempt 1, reproduced by two independent full runs — the figure the 1.5.0 re-run above does not reproduce |
+| Swift client, 16 August 2026 (`Swift/run-vps-third-party-interop.sh`) | The same five implementations | **7 of 7**, the Swift runner's own recorded run, not re-run for 1.5.0 |
 
 The runner counts `testedImplementationCount`, `passedProofCount`, `requiredProofCount` and `allPassed` from the proof files rather than asserting what the run expected. Two of the five peers needed a patch before they could pass — `erlang-webtransport` did not send its certificate chain and `web-transport-quinn` never advertised QUIC DATAGRAM — and both patches are kept under `C99/tests/interop/peer/`, because an interop result whose peer setup is not recorded is not reproducible. `erlang-webtransport` stops accepting after a couple of sessions, so the runner resets the peer set between proofs when told to (`WEBTRANSPORT_VPS_INTEROP_RESET`).
 

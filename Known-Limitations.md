@@ -1,6 +1,6 @@
 # Known Limitations
 
-These are user-visible limits of the 1.4.0 code, each with what it means in practice and what you can do about it. This page describes the limitation; the open work that would remove one is on the [[Project Tracker|Project-Tracker]].
+These are user-visible limits of the 1.5.0 code, each with what it means in practice and what you can do about it. This page describes the limitation; the open work that would remove one is on the [[Project Tracker|Project-Tracker]].
 
 ## Platform
 
@@ -58,7 +58,7 @@ Network.framework can drop an inbound QUIC stream on a saturated receiver. When 
 
 RFC 9114 §4.4 permits only DATA frames after a CONNECT request. This implementation reads and writes CONNECT-stream capsules as raw stream bytes. The behaviour is consistent across both libraries and across every recorded interop result, and no external peer has been found to contradict it, so it is recorded as suspected rather than as a defect.
 
-**What it means.** A strict peer that expects capsules wrapped in DATA frames may not interoperate on the capsule path. **Workaround.** None proven. Do not change one side on a guess: the recorded 7/7 interop evidence and the C99 library both use the raw form.
+**What it means.** A strict peer that expects capsules wrapped in DATA frames may not interoperate on the capsule path. **Workaround.** None proven. Do not change one side on a guess: the recorded Swift 7/7 interop run and the C99 runs both use the raw form.
 
 ## Identity and certificates
 
