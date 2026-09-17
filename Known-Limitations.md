@@ -122,7 +122,7 @@ The FreeBSD 15.1 suite passes on a real kernel, run by hand. GitHub runners do n
 
 ### The server direction has been proven against one independent client
 
-The C99 client has been proven against four of the five independent implementations on a routable host -- **5 of the 7 Phase 11 proofs**, with `erlang-webtransport` failing `status=trust` (`WT-196`). The server side has one independent client peer (`pywebtransport`) that completes a session against `wt-server-c99`.
+The C99 client has been proven against all five independent implementations on a routable host -- **7 of the 7 Phase 11 proofs**, every one under `--trust system` and every one on its first attempt in the 17 September 2026 re-run. The server side has one independent client peer (`pywebtransport`) that completes a session against `wt-server-c99`.
 
 **What it means.** The client direction is the well-covered one; a new server-side peer may still surface an incompatibility. **Workaround.** Add a peer to the container matrix before relying on a particular client; see [[Release and Interoperability|Release-and-Interoperability]].
 

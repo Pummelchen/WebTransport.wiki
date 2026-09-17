@@ -71,7 +71,7 @@ Deliberate absences in C99, stated in the matrix rather than hidden: server push
 | Run | Result |
 | --- | --- |
 | C99 client, containerized | A whole session and message exchange against `pywebtransport`/`aioquic`, `web-transport-quinn` and `web-transport-quiche`. |
-| C99 client, routable host | **5 of the 7 Phase 11 proofs**; all 5 independent implementations were exercised and 4 pass, every attempt with `--trust system` so the certificate chain is validated against the platform trust store and the name is checked. The 1.5.0 re-run does not reproduce the 7 of 7 an earlier run reported: `erlang-webtransport` fails `status=trust` while the other four accept the same certificate files (`WT-196`). |
+| C99 client, routable host | **7 of the 7 Phase 11 proofs**; all five independent implementations pass, every attempt with `--trust system` so the certificate chain is validated against the platform trust store and the name is checked. The 17 September 2026 re-run passed every proof on its first attempt (`C99/out/vps-interop/summary.json`: `passedProofCount` 7, `requiredProofCount` 7, `allPassed` true, `failedProofs` empty), and the environment is reproducible from the repository (`C99/tests/interop/deploy-vps-peers.sh`, `reset-vps-peers.sh`, `sync-vps-peer-certificates.sh`). |
 | C99 server | One independent client (`pywebtransport`) completes a session against `wt-server-c99`. |
 | Swift | Independent stream and datagram interop against `pywebtransport`/`aioquic`, Quinn, Quiche, `hyperium/h3-webtransport` and `erlang-webtransport`, in containers and over a routable path with system trust; Chrome has been verified end to end against the listener. |
 

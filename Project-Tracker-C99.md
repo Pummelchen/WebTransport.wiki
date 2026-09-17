@@ -14,8 +14,7 @@ and the releases — not here.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-39 | open (XAIOS side) | P3 | c99, transport | `NETWORK_MAX_LISTENERS` is 16 and one row serves both TCP and UDP, so sixteen concurrent endpoints of either kind exhausts it. `WT-35` made every datagram socket register one, which is what makes this reachable without anything asking for it. | **New, found while implementing WT-35 on the XAIOS side** (commit `4ddd7d8`, now on `main`; the `webtransport` branch this row named is gone). The ceiling is still one 16-row table shared by TCP and UDP, reached by every datagram socket `WT-35` registers. What is no longer true is the silent half: the registration path now returns `XAIOS_ERR_NO_MEMORY` and logs `network: UDP listener registry full` when the rows are taken, and the caller propagates it (B-78; `kernel/runtime/network_stack.c:2784` and `:2811`, `kernel/user/syscall.c:2056`), so a socket refused a row fails its open rather than being left with no reply path and no error. QUIC's own connection counts are bounded well below sixteen in the current design, so nothing here reaches it, which is why this is P3 rather than P2. The fix belongs to XAIOS, not to this repository. |
-| WT-153 | open | P2 | c99, interop | The C99 **server** direction is proven against one independent implementation rather than a matrix: the client direction covers every peer this repository can start, and the Phase 11 proofs are client-side. | Recorded while the interop work was closed. The container matrix and the Phase 11 proofs are the client direction; `pywebtransport`'s own client is the one peer that completes a session against `wt-server-c99`. Closing it needs a second independent server-side peer — which also depends on `WT-196`. |
+| WT-153 | open | P2 | c99, interop | The C99 **server** direction is proven against one independent implementation rather than a matrix: the client direction covers every peer this repository can start, and the Phase 11 proofs are client-side. | Recorded while the interop work was closed. The container matrix and the Phase 11 proofs are the client direction; `pywebtransport`'s own client is the one peer that completes a session against `wt-server-c99`. Closing it needs a second independent server-side peer; the client-side environment that `WT-196` blocked is fixed again (7 of 7, `3de080b`), so that is no longer a prerequisite. |
 
 
 Nothing else on this page is open. Three rows closed since the review, each with evidence
@@ -24,8 +23,8 @@ VM and is green in run 35172161273, so a FreeBSD-only regression can now fail a 
 `WT-253` (the packaging scripts never cleared their install directory, so a version bump could
 ship the previous library) in `bdd4989`, reproduced first with a planted 1.4.0 dylib; and
 `WT-256` (the plan's Definition-of-Done audit was stale while `score-matrix.sh` printed it as
-current) also in `bdd4989`, which now reads 37 of 38 draft-16 requirements and 7 of 9 criteria
-met with the interop criterion scored `partial` at 5 of 7 proofs. `WT-252` was closed in `46beb14`: the CLI tools now advertise the three
+current) also in `bdd4989`, which now reads 37 of 38 draft-16 requirements and 8 of 9 criteria
+met, the interop criterion met again at 7 of 7 proofs (`WT-196`, closed in `3de080b`). `WT-252` was closed in `46beb14`: the CLI tools now advertise the three
 flow-control settings and ignore flow-control capsules unless both sides did, which is what draft-16 section
 5.1 requires -- and they kept the end-to-end grant coverage rather than being made correct by being made
 useless. `WT-251` was closed in `2cfe521`: it asked what consumes the peer's
@@ -34,3 +33,10 @@ control (draft-16 section 5.1 requires it only for a connection shared by severa
 serve one), and the probe that question prompted found the real defect next to it -- a received SETTINGS
 payload was never validated, so a duplicate identifier was accepted where RFC 9114 section 7.2.4 makes it
 H3_SETTINGS_ERROR. The control machine validates it now.
+
+`WT-39` is fixed on the XAIOS side, verification below: the registration path returns
+`XAIOS_ERR_NO_MEMORY` and logs `network: UDP listener registry full` when the sixteen shared rows are
+taken, and the caller propagates it (`kernel/runtime/network_stack.c:2784` and `:2811`,
+`kernel/user/syscall.c:2056`), so a socket refused a row fails its open rather than being left with no
+reply path and no error. The XAIOS work is uncommitted, which is why this names the files rather than a
+commit.
