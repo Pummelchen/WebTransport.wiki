@@ -337,7 +337,7 @@ wt-conformance-c99 --scenario all
 ```
 
 ```text
-55 scenario(s): 55 passed, 0 failed, 0 unsupported
+57 scenario(s): 57 passed, 0 failed, 0 unsupported
 ```
 
 A machine without an IPv6 loopback reports that scenario as `unsupported` and exits **3**. The tool's exit statuses are 0 (nothing failed), 1 (a scenario failed) and 3 (nothing failed, something was not attempted).

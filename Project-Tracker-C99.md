@@ -16,8 +16,13 @@ and the releases — not here.
 | --- | --- | --- | --- | --- | --- |
 | WT-153 | open | P2 | c99, interop | The C99 **server** direction is proven against one independent implementation rather than a matrix: the client direction covers every peer this repository can start, and the Phase 11 proofs are client-side. | Recorded while the interop work was closed. The container matrix and the Phase 11 proofs are the client direction; `pywebtransport`'s own client is the one peer that completes a session against `wt-server-c99`. Closing it needs a second independent server-side peer; the client-side environment that `WT-196` blocked is fixed again (7 of 7, `3de080b`), so that is no longer a prerequisite. |
 
+Nothing else on this page is open.
 
-Nothing else on this page is open. Three rows closed since the review, each with evidence
+`WT-249` (the C99 half) and `WT-257` closed in `eb2a3f2`. `WT-249` is the row the Swift page carried as `SWAUD-6`: RFC 9297 §3.1 makes the capsule protocol the contents of a request's data stream and RFC 9114 §4.4 permits only `DATA` frames on the stream that carried `CONNECT`, so a capsule's type and length written straight to the stream are the header of an unknown frame type that §9 requires the peer to ignore. The C99 tree now frames both ways — the marked `CONNECT` stream is framed like any other and a `DATA` frame's payload goes to the session's capsule walk (`deliver_frame_payload` skips an unknown frame and refuses a known non-`DATA` one with `H3_FRAME_UNEXPECTED`), and every sender wraps its capsule with `wt_http3_frame_data_writer`/`wt_http3_frame_wrap_data_in_place`, including the public `wt_session_write_drain`/`write_close`, which now return the bytes that go on the stream rather than the capsule alone.
+
+Testing the framing found `WT-257`: the tools' capsule bound was applied per *delivery* rather than per *capsule*, so a close carrying the draft's maximum 1024-byte reason (1032 bytes of capsule) closed the connection with `H3_EXCESSIVE_LOAD`, and so did any `DATA` frame carrying more than the buffer of smaller capsules. It was reproduced before the fix (`refused=1, error=0x107, serverClosed=1`), then fixed by taking a delivery in pieces and sizing the buffer to clear the draft's largest capsule; both halves are pinned by new conformance scenarios, which take the suite from 55 to 57. The interop suite is **7 of 7** again on the fixed tree (`C99/out/vps-interop/summary.json`), every proof on its first attempt.
+
+Three rows closed since the review, each with evidence
 rather than a promise: `WT-223` (a FreeBSD CI job) in `317e8a6` -- the leg boots FreeBSD in a
 VM and is green in run 35172161273, so a FreeBSD-only regression can now fail a pull request;
 `WT-253` (the packaging scripts never cleared their install directory, so a version bump could

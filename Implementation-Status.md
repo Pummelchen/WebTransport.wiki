@@ -32,7 +32,7 @@ The Swift package requires macOS 26 or later, Xcode 27 or later and Swift 6.4. T
 | Area | Implemented |
 | --- | --- |
 | Session establishment | HTTP/3 extended CONNECT, authority/path/origin policy, subprotocol negotiation, acceptance and rejection. |
-| Draft-16 behaviour | Optimistic capsules, directional flow control, strictly increasing limits, close-message validation, excessive-session rejection, session-bound TLS exporter context. |
+| Draft-16 behaviour | Optimistic capsules, directional flow control, strictly increasing limits, close-message validation, excessive-session rejection, session-bound TLS exporter context. Capsules travel inside HTTP/3 `DATA` frames in both libraries (RFC 9114 §4.4, RFC 9297 §3.1/§3.2), and a peer that writes one raw is ignored rather than refused. |
 | Streams and datagrams | Bidirectional streams, peer-initiated unidirectional streams (receive-only), QUIC DATAGRAM signalling, buffering, backpressure, reset, stop-sending, close and drain. |
 | HTTP/3 and QPACK | SETTINGS, control/request streams, frames, GOAWAY, static and dynamic QPACK, Huffman coding, Base and post-Base references. |
 | QUIC | Variable-length integers, packets, frames, stream identifiers, transport parameters, flow/congestion state, loss and ACK helpers, packet protection. |
@@ -57,7 +57,7 @@ The C99 tree is a self-contained CMake project with its own implement/then-test 
 | Sanitizers | Every suite runs again under AddressSanitizer and UndefinedBehaviorSanitizer, in a separate configure directory. The Linux leg enables LeakSanitizer; Darwin has none. |
 | Windows | The whole tree cross-compiles, links (91 PE32+ executables plus `libwebtransport.dll`) and **runs**: 85 of 85 test executables under Wine. CI also has an enforced native Windows job on `windows-latest` (MSYS2 MINGW64). |
 | FreeBSD | The whole suite is run by hand on a FreeBSD 15.1 kernel. There is no CI job for it. |
-| Conformance tool | **55 scenarios, all passing** in one process over IPv4 and IPv6, reported as `55 scenario(s): 55 passed, 0 failed, 0 unsupported`. |
+| Conformance tool | **57 scenarios, all passing** in one process over IPv4 and IPv6, reported as `57 scenario(s): 57 passed, 0 failed, 0 unsupported`. |
 | Compliance matrix | 37 of 38 draft-16 requirements exercised by a test, 1 `partial` (Origin policy, which the library exposes and leaves to the application), plus 6 rows describing the lower layers. `C99/scripts/score-matrix.sh` counts it from `C99/docs/COMPLIANCE-MATRIX.md`. |
 | Definition of Done | 8 of 9 criteria met, 1 partial, 0 unmet. The partial one is CI *job* coverage, not the code. |
 | Static analysis | Clang Static Analyzer over all 106 library and tool sources, plus cppcheck over the same set. |

@@ -54,12 +54,6 @@ Network.framework can drop an inbound QUIC stream on a saturated receiver. When 
 
 **Workaround.** Treat `peerControlStreamNotDelivered` as a signal to **open a new connection**. A longer timeout does not help — 6 s and 60 s failed at the same rate. Note also that enabling the debug log suppresses the failure, so do not measure this with instrumentation on the delivery path.
 
-### A malformed CONNECT-stream capsule is read as raw stream bytes
-
-RFC 9114 §4.4 permits only DATA frames after a CONNECT request. This implementation reads and writes CONNECT-stream capsules as raw stream bytes. The behaviour is consistent across both libraries and across every recorded interop result, and no external peer has been found to contradict it, so it is recorded as suspected rather than as a defect.
-
-**What it means.** A strict peer that expects capsules wrapped in DATA frames may not interoperate on the capsule path. **Workaround.** None proven. Do not change one side on a guess: the recorded Swift 7/7 interop run and the C99 runs both use the raw form.
-
 ## Identity and certificates
 
 ### The development certificate is refused on a non-loopback bind

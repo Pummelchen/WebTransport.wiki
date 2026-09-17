@@ -66,6 +66,7 @@ The strongest evidence in this repository: a client against independent implemen
 | Run | Peers | Proofs |
 | --- | --- | --- |
 | C99 client, 17 September 2026 (re-run for 1.5.0, `C99/scripts/run-vps-third-party-interop.sh`), Debian 13 x86_64 | `pywebtransport`/`aioquic` (stream), `web-transport-quinn` 0.11.9 (stream and datagram), `web-transport-quiche` 0.4.1 (stream), `hyperium/h3-webtransport` 0.1.2 (datagram), `erlang-webtransport` `f2d4d8dfe60c` (stream and datagram) | **7 of 7**, every proof on attempt 1, all under `--trust system` |
+| C99 client, 17 September 2026 (after the capsule `DATA`-framing fix, `eb2a3f2`, `C99/scripts/run-vps-third-party-interop.sh`), Debian 13 x86_64 | the same five implementations | **7 of 7**, every proof on attempt 1, all under `--trust system` — a regression check rather than a proof of the framing, because the echo proofs do not assert capsule semantics; the framing itself is asserted by the conformance scenarios |
 | C99 client, 13 September 2026 (`C99/scripts/run-vps-third-party-interop.sh`), Debian 13 x86_64 | the same five implementations | **7 of 7**, every proof on attempt 1, reproduced by two independent full runs — the same figure the 1.5.0 re-run above reproduces |
 | Swift client, 16 August 2026 (`Swift/run-vps-third-party-interop.sh`) | The same five implementations | **7 of 7**, the Swift runner's own recorded run, not re-run for 1.5.0 |
 
