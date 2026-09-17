@@ -38,21 +38,26 @@ HTTP/3 push is refused deterministically rather than ignored. A QUIC connection 
 
 ## Network.framework runtime (Swift)
 
-### A cleanly closed session keeps its QUIC connection until it is dropped
+### A peer that does not release leaves the closing side's socket open until the idle timeout
 
-The Swift `Network` API exposes no `cancel()` for a started `NetworkConnection` (only the legacy `NW*` classes have one), and Apple documents no other way to end one. A session that ends cleanly therefore leaves its QUIC connection to Network.framework until the peer closes it or QUIC's idle timeout expires. Because of this, `maxConcurrentConnections` is counted by the runtime rather than handed to `NetworkListener.newConnectionLimit` (which caps a listener's whole life, not its concurrency).
+The Swift `Network` API exposes no `cancel()` for a started `NetworkConnection` (only the legacy `NW*` classes have one) and Apple documents no other way to end one, so this runtime closes a connection by releasing the resources that keep it alive: the session's `deinit`, and — since `WT-85` — the moment the session's capsule reader delivers the peer's `WT_CLOSE_SESSION` or observes the peer ending the CONNECT stream. Both spellings cancel the inbound task, which is what the framework closes the socket on: measured, the peer's connection fails within **50 ms** of it (`Swift/Tests/WebTransportNetworkRuntimeTests/WebTransportConnectionReleaseTests.swift`).
 
-The release path was measured with a real loopback session (`Swift/Tests/WebTransportNetworkRuntimeTests/WebTransportConnectionReleaseTests.swift`), and the obstacle turns out not to be the missing API:
+So between two endpoints of this implementation a clean close ends both connections promptly, on the closing side as well, because the socket its peer closed is gone. Two measurements fixed the design, and both are worth keeping:
 
-- Writing `applicationError` — the only close-shaped property Apple documents, "the QUIC application error code to send for the connection" — stores the code and leaves the connection `.ready`. It is a code carried when the connection ends, not a way to end it.
-- `close()` sends `WT_CLOSE_SESSION` and leaves **both** connections `.ready`, which is the leak this entry records.
-- Dropping the session cancels its tasks (`deinit`), and the peer's connection then fails within about 20–100 ms. A release path therefore exists *inside* this package.
+- `applicationError` — the only close-shaped property Apple documents, "the QUIC application error code to send for the connection" — stores the code and leaves the connection `.ready`. It is a code carried when a connection ends, not a way to end it.
+- Releasing while a `WT_CLOSE_SESSION` capsule of one's own is still in flight would abandon it, and that capsule is what carries the peer the session's code and reason (draft-16 §5.4). That is why the release is triggered by the PEER's close and not by `close()`.
 
-What stops `close()` from taking it is the close message itself: releasing the connection abandons whatever is still in flight on it, and what is in flight is the capsule that carries the peer the session's code and reason (draft-16 §5.4). On a lossy path a release at `close()` would therefore trade "the peer learns why the session ended" for "the socket goes away sooner". Choosing between those needs a bounded grace period for the capsule, which is a policy decision rather than a missing API, and the tracker keeps `WT-85` open for it. The peer that **receives** the close has no such problem: the capsule has already arrived, nothing is in flight towards the other side, and releasing its own connection at that point closes the socket on both ends -- measured, the other side's connection fails within ~20-100 ms. That is the half of the fix with no policy question, and the tracker row recommends landing it first.
+**What it means.** Against a third-party peer the closing side still waits: a peer is entitled to keep its connection open after a session ends, the draft does not require it to close, and this endpoint will not close its own on its own initiative for the reason above, so the socket stays until QUIC's idle timeout (30 s by default). `close()` also does not return the connection to a listener's budget sooner than that; `maxConcurrentConnections` is counted by the runtime rather than handed to `NetworkListener.newConnectionLimit`, which caps a listener's whole life rather than its concurrency.
 
-**What it means.** A short-lived client cannot release its socket the moment it is done; a peer that vanishes holds a connection slot until the idle timeout (default 30 s).
+**Workaround.** Drop the session object (or let it go out of scope) once `close()` returns: the release path runs either way and the socket goes away immediately. Size `maxConcurrentConnections` and the idle timeout for the churn you expect.
 
-**Workaround.** Drop the session object (or let it go out of scope) once `close()` returns: that releases the connection immediately and the peer notices within ~100 ms. Size `maxConcurrentConnections` and the idle timeout for the churn you expect, and do not rely on `close()` alone for socket teardown.
+### The Swift client validates the certificate against the address it dials
+
+The `authority` a caller configures is the extended CONNECT's `:authority` and nothing else. TLS validation is the framework's, against the name the connection was opened with, and the new `NetworkConnection` API exposes no server-name override — `QUIC.tls` offers `localIdentity`, `certificateValidator`, `peerAuthentication`, `cipherSuites` and `ciphersuiteGroups`, and no way to say "dial this address, expect this name". So `connect(to: 203.0.113.10, authority: "wt.example.com")` fails the handshake when the server's certificate names `wt.example.com`: the client reports a timeout and the peer sees a TLS `bad_certificate` alert. The C99 client does this routinely, because its address and authority are separate parameters.
+
+**What it means.** A Swift client must dial a name the certificate carries. An IP-only target, or an address reached through a different name (a tailnet name, a load balancer address, `/etc/hosts` alias), cannot be used with system trust.
+
+**Workaround.** Connect with the name the certificate carries, letting DNS resolve it — that is what `Swift/run-vps-third-party-interop.sh` now does by default. Tracked as `WT-261`; a fix needs a `certificateValidator` that evaluates the chain against the configured name, and the test for it needs a trust policy that can accept a self-signed fixture explicitly (this client has only `.systemTrust` and `.localDevelopmentSelfSigned`).
 
 ### About 1% of sessions fail to establish on a CPU-saturated host
 
