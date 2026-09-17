@@ -14,8 +14,9 @@ and the releases — not here.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
+| WT-260 | open | P3 | c99, ci | Phase 12's required matrix names **Windows 11 MSVC** and **Windows 11 Clang-CL**; both Windows CI legs use mingw GCC, so neither compiler has ever built this tree. | Found while bringing the docs in step with the FreeBSD leg: the plan's DoD audit said "the plan's MSVC and Clang-CL Windows variants, which no job covers; those are rows on the C99 tracker", and no such row existed. The tree is written for them -- `cmake/WTCompilerWarnings.cmake` already carries an MSVC branch (`/W4 /WX /permissive-`) -- so the work is a job plus whatever the compiler says, not a rewrite. `windows-latest` ships both `cl` and `clang-cl`, so the job needs no new infrastructure. Closing this does not change any Definition-of-Done criterion: all nine are met, and this is the matrix's coverage. |
 
-Nothing else on this page is open.
+`WT-260` is the only open row, and it is coverage rather than a defect: every platform the CI criterion names runs as a job, and the matrix's two Windows compiler variants do not. The paragraphs below record what closed and how.
 
 `WT-153`, `WT-258` and `WT-259` closed in `108acac`. `WT-153` wanted a second independent client against
 `wt-server-c99`, and there is one now: quic-go 0.60.0 with webtransport-go 0.11.0
@@ -49,7 +50,7 @@ VM and is green in run 35172161273, so a FreeBSD-only regression can now fail a 
 `WT-253` (the packaging scripts never cleared their install directory, so a version bump could
 ship the previous library) in `bdd4989`, reproduced first with a planted 1.4.0 dylib; and
 `WT-256` (the plan's Definition-of-Done audit was stale while `score-matrix.sh` printed it as
-current) also in `bdd4989`, which now reads 37 of 38 draft-16 requirements and 8 of 9 criteria
+current) also in `bdd4989`, which now reads 39 of 40 draft-16 requirements and 9 of 9 criteria
 met, the interop criterion met again at 7 of 7 proofs (`WT-196`, closed in `3de080b`). `WT-252` was closed in `46beb14`: the CLI tools now advertise the three
 flow-control settings and ignore flow-control capsules unless both sides did, which is what draft-16 section
 5.1 requires -- and they kept the end-to-end grant coverage rather than being made correct by being made

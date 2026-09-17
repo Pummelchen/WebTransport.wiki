@@ -116,21 +116,15 @@ The server's admission layer enforces authority, path, optional origin, supporte
 
 ## C99 library
 
-### No CI job runs the suite on FreeBSD
+### The server direction is proven against two independent clients, not five
 
-The FreeBSD 15.1 suite passes on a real kernel, run by hand. GitHub runners do not provide a FreeBSD image, so a FreeBSD-only regression cannot fail a pull request.
+The C99 client has been proven against all five independent implementations on a routable host -- **7 of the 7 Phase 11 proofs**, every one under `--trust system` and every one on its first attempt in the 17 September 2026 re-run. The server side (`wt-server-c99`) has **two** independent clients that complete a session and exchange the message in both directions: pywebtransport/aioquic and quic-go/webtransport-go 0.11.1 (`C99/tests/interop/peer/go-client/`, run by `C99/scripts/run-container-interop-server.sh`). The second is not decoration: it found `WT-258` on its first run -- the listener required a non-empty client Source Connection ID, which RFC 9000 §5.1 lets a client leave empty, so it dropped every datagram from such a client and reported only a timeout.
 
-**What it means.** FreeBSD coverage is a maintained measurement, not a gate. **Workaround.** Run `C99/scripts/build-and-test.sh` on a FreeBSD box yourself before shipping to it.
+**What it means.** Two clients is a matrix, not the five the client direction has; a third server-side peer may still surface an incompatibility. **Workaround.** Add a peer to the server-direction runner before relying on a particular client; see [[Release and Interoperability|Release-and-Interoperability]].
 
-### The server direction has been proven against one independent client
+### Windows is exercised with mingw-w64, not MSVC or Clang-CL
 
-The C99 client has been proven against all five independent implementations on a routable host -- **7 of the 7 Phase 11 proofs**, every one under `--trust system` and every one on its first attempt in the 17 September 2026 re-run. The server side has one independent client peer (`pywebtransport`) that completes a session against `wt-server-c99`.
-
-**What it means.** The client direction is the well-covered one; a new server-side peer may still surface an incompatibility. **Workaround.** Add a peer to the container matrix before relying on a particular client; see [[Release and Interoperability|Release-and-Interoperability]].
-
-### Windows is exercised with mingw-w64, not MSVC
-
-The tree compiles, links and runs under mingw-w64 (cross-compiled, then under Wine; natively on `windows-latest` with MSYS2 MINGW64). The MSVC and Clang-CL toolchains are not exercised.
+The tree compiles, links and runs under mingw-w64 — cross-compiled and then every test executed under Wine, and natively on `windows-latest` with MSYS2 MINGW64 — but both CI legs use the **same GCC toolchain**, and the plan's Phase 12 matrix also names **Windows 11 MSVC and Clang-CL**. Those are the two variants with no job. The tree is written for them (the warning set already carries an MSVC branch, `/W4 /WX /permissive-`), and nobody has run either compiler over it, so a construct MSVC rejects would be found by a user rather than by CI. Tracked as `WT-260`; the gap is CI coverage rather than a completion criterion, and all nine criteria are met.
 
 **What it means.** A Windows build with MSVC is untested, and the configure step rejects MSVC together with sanitizers. **Workaround.** Use the mingw-w64 toolchain the CI legs use.
 
