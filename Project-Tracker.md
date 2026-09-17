@@ -14,7 +14,7 @@ validation — and the C99 tools' flow-control negotiation.
 
 Last reviewed: 17 September 2026. **Every table lists open work only.** A closed row is deleted from
 its table rather than annotated, so the repository carries no entry for finished work at all. Today
-that is three open rows on this page, three on the Swift page and five on the C99 page -- eleven in all.
+that is three open rows on this page, three on the Swift page and two on the C99 page -- eight in all.
 
 ## How to use these pages
 
