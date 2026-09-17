@@ -38,13 +38,21 @@ HTTP/3 push is refused deterministically rather than ignored. A QUIC connection 
 
 ## Network.framework runtime (Swift)
 
-### A started connection cannot be cancelled
+### A cleanly closed session keeps its QUIC connection until it is dropped
 
-The Swift `Network` API exposes no `cancel()` for a started `NetworkConnection`. A session that ends cleanly therefore leaves its QUIC connection to Network.framework until the peer closes it or QUIC's idle timeout expires. Because of this, `maxConcurrentConnections` is counted by the runtime rather than handed to `NetworkListener.newConnectionLimit` (which caps a listener's whole life, not its concurrency).
+The Swift `Network` API exposes no `cancel()` for a started `NetworkConnection` (only the legacy `NW*` classes have one), and Apple documents no other way to end one. A session that ends cleanly therefore leaves its QUIC connection to Network.framework until the peer closes it or QUIC's idle timeout expires. Because of this, `maxConcurrentConnections` is counted by the runtime rather than handed to `NetworkListener.newConnectionLimit` (which caps a listener's whole life, not its concurrency).
+
+The release path was measured with a real loopback session (`Swift/Tests/WebTransportNetworkRuntimeTests/WebTransportConnectionReleaseTests.swift`), and the obstacle turns out not to be the missing API:
+
+- Writing `applicationError` — the only close-shaped property Apple documents, "the QUIC application error code to send for the connection" — stores the code and leaves the connection `.ready`. It is a code carried when the connection ends, not a way to end it.
+- `close()` sends `WT_CLOSE_SESSION` and leaves **both** connections `.ready`, which is the leak this entry records.
+- Dropping the session cancels its tasks (`deinit`), and the peer's connection then fails within about 20–100 ms. A release path therefore exists *inside* this package.
+
+What stops `close()` from taking it is the close message itself: releasing the connection abandons whatever is still in flight on it, and what is in flight is the capsule that carries the peer the session's code and reason (draft-16 §5.4). On a lossy path a release at `close()` would therefore trade "the peer learns why the session ended" for "the socket goes away sooner". Choosing between those needs a bounded grace period for the capsule, which is a policy decision rather than a missing API, and the tracker keeps `WT-85` open for it.
 
 **What it means.** A short-lived client cannot release its socket the moment it is done; a peer that vanishes holds a connection slot until the idle timeout (default 30 s).
 
-**Workaround.** None inside the package — the missing API is the framework's. Size `maxConcurrentConnections` and the idle timeout for the churn you expect, and do not rely on immediate socket teardown after `close()`.
+**Workaround.** Drop the session object (or let it go out of scope) once `close()` returns: that releases the connection immediately and the peer notices within ~100 ms. Size `maxConcurrentConnections` and the idle timeout for the churn you expect, and do not rely on `close()` alone for socket teardown.
 
 ### About 1% of sessions fail to establish on a CPU-saturated host
 
