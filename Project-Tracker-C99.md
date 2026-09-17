@@ -34,9 +34,16 @@ serve one), and the probe that question prompted found the real defect next to i
 payload was never validated, so a duplicate identifier was accepted where RFC 9114 section 7.2.4 makes it
 H3_SETTINGS_ERROR. The control machine validates it now.
 
-`WT-39` is fixed on the XAIOS side, verification below: the registration path returns
-`XAIOS_ERR_NO_MEMORY` and logs `network: UDP listener registry full` when the sixteen shared rows are
-taken, and the caller propagates it (`kernel/runtime/network_stack.c:2784` and `:2811`,
-`kernel/user/syscall.c:2056`), so a socket refused a row fails its open rather than being left with no
-reply path and no error. The XAIOS work is uncommitted, which is why this names the files rather than a
-commit.
+`WT-39` is fixed on the XAIOS side and landed there as **`18a598c`**: TCP and UDP now have separate
+listener pools (`kernel/runtime/network_stack_listener.h`: `NETWORK_MAX_TCP_LISTENERS` 16,
+`NETWORK_MAX_UDP_LISTENERS` = `NETWORK_UDP_FLOWS` = 32, behind the module's existing flat slot index),
+so neither protocol's ceiling spends the other's rows. What remained after B-78 fixed the silent half
+was exactly that shared table. The gate that pins it, `tests/scripts/qemu-datagram-ephemeral-port-gate.py`,
+failed on the old kernel -- "the kernel handed out 13 datagram sockets before refusing ... the two
+protocols still share one listener table and whichever fills first is the other's ceiling" -- and passes
+now: the kernel names 32 datagram sockets, refuses the next, and a TCP listener registers beside the full
+datagram pool, with `/bin/netsocktest` asserting the same and a boot self-test driving both pools to the
+bound and one past. `.bss` grows by 144 KiB exactly (the second pool); no kernel-user structure or
+shared-memory layout moved, and both ABI gates pass. The first attempt was made against a checkout 174
+commits behind, and the fix was re-applied to the current tree, where a refactor had moved the registry
+into `network_stack_listener.c` and carried the defect with it.
