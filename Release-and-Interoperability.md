@@ -77,11 +77,11 @@ The runner counts `testedImplementationCount`, `passedProofCount`, `requiredProo
 | Run | Direction | Peers |
 | --- | --- | --- |
 | `C99/scripts/run-container-interop.sh [peer …]` | C99 client → peer server | `pywebtransport`/`aioquic`, `web-transport-quinn`, `web-transport-quiche` (default: all three). One Docker network, the client in the peer's own network namespace. |
-| `C99/scripts/run-container-interop-server.sh` | peer client → `wt-server-c99` | `pywebtransport`. This is the C99 **server** direction's independent evidence. |
+| `C99/scripts/run-container-interop-server.sh` | peer client → `wt-server-c99` | `pywebtransport` and `go` (quic-go/webtransport-go 0.11.0, `C99/tests/interop/peer/go-client/`). This is the C99 **server** direction's independent evidence: two clients, because one is not a matrix, and the second is what found `WT-258` — the listener required a non-empty client Source Connection ID, which RFC 9000 §5.1 lets a client leave empty. |
 | `./Swift/run-docker-interop.sh` | Swift client → peer server | `pywebtransport`, `quinn`, `quiche` (5 proofs). |
 | `cd Swift && ./run-third-party-interop.sh` | Swift client → peer server | The four-proof release gate: stream against `pywebtransport`/`aioquic`, stream and datagram against `web-transport-quinn`, stream against `web-transport-quiche`. Writes `.build/external-interop/third-party-latest.json`. |
 
-A successful C99 client run reports `"connectAccepted":true "responseStatus":200` with `received 13 byte(s)`; the peer logs `stream in: 13 bytes` / `stream echoed`. Exit 0 with `container interop: unsupported -- Docker is not available` when Docker is absent — that is a skipped check, not a pass.
+A successful C99 client run reports `"connectAccepted":true "responseStatus":200` with `received 13 byte(s)`; the peer logs `stream in: 13 bytes` / `stream echoed`. Exit 0 with `container interop: unsupported -- Docker is not available` when Docker is absent — that is a skipped check, not a pass. Run on 17 September 2026 after `WT-259` repaired both runners: the three client-direction peers and both server-direction clients complete their exchange. Both container runners build the C99 tools from `C99/tests/interop/client/Dockerfile`, whose build context must be the **repository root** — CMake's lockstep gate reads `../VERSION`, so a `C99/` context fails at configure; and the client-direction runner names the `:protocol` token each peer requires (`legacy` for all three, which predate the draft-16 rename).
 
 ### Browser
 

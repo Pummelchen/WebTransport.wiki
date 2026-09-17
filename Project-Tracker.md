@@ -13,13 +13,14 @@ Retry Integrity Tag and its verifying decode, the ignorable stream types, the re
 validation — and the C99 tools' flow-control negotiation. Three wire-visible fixes have landed on `main` since and are not in
 1.5.0: `WT-249` in both libraries (a `CONNECT` stream's capsules travel inside HTTP/3 `DATA` frames),
 `WT-257` (the C99 tools' capsule bound is per capsule, not per delivery) and `WT-221`'s named error for
-a control stream the transport never delivered. The next release's notes carry them.
+a control stream the transport never delivered, `WT-258` (the C99 server now serves a client that selects a
+zero-length connection ID) and `WT-259` (both container interop runners build and run again). The next release's
+notes carry them.
 
 Last reviewed: 17 September 2026. **Every table lists open work only.** A closed row is deleted from
 its table rather than annotated, so the repository carries no entry for finished work at all. Today
 that is zero open rows on this page, one on the Swift page (`WT-85`, a Network.framework API that
-does not exist and cannot be worked around) and one on the C99 page (`WT-153`, the server-side
-interop matrix) -- two in all.
+does not exist and cannot be worked around) and **none on the C99 page**.
 
 ## How to use these pages
 

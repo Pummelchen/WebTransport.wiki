@@ -14,9 +14,30 @@ and the releases — not here.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-153 | open | P2 | c99, interop | The C99 **server** direction is proven against one independent implementation rather than a matrix: the client direction covers every peer this repository can start, and the Phase 11 proofs are client-side. | Recorded while the interop work was closed. The container matrix and the Phase 11 proofs are the client direction; `pywebtransport`'s own client is the one peer that completes a session against `wt-server-c99`. Closing it needs a second independent server-side peer; the client-side environment that `WT-196` blocked is fixed again (7 of 7, `3de080b`), so that is no longer a prerequisite. |
 
 Nothing else on this page is open.
+
+`WT-153`, `WT-258` and `WT-259` closed in `108acac`. `WT-153` wanted a second independent client against
+`wt-server-c99`, and there is one now: quic-go 0.60.0 with webtransport-go 0.11.0
+(`C99/tests/interop/peer/go-client/`), built as a container image and driven by
+`C99/scripts/run-container-interop-server.sh` beside pywebtransport/aioquic. A different language, a different
+QUIC stack and a different WebTransport layer, which is the point -- one client is not a matrix. Both complete a
+session, exchange the message in both directions, and the server reads the peer's close capsule.
+
+That client found `WT-258` on its first run: quic-go's first Initial selects a **zero-length connection ID**,
+which RFC 9000 section 5.1 allows ("a zero-length connection ID can be used when a connection ID is not needed to
+route to the correct endpoint", with section 5.1.1 adding that "a zero-length Destination Connection ID field is
+used in all packets sent toward such an endpoint over any network path"), and the listener required a non-empty
+Source Connection ID before it would learn the peer -- so it dropped every datagram from such a client and
+reported only a timeout. The relay capture of the first datagram (source length byte `0x00`) is what named it.
+The listener now requires only the DESTINATION connection ID, which section 7.3 makes mandatory and which the
+client validates back as `original_destination_connection_id`, and `test_quic_packet` pins the codec half.
+
+Running it also exposed two defects in the harness itself, `WT-259`: both container runners built the tools from
+`tests/interop/client/Dockerfile` with `C99/` as the context, where the lockstep gate's `../VERSION` does not
+exist, so neither could have built since that gate landed; and the client-direction runner never passed
+`--upgrade-token`, so the client offered the draft-16 `webtransport-h3` to peers that predate the rename and every
+one of them refused the CONNECT. Both runners pass again.
 
 `WT-249` (the C99 half) and `WT-257` closed in `eb2a3f2`. `WT-249` is the row the Swift page carried as `SWAUD-6`: RFC 9297 §3.1 makes the capsule protocol the contents of a request's data stream and RFC 9114 §4.4 permits only `DATA` frames on the stream that carried `CONNECT`, so a capsule's type and length written straight to the stream are the header of an unknown frame type that §9 requires the peer to ignore. The C99 tree now frames both ways — the marked `CONNECT` stream is framed like any other and a `DATA` frame's payload goes to the session's capsule walk (`deliver_frame_payload` skips an unknown frame and refuses a known non-`DATA` one with `H3_FRAME_UNEXPECTED`), and every sender wraps its capsule with `wt_http3_frame_data_writer`/`wt_http3_frame_wrap_data_in_place`, including the public `wt_session_write_drain`/`write_close`, which now return the bytes that go on the stream rather than the capsule alone.
 
