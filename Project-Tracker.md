@@ -28,10 +28,11 @@ appears anywhere else, these win and the other one is folded in.
   and not finished from unfinished. Closed work is kept in this page's git history and in the
   repository's history, never as a narrative here: a narrative of finished work is how a live row
   gets missed.
-- **An audit's ledger is not a second tracker.** An audit branch carries its own ledger — for the
-  pre-production audit, `AUDIT/ledger.json` — which is that audit's record of everything it found,
-  closed items included. Its **open** items are folded into these tables like any other work, and
-  the row names the audit reference it came from.
+- **An audit is not a second tracker.** An audit carries its own ledger while it runs -- the
+  pre-production audit's was `AUDIT/ledger.json` on its branch, and it was committed and then
+  removed once its work was done, because a table of findings reads as open work to anyone who
+  does not check the status field. Its **open** items were folded into these tables first, and
+  its closed ones live in the git history. An audit that leaves work behind puts it here.
 - **Unknown problems belong here too.** Anything noted but not understood — a suspicion that could
   not be reproduced, a behaviour that looks wrong but has no trigger yet — gets a row and a number.
   A suspicion recorded is cheap; a suspicion forgotten is re-discovered later at full cost.
