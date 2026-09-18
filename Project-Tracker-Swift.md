@@ -15,8 +15,9 @@ and wire path.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
+| WT-262 | open | P2 | swift, transport, certificates | `.pkcs12` identity resolution fails with `OSStatus -26276` on a host with no unlocked default keychain: `SecPKCS12Import` decodes the bundle and then files the identity into the default keychain, and the library passes no `kSecImportToMemoryOnly`, so a headless server or a CI job without a login session cannot use a `.pkcs12` identity at all. | Found while running the 1.5.1 release gates on a session whose login keychain is locked. Two tests failed with `-26276` — `pkcs12WithRSAIdentityStillResolvesAfterTheExceptionBoundary` and the WT-261 suite's "a matching name is not accepted without a trusted anchor" — and a direct probe of the RSA fixture showed the passphrase-only call returning `status=-26276 items=1` where the same call with `kSecImportToMemoryOnly` returns `status=0`; both tests pass once a temporary unlocked keychain is the default, so the failure is the environment and the limit is real. The public API offers no memory-only import, so the workaround is an unlocked keychain or `.certificateChain`; recorded in [[Known Limitations|Known-Limitations]] rather than worked around in the test, because a test that sets the option would stop proving the shipped path. |
 
-Nothing else on this page is open.
+`WT-262` is the only open row on this page: a capability gap for headless deployment, not a defect in what the API promises when a keychain is available.
 
 `WT-261` closed in `07a06a8`: **the client now verifies the server's certificate against the CONFIGURED
 `authority`**, so `connect(to: 91.99.176.243, authority: "pummelchen.91.99.176.243.nip.io")` completes the handshake

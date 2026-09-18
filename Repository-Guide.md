@@ -8,13 +8,13 @@
 | `Swift/Package.swift` | Nested manifest over the same sources, package `WebTransportSwift`. Adds `LibrarySmokeClient` / `LibrarySmokeServer` and the nested-only test target. Use it to build the smoke pair, not to depend on the package. |
 | `Swift/` | All Swift sources, tests, scripts and interop assets. |
 | `C99/` | The portable C99 CMake project. Self-contained; shares no files with `Swift/`. |
-| `VERSION` | The single source of the version (`1.5.0`), mirrored in the C99 header and `WebTransportVersion.swift`. |
+| `VERSION` | The single source of the version (`1.5.1`), mirrored in the C99 header and `WebTransportVersion.swift`. |
 | `AGENTS.md` | Repository instructions for coding agents. `CLAUDE.md` imports it. |
 | `README.md` | Repository overview. |
 | `RELEASE.md` | The release standard. Read it before cutting a release. |
 | `SECURITY.md` | Vulnerability reporting and the automated scans. |
 | `release-macos-arm64.sh` | Builds and packs both release archives. Dry run unless given `--publish`. |
-| `docs/` | The release notes, which are the changelog: `release-notes-v1.4.0.md`, `release-notes-v1.5.0.md`. |
+| `docs/` | The release notes, which are the changelog: `release-notes-v1.4.0.md`, `release-notes-v1.5.0.md`, `release-notes-v1.5.1.md`. |
 | `.github/workflows/` | `swift-ci.yml`, `c99-ci.yml`, `security-scan.yml`. |
 
 ## Which manifest to use

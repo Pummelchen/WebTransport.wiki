@@ -83,6 +83,12 @@ macOS cannot build an identity from a certificate whose `SubjectPublicKeyInfo` c
 
 **What it means.** A bundle that `openssl` produced on macOS may be refused. **Workaround.** Generate the certificate with OpenSSL 3.x, convert the key with `openssl ec -in key.pem -param_enc named_curve -out key-named.pem`, or use an RSA identity, which has no curve encoding.
 
+### A PKCS#12 identity needs an unlocked keychain
+
+`SecPKCS12Import` decodes the bundle and then files the identity in the **default keychain**. On a host where none is unlocked — a headless daemon, a CI job with no login session — the import fails with `OSStatus -26276` even for a bundle the platform can read perfectly, and `.pkcs12` resolution throws. The keychain is the failure and not the bundle: the same fixture returns `items=1, status=-26276` for the passphrase-only call and `status=0` with `kSecImportToMemoryOnly`, and the same test passes as soon as an unlocked keychain is the default.
+
+**What it means.** A server that runs without an unlocked login keychain cannot use a `.pkcs12` identity, however valid it is. **Workaround.** Keep an unlocked keychain as the default for the process, or supply the identity as `.certificateChain`. The library does not yet offer a memory-only import; tracked as `WT-262`.
+
 ### `.certificateChain` wants Apple's private-key encoding
 
 Despite the parameter name, `privateKeyDER` must be what `SecKeyCopyExternalRepresentation` returns for the private key — 97 bytes for EC P-256, 145 for P-384, 199 for P-521 — not the public point and not SEC1/PKCS#8 DER. A wrong encoding throws, and the error names the expected form and byte length.

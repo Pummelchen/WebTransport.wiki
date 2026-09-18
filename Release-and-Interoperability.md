@@ -4,18 +4,18 @@ A release claim is tied to a tagged source revision, a green CI run, reproducibl
 
 ## Current release
 
-**WebTransport 1.5.0**, published 17 September 2026 from commit `94a1997`. It is the project's release, not one library's: it carries both libraries, one artifact each, under one tag, with the source of both as the Release's own source archives.
+**WebTransport 1.5.1**, published 18 September 2026 from commit `7b2923d`. It is the project's release, not one library's: it carries both libraries, one artifact each, under one tag, with the source of both as the Release's own source archives. It is the fix set that had landed since 1.5.0 — the `DATA`-framing capsule fix in both libraries (`WT-249`), the Swift certificate check that follows the configured `authority` (`WT-261`), the C99 listener's answer to a zero-length connection ID (`WT-258`), MSVC and Clang-CL building the whole C99 suite (`WT-260`), the Swift session release path (`WT-85`) — read under the release's own notes, which are the changelog.
 
 | Artifact | Contents |
 | --- | --- |
-| `WebTransport-swift-1.5.0-macos-arm64.tar.gz` | `WebTransportClient`, `WebTransportServer`, `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt`. |
-| `WebTransport-c99-1.5.0-macos-arm64.tar.gz` | `libwebtransport.1.5.0.dylib` and `libwebtransport.a`, the 64 installed public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt` (which names the OpenSSL 3 runtime dependency). |
+| `WebTransport-swift-1.5.1-macos-arm64.tar.gz` | `WebTransportClient`, `WebTransportServer`, `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt`. |
+| `WebTransport-c99-1.5.1-macos-arm64.tar.gz` | `libwebtransport.1.5.1.dylib` and `libwebtransport.a`, the 64 installed public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt` (which names the OpenSSL 3 runtime dependency). |
 
 Each archive has its SHA-256 beside it as `<archive>.sha256`. Every Mach-O in both archives is thin `arm64` (M1 and later). They are ad-hoc signed, not Developer ID signed, and not notarized, so Gatekeeper quarantines them on first run:
 
 ```sh
-shasum -a 256 -c WebTransport-swift-1.5.0-macos-arm64.tar.gz.sha256
-tar -xzf WebTransport-swift-1.5.0-macos-arm64.tar.gz
+shasum -a 256 -c WebTransport-swift-1.5.1-macos-arm64.tar.gz.sha256
+tar -xzf WebTransport-swift-1.5.1-macos-arm64.tar.gz
 shasum -a 256 -c SHA256SUMS
 xattr -dr com.apple.quarantine WebTransportClient WebTransportServer
 ./WebTransportServer --scenario all
@@ -48,7 +48,7 @@ It builds and packs both archives and is a dry run unless explicitly told to pub
 | Workflow | Legs |
 | --- | --- |
 | `.github/workflows/swift-ci.yml` | `macos-swift` on the `xcode-27` image: toolchain assertion, manifest sync, version sync, target imports, `swift format lint --strict`, both manifests built with the strict diagnostics, DocC conversion, API-compatibility consumer, reproducible release artifacts, the package tests with artifact checks enabled, the nested test target, the library smoke pair, and both 40-scenario CLI suites. Plus `fuzz-peer-input` (20000 iterations under AddressSanitizer) and `thread-sanitizer` (the in-process suite, skipping `CLIProcess` / `ReleaseArtifacts`). |
-| `.github/workflows/c99-ci.yml` | A `macos-26`/clang and `ubuntu-24.04`/gcc and `ubuntu-24.04`/clang matrix building Debug and Release and running the suite under ASan+UBSan; a `linux-debian13` leg in a `debian:trixie` container; the RFC-vector, package, matrix, portability, static-analysis, cppcheck and workflow-file checks; `windows-wine` (mingw cross-build, then every test binary under Wine); and the enforced `windows-native` job on `windows-latest` (MSYS2 MINGW64). |
+| `.github/workflows/c99-ci.yml` | A `macos-26`/clang and `ubuntu-24.04`/gcc and `ubuntu-24.04`/clang matrix building Debug and Release and running the suite under ASan+UBSan; a `linux-debian13` leg in a `debian:trixie` container; a `freebsd` leg that boots a FreeBSD 15.1 VM and runs the same configure, build and ctest there; the RFC-vector, package, matrix, portability, static-analysis, cppcheck and workflow-file checks; `windows-wine` (mingw cross-build, then every test binary under Wine); the enforced `windows-native` job on `windows-latest` (MSYS2 MINGW64); and the two compiler variants Phase 12 names, `msvc` and `clang-cl`, running the same configure, build and 97-test ctest. |
 | `.github/workflows/security-scan.yml` | gitleaks 8.30.1 over full history; trivy 0.74.0 over the tree. See [Security and Trust](Security-and-Trust). |
 
 [[Development and Testing|Development-and-Testing]] has the exact command behind each gate and what it proves.
