@@ -133,6 +133,7 @@ ctest --test-dir C99/out/macos26/build -R test_http3_driver --output-on-failure
 | Manifest agreement | `./Swift/check-manifest-sync.sh` | The two SwiftPM manifests agree on every shared target's path, type and dependencies. Requires `jq`. |
 | Version lockstep | `./Swift/check-version-sync.sh` | `VERSION`, the C99 `WT_VERSION_*` macros and `WebTransportVersion.library` all agree. The C99 CMake configure fails on the same mismatch. |
 | Declared imports | `./Swift/check-target-imports.sh` | Every module a target imports is a declared dependency. Requires `jq`. |
+| Keychain-free identity | `./Swift/check-pkcs12-keychain-free.sh` | Resolving a PKCS#12 identity succeeds while the default keychain is **locked** — the only state that distinguishes the memory-only import from one that files the caller's key. It restores the runner's keychain on every exit path, including a signal. |
 | Formatting | `swift format lint --strict …` | The tree matches `.swift-format`, manifests included. |
 | Warning-free build | `swift build -Xswiftc -warnings-as-errors …` | No warnings; complete concurrency checking; every public type explicitly `Sendable`. |
 | DocC | `swift build -Xswiftc -emit-symbol-graph …` + `xcrun docc convert …` | The public documentation catalog still compiles against the public API. |

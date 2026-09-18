@@ -6,31 +6,27 @@ The tracker is split by library, so each page lists one library's work and nothi
 - [[Project Tracker — C99|Project-Tracker-C99]] — the portable C99 library under `C99/`.
 - this page — the index, the conventions, and the work that belongs to neither library on its own.
 
-**Current release: [1.5.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.1)**,
-published 18 September 2026 from `7b2923d`, carrying both libraries as one artifact each with a
-`.sha256` beside it. It is the fix set that had landed on `main` since 1.5.0, released rather than
-described as pending: `WT-249` in both libraries (a `CONNECT` stream's capsules travel inside HTTP/3
-`DATA` frames), `WT-257` (the C99 tools' capsule bound is per capsule, not per delivery), `WT-221`'s
-named error for a control stream the transport never delivered, `WT-258` (the C99 server serves a
-client that selects a zero-length connection ID, which RFC 9000 §5.1 allows), `WT-259` (both container
-interop runners build and run again), `WT-260` (MSVC and Clang-CL run the C99 suite, which found seven
-defects only those compilers report), `WT-85` (a session's close releases the connection on both ends,
-measured at 50 ms on the peer) and `WT-261` (the Swift client verifies the certificate against the
-configured `authority`, so a name reached by address validates — 7 of 7 against the VPS peers with the
-two deliberately separated). Alongside them the packaging scripts clear their build and install tree
-before configuring (`WT-253`), the interop environment is reproducible from the repository (`WT-196`),
-FreeBSD is a CI job rather than a by-hand measurement (`WT-223`) and the Definition-of-Done audit
-reads what is measured (`WT-256`). Nothing was waiting on `main` when this was cut; the next release
-starts from the one open row below.
+**Current release: [1.5.2](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.2)**,
+published 18 September 2026 from `397b047`, carrying both libraries as one artifact each with a
+`.sha256` beside it. It is one Swift fix and nothing else: a `.pkcs12` server identity now resolves on
+a host with **no unlocked keychain** (`WT-262`), which is what a headless daemon and a CI job with no
+login session have. `SecPKCS12Import` was filing the identity into the default keychain, so the bundle
+decoded and then failed with an undocumented `OSStatus -26276`; the import is now memory-only
+(`kSecImportToMemoryOnly`), which also stops it writing a copy of the caller's private key into their
+login keychain on a host where that used to "work". The failure text names its cause rather than blaming
+the passphrase for every status, and `Swift/check-pkcs12-keychain-free.sh` makes the keychain-free
+invariant a gate by running the PKCS#12 suites against a locked default keychain. The C99 library has no
+code change and is rebuilt at the new number because the two always carry the same version. It follows
+[1.5.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.1) from `7b2923d`, the fix set that
+had landed after 1.5.0; that release's own description is in this page's history.
 
 Last reviewed: 18 September 2026. **Every table lists open work only.** A closed row is deleted from
-its table rather than annotated, so the repository carries no entry for finished work at all. Today the
-Swift page carries **one open row**, `WT-262`: a `.pkcs12` identity needs an unlocked default keychain,
-found while running the 1.5.1 gates on a session whose login keychain was locked, and recorded rather
-than worked around. The C99 page has been empty since `WT-260`. `WT-261` closed with the certificate
-check it asked for, and `WT-85` with the release path it asked for: a session now hands its QUIC
-connection back the moment its peer closes the session, so a clean close ends the connection on both
-sides instead of leaving it to the idle timeout.
+its table rather than annotated, so the repository carries no entry for finished work at all. Today
+that is **no open rows at all**: `WT-262` closed with the memory-only import it asked for, and the C99
+page has been empty since `WT-260`. `WT-261` closed with the certificate check it asked for, and
+`WT-85` with the release path it asked for: a session now hands its QUIC connection back the moment its
+peer closes the session, so a clean close ends the connection on both sides instead of leaving it to
+the idle timeout.
 
 ## How to use these pages
 

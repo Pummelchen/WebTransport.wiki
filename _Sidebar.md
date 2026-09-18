@@ -25,5 +25,5 @@
 - [[Project Tracker — C99|Project-Tracker-C99]]
 - [[Changelog]]
 - [Source](https://github.com/Pummelchen/WebTransport)
-- [Release 1.5.1](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.1)
+- [Release 1.5.2](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.2)
 - [Report a vulnerability](https://github.com/Pummelchen/WebTransport/security/advisories/new)
