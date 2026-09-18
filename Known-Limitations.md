@@ -1,6 +1,6 @@
 # Known Limitations
 
-These are user-visible limits of the 1.6 code, each with what it means in practice and what you can do about it. This page describes the limitation; the open work that would remove one is on the [[Project Tracker|Project-Tracker]].
+These are user-visible limits of the 1.7 code, each with what it means in practice and what you can do about it. This page describes the limitation; the open work that would remove one is on the [[Project Tracker|Project-Tracker]].
 
 ## Platform
 
