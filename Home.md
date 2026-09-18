@@ -35,6 +35,63 @@ Both are released together, at the same version, from one tag.
 | See what changed in each version | [[Changelog]] |
 | See the open work | [Project Tracker](Project-Tracker) |
 
+## Use it
+
+### From Swift
+
+```swift
+import Foundation
+import WebTransport
+
+let client = WebTransportClient(configuration: WebTransportClientConfiguration(
+    authority: "example.com",
+    path: "/wt",
+    origin: "https://example.com",
+    availableProtocols: ["demo.v1"]
+))
+
+let session = try await client.connect(
+    to: WebTransportEndpoint(host: "example.com", port: 443)
+)
+let stream = try await session.openBidirectionalStream()
+try await stream.send(Data("hello".utf8), endOfStream: true)
+let response = try await stream.receive()
+try await session.close()
+```
+
+A server needs a real identity: the built-in development certificate is refused on any
+non-loopback address, because a peer cannot validate a self-signed certificate for a routable
+name. Pass a PKCS#12 identity instead, and `admission: .publicFacing` with
+`settingsValidation: .interoperable` if browsers have to connect.
+
+```swift
+let server = WebTransportServer(configuration: WebTransportServerConfiguration(
+    authority: "example.com",
+    identity: .pkcs12(data: bundle, passphrase: passphrase),
+    admission: .publicFacing
+))
+```
+
+Certificate trust is the client default, and the certificate is verified against the configured
+`authority` rather than the address dialled — `to:` may be an address the name is merely reachable
+at, while a certificate that does not cover the authority is still refused.
+
+### From C99
+
+The C99 build produces three tools. Start a server, then point a client at it:
+
+```sh
+C99/scripts/build-and-test.sh                       # builds and runs the 97-test suite
+
+C99/out/macos26/build/apps/wt-server-c99 --port 4433 &
+C99/out/macos26/build/apps/wt-client-c99 --port 4433
+
+C99/out/macos26/build/apps/wt-conformance-c99 --scenario all    # the tool's own 57 scenarios
+```
+
+`<platform>` is `macos26` on macOS, `debian` or `freebsd` elsewhere; the build script writes
+`out/<platform>/{build,build-release,build-sanitize}`.
+
 ## Quick verification
 
 From the repository root, with Xcode 27 / Swift 6.4 installed:
