@@ -21,8 +21,6 @@
 ### Project
 
 - [[Project Tracker|Project-Tracker]]
-- [[Project Tracker — Swift|Project-Tracker-Swift]]
-- [[Project Tracker — C99|Project-Tracker-C99]]
 - [[Changelog]]
 - [Source](https://github.com/Pummelchen/WebTransport)
 - [Release 1.5.2](https://github.com/Pummelchen/WebTransport/releases/tag/1.5.2)
