@@ -44,6 +44,5 @@ appears anywhere else, these win and the other one is folded in.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-263 | open (owner decision) | P1 | Audit | Run Phase E of the pre-production audit on one independent host | Every other phase of the audit is complete on `audit/2026-09-18`; the standard cannot be satisfied until Phase E passes on a host that is not the primary one, and it requires asking before one is provisioned. The owner either approves a VPS/CI runner, nominates an existing machine, or accepts a documented waiver. Runbook: `AUDIT/phase-e.md`. From `AUD-0002`; no issue filed. |
 
-Nothing else on this page is open.
+Nothing is open on this page.

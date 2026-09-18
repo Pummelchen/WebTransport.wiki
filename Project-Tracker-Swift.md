@@ -14,6 +14,5 @@ Last reviewed: 18 September 2026.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
-| WT-264 | open (owner decision) | P2 | Swift build | Enforce `-require-explicit-sendable` in the build configuration rather than per invocation | The standard asks for it in the build configuration; today it is passed on the command line in CI only. The one SwiftPM mechanism that would put it in the manifest (`unsafeFlags`) makes the package unusable as a version-based dependency, so the choice between the three recorded options is the owner's. From `AUD-0008`; no issue filed. |
 
-Nothing else on this page is open.
+Nothing is open on this page.
