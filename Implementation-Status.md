@@ -34,7 +34,7 @@ The Swift package requires macOS 26 or later, Xcode 27 or later and Swift 6.4. T
 | Session establishment | HTTP/3 extended CONNECT, authority/path/origin policy, subprotocol negotiation, acceptance and rejection. |
 | Draft-16 behaviour | Optimistic capsules, directional flow control, strictly increasing limits, close-message validation, excessive-session rejection, session-bound TLS exporter context. Capsules travel inside HTTP/3 `DATA` frames in both libraries (RFC 9114 §4.4, RFC 9297 §3.1/§3.2), and a peer that writes one raw is ignored rather than refused. |
 | Streams and datagrams | Bidirectional streams, peer-initiated unidirectional streams (receive-only), QUIC DATAGRAM signalling, buffering, backpressure, reset, stop-sending, close and drain. |
-| HTTP/3 and QPACK | SETTINGS, control/request streams, frames, GOAWAY, static and dynamic QPACK, Huffman coding, Base and post-Base references. |
+| HTTP/3 and QPACK | SETTINGS, control/request streams, frames, GOAWAY, static QPACK, Huffman coding, and the dynamic table's own codecs — encoder and decoder streams, Base and post-Base references. No endpoint enables a non-zero table capacity, so a field section that references the dynamic table is refused rather than resolved. |
 | QUIC | Variable-length integers, packets, frames, stream identifiers, transport parameters, flow/congestion state, loss and ACK helpers, packet protection. |
 | TLS 1.3 | Handshake messages, transcript and key schedule, certificate trust and CertificateVerify gating, Finished, ALPN `h3`, QUIC parameters, exporter material. |
 | Runtime | Network.framework QUIC client/server sessions, packet transport, trust policies, endpoints, timeouts and connection lifecycle. |
