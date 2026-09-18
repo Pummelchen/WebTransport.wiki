@@ -14,5 +14,6 @@ Last reviewed: 18 September 2026.
 
 | Ref | Status | Severity | Area | Item | Notes |
 | --- | --- | --- | --- | --- | --- |
+| WT-266 | open | P3 | Structure | Restructure the larger Swift files so their parts can move | `WebTransportNetworkSession`, `QPACK`, `WebTransportQUICServer` and `LibrarySmokeClientScenarios` are over the 500-code-line guideline and cannot be split mechanically: their methods are extensions over file-private state, and moving one means widening `private` to `internal`, which trades an encapsulated invariant for a line count. Measured rather than assumed -- `WebTransportQUICServer` has 17 functions against 35 private members and every one touches private state. The fix is to extract cohesive *components* as their own types, so the private state travels with the code that owns it, rather than to move methods between files. `AGENTS.md` records the same decision from the build side. |
 
 Nothing is open on this page.
