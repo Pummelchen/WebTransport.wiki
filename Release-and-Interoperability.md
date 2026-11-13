@@ -4,18 +4,18 @@ A release claim is tied to a tagged source revision, a green CI run, reproducibl
 
 ## Current release
 
-**WebTransport 1.7**. It is the project's release, not one library's: it carries both libraries, one artifact each, under one tag, with the source of both as the Release's own source archives. **Neither library has a user-visible change** — this release republishes both at a new number because they always carry the same version, so a caller pairing them knows the pair is compatible. `WT_ABI_VERSION` and the protocol draft do not move. What did change is the C99 test suite, which regained the packet-codec coverage a refactor had dropped (`test_quic_packet` went from 81 to 212 checks), and the release process itself: `RELEASE.md` now carries a bump checklist and `check-version-sync.sh` enforces its four repository-side items. Read the release's own notes, which are the changelog.
+**WebTransport 1.8**. It is the project's release, not one library's: it carries both libraries, one artifact each, under one tag, with the source of both as the Release's own source archives. **The protocol target moves to `draft-ietf-webtrans-http3-17`** (2 November 2026, WG Last Call) in both libraries: the §9.2 `SETTINGS_WT_ENABLED` codepoint is now `0x20b8933b`, the §7.1 version selection is implemented — including a LEGACY answer for the pre-draft-16 advertisement every third-party peer this tree interoperates with actually sends — the §5.5/5.6 flow-control baseline anchors a FINAL session's first grant to the peer's SETTINGS, and a §4.4 reset whose code falls outside the application-error range carries no application error code. The Swift strict profile renames to `.draft17Strict` (source-breaking for anyone naming the case); `.interoperable` is the way to serve draft-16-era peers. The wire formats are unchanged between the drafts, and `WT_ABI_VERSION` stays at 2. Read the release's own notes, which are the changelog.
 
 | Artifact | Contents |
 | --- | --- |
-| `WebTransport-swift-1.7-macos-arm64.tar.gz` | `WebTransportClient`, `WebTransportServer`, `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt`. |
-| `WebTransport-c99-1.7-macos-arm64.tar.gz` | `libwebtransport.1.7.dylib` and `libwebtransport.a`, the 64 installed public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt` (which names the OpenSSL 3 runtime dependency). |
+| `WebTransport-swift-1.8-macos-arm64.tar.gz` | `WebTransportClient`, `WebTransportServer`, `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt`. |
+| `WebTransport-c99-1.8-macos-arm64.tar.gz` | `libwebtransport.1.8.dylib` and `libwebtransport.a`, the 64 installed public headers, the `find_package(webtransport_c99)` CMake package, the three `wt-*-c99` tools, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README-binaries.txt` (which names the OpenSSL 3 runtime dependency). |
 
 Each archive has its SHA-256 beside it as `<archive>.sha256`. Every Mach-O in both archives is thin `arm64` (M1 and later). They are ad-hoc signed, not Developer ID signed, and not notarized, so Gatekeeper quarantines them on first run:
 
 ```sh
-shasum -a 256 -c WebTransport-swift-1.7-macos-arm64.tar.gz.sha256
-tar -xzf WebTransport-swift-1.7-macos-arm64.tar.gz
+shasum -a 256 -c WebTransport-swift-1.8-macos-arm64.tar.gz.sha256
+tar -xzf WebTransport-swift-1.8-macos-arm64.tar.gz
 shasum -a 256 -c SHA256SUMS
 xattr -dr com.apple.quarantine WebTransportClient WebTransportServer
 ./WebTransportServer --scenario all

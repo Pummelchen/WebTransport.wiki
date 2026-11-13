@@ -1,6 +1,6 @@
 # Implementation Status
 
-Both libraries target IETF `draft-ietf-webtrans-http3-17`, published 2 November 2026, and both are released at 1.7. This page states what works today. Open work is on the [[Project Tracker|Project-Tracker]] — it is not listed here.
+Both libraries target IETF `draft-ietf-webtrans-http3-17`, published 2 November 2026, and both are released at 1.8. This page states what works today. Open work is on the [[Project Tracker|Project-Tracker]] — it is not listed here.
 
 ## Swift package
 

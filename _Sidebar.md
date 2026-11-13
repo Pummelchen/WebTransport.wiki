@@ -23,5 +23,5 @@
 - [[Project Tracker|Project-Tracker]]
 - [[Changelog]]
 - [Source](https://github.com/Pummelchen/WebTransport)
-- [Release 1.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.7)
+- [Release 1.8](https://github.com/Pummelchen/WebTransport/releases/tag/1.8)
 - [Report a vulnerability](https://github.com/Pummelchen/WebTransport/security/advisories/new)

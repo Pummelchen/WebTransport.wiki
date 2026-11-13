@@ -22,7 +22,7 @@ Two libraries live in this repository and they are built and used independently.
 ```swift
 .package(
     url: "https://github.com/Pummelchen/WebTransport.git",
-    exact: "1.7"
+    exact: "1.8"
 )
 ```
 
@@ -257,7 +257,7 @@ int main(void) {
 ```
 
 ```text
-webtransport-c99 1.7 (draft-ietf-webtrans-http3-17)
+webtransport-c99 1.8 (draft-ietf-webtrans-http3-17)
 ```
 
 The session API is a handle plus explicit feed calls; there is no `wt_session_run`
