@@ -106,7 +106,7 @@ Two platform constraints are easy to hit; both are described in full in [[Known 
 - macOS cannot build an identity from a certificate whose `SubjectPublicKeyInfo` carries **explicit** EC curve parameters. The system `/usr/bin/openssl` on macOS is LibreSSL 3.3.6, which writes that form. Generate the certificate with OpenSSL 3.x, or convert the key with `openssl ec -in key.pem -param_enc named_curve -out key-named.pem`. RSA identities are unaffected.
 - `.certificateChain`'s `privateKeyDER` must be the bytes `SecKeyCopyExternalRepresentation` returns for the private key (97 bytes for EC P-256), not a public point and not SEC1/PKCS#8 DER. A PKCS#12 bundle avoids this.
 
-Serving a browser additionally needs `settingsValidation: .interoperable`. The default is `.draft16Strict`, which rejects peers still on earlier revisions.
+Serving a browser additionally needs `settingsValidation: .interoperable`. The default is `.draft17Strict`, which rejects peers still on earlier revisions.
 
 ### Build, test and run
 
@@ -257,7 +257,7 @@ int main(void) {
 ```
 
 ```text
-webtransport-c99 1.7 (draft-ietf-webtrans-http3-16)
+webtransport-c99 1.7 (draft-ietf-webtrans-http3-17)
 ```
 
 The session API is a handle plus explicit feed calls; there is no `wt_session_run`

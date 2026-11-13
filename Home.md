@@ -14,7 +14,7 @@ Both are released together, at the same version, from one tag.
 | | |
 | --- | --- |
 | Release | [1.7](https://github.com/Pummelchen/WebTransport/releases/tag/1.7) |
-| Protocol | IETF `draft-ietf-webtrans-http3-16`, published 6 July 2026 |
+| Protocol | IETF `draft-ietf-webtrans-http3-17`, published 2 November 2026 |
 | Swift platform | macOS 26 or later |
 | Swift toolchain | Xcode 27 or later, Swift 6.4 or later, Swift language mode 6 |
 | Swift runtime | Network.framework QUIC with Apple Security and CryptoKit |
@@ -81,7 +81,7 @@ at, while a certificate that does not cover the authority is still refused.
 The C99 build produces three tools. Start a server, then point a client at it:
 
 ```sh
-C99/scripts/build-and-test.sh                       # builds and runs the 97-test suite
+C99/scripts/build-and-test.sh                       # builds and runs the 105-test suite
 
 C99/out/macos26/build/apps/wt-server-c99 --port 4433 &
 C99/out/macos26/build/apps/wt-client-c99 --port 4433

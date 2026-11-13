@@ -117,7 +117,7 @@ The server's admission layer enforces authority, path, optional origin, supporte
 
 ### Serving a browser is not the default
 
-`settingsValidation` defaults to `.draft16Strict`. Browsers send `:protocol = webtransport` rather than the draft-16 `webtransport-h3` token and do not send `SETTINGS_WT_ENABLE_WEBTRANSPORT`, so a strict listener rejects them.
+`settingsValidation` defaults to `.draft17Strict`. Browsers are draft-16-era peers: they send `:protocol = webtransport` rather than the draft-17 `webtransport-h3` token, and they advertise WebTransport through the earlier drafts' settings rather than the codepoint draft-17 registers, so a strict listener rejects them. Serving draft-16 peers -- browsers among them, and the C99 suite's own five interop peers -- is what `.interoperable` is for, and the same setting is how a Swift client speaks to a draft-16-era server.
 
 **What it means.** Chrome (verified with `serverCertificateHashes` and a short-lived ECDSA P-256 certificate) needs an explicit opt-in. **Workaround.** Set `settingsValidation: .interoperable`.
 

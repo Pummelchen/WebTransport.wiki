@@ -156,7 +156,7 @@ ctest --test-dir C99/out/macos26/build -R test_http3_driver --output-on-failure
 | Suite under ASan | `swift test --sanitize=address --skip CLIProcess --skip ReleaseArtifacts` | The whole in-process suite under the memory sanitizer, not only the parsers. The two skipped suites spawn uninstrumented binaries, which a sanitizer runtime inside the test process cannot observe. |
 | Thread Sanitizer | `swift test --sanitize=thread --skip CLIProcess --skip ReleaseArtifacts` | No data race in the in-process runtime, protocol and crypto state. |
 | C99 workflow files | `python3 C99/scripts/check-workflows.py .github/workflows` | Workflow YAML parses and has no duplicate keys (which `yaml.safe_load` silently accepts and GitHub rejects). |
-| C99 unit and integration tests | `cmake …` + `ctest` | 97 CTest tests: 84 unit programs, the 200,000-input parser fuzz run, and the app-level scenario/CLI tests. |
+| C99 unit and integration tests | `cmake …` + `ctest` | 105 CTest tests: 92 unit programs, the 200,000-input parser fuzz run, and the app-level scenario/CLI tests. |
 | RFC vectors | `C99/scripts/check-vectors.sh` | Every committed vector is what the RFC text says, re-derived by the extractor. |
 | Compliance matrix | `C99/scripts/check-matrix.sh` + `score-matrix.sh` | No symbol or test in the matrix has stopped existing; the score is counted, not remembered. |
 | Package consumer | `C99/scripts/check-package.sh` | The install tree is findable, links, and the three installed tools run from it. |
